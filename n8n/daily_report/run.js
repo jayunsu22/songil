@@ -217,5 +217,16 @@ if (ran) {
   out.resp.usage = u;
 }
 sd.outbox.push({ id: 'r' + now.toString(36), t: now, text });
+// 📱 사장님 카톡(나와의 채팅)에 결재할 일 알림 (11/29 사장님: 업무비서를 잘 안 본다). 잔금은 사장님이 직접 — 빼고 보낸다
+if (which === '오후5시') {
+  const todo = rep.next.filter((n) => n.kind !== 'pay' && (n.act || n.kind === 'askSelf'));
+  if (todo.length) {
+    let t = '📋 결재할 일 ' + todo.length + '개 (' + rep.date.slice(5).replace('-', '/') + ')\n' + todo.map((n) => '• ' + n.title).join('\n');
+    // ❓ 출입정보 질문은 결재 없이 9시에 나간다 (11/6) — 멈추려면 [연기]. 나머지(필름·인원·후기)는 [진행해] 를 눌러야 9시에 나간다
+    const tail = '\n\n👉 [진행해] 누르면 9시에 자동 발송' + (todo.some((n) => n.kind === 'ask') ? '\n(출입정보 질문은 안 눌러도 9시에 나감 · 멈추려면 [연기])' : '');
+    if (t.length + tail.length > 200) t = t.slice(0, 200 - tail.length - 1) + '…';
+    out.me.push({ text: t + tail, url: APP_URL + '#approve/' + rep.date, button: '결재함 열기' });
+  }
+}
 out.resp = Object.assign({ ok: true, date: rep.date, done: rep.done.length, next: rep.next.length }, out.resp.usage ? { usage: out.resp.usage } : {});
 return finish();

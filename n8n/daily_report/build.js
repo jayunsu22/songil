@@ -148,6 +148,9 @@ const workflow = {
     // ❓ 출입정보 질문 카톡 → 노트북에 맡기기 (카톡_보내기, 11/5)
     split('s6', '카톡목록', 1540, 1150, "return ($input.first().json.kakao || []).map((x) => ({ json: x }));"),
     post('h6', '카톡맡기기', 1760, 1150, BASE + 'kakao-send', OWNER, '={{ JSON.stringify($json) }}'),
+    // 📱 결재할 일 → 사장님 카톡 나와의 채팅 (카톡_나에게, 11/29)
+    split('s7', '나에게목록', 1540, 1300, "return ($input.first().json.me || []).map((x) => ({ json: x }));"),
+    post('h7', '나에게카톡', 1760, 1300, BASE + 'kakao-me', OWNER, '={{ JSON.stringify($json) }}'),
   ],
   connections: {
     보고서요청: { main: [c('요청')] },
@@ -167,7 +170,7 @@ const workflow = {
     깃허브배포: { main: [c('에어테이블표목록')] },
     에어테이블표목록: { main: [c('에어테이블세기')] },
     에어테이블세기: { main: [c('실행')] },
-    실행: { main: [[...c('요청이었나'), ...c('문자목록'), ...c('알림목록'), ...c('우편목록'), ...c('모집목록'), ...c('답장기억목록'), ...c('카톡목록')]] },
+    실행: { main: [[...c('요청이었나'), ...c('문자목록'), ...c('알림목록'), ...c('우편목록'), ...c('모집목록'), ...c('답장기억목록'), ...c('카톡목록'), ...c('나에게목록')]] },
     요청이었나: { main: [c('만들기응답'), []] },
     문자목록: { main: [c('문자보내기')] },
     알림목록: { main: [c('알림보내기')] },
@@ -175,6 +178,7 @@ const workflow = {
     모집목록: { main: [c('모집시작')] },
     답장기억목록: { main: [c('답장기억')] },
     카톡목록: { main: [c('카톡맡기기')] },
+    나에게목록: { main: [c('나에게카톡')] },
   },
   settings: { executionOrder: 'v1', timezone: 'Asia/Seoul', saveDataSuccessExecution: 'all' },
 };
