@@ -369,4 +369,16 @@ assert.strictEqual(run('요청', { 보고서요청: { body: { action: 'inbox', i
   assert.ok(!('usage' in run('실행', Object.assign({ 오후5시: {} }, air)).resp));
   Object.keys(sd).forEach((k) => delete sd[k]); Object.assign(sd, JSON.parse(keep));
 }
+// 📱 저녁 5시 — 내일 할 일 전부 사장님 카톡 (12/1): 할 일·AS·결재 모두, 잔금 빼고, 200자 넘으면 나눠서
+{
+  const keep = JSON.stringify(sd), at = clock;
+  clock = Date.parse('2026-11-09T08:00:00Z');   // 11/9 17시 → 11/10 보고서
+  const tasks = Array.from({ length: 9 }, (_, i) => ({ id: 't' + i, title: '거래처 ' + (i + 1) + ' 전화해서 견적 다시 확인하고 일정 잡기', date: '2026-11-10' }));
+  const g = run('실행', Object.assign({ 오후5시: {} }, air, { 할일읽기: rec(tasks) }));
+  assert.ok(g.me.length >= 2, '나눠 보냄 ' + g.me.length);
+  g.me.forEach((m) => assert.ok(m.text.length <= 200 && m.url.includes('#approve/2026-11-10'), m.text.length));
+  assert.ok(g.me[0].text.includes('(1/') && g.me.map((m) => m.text).join('\n').includes('거래처 9 전화'), g.me[0].text);
+  clock = at;
+  Object.keys(sd).forEach((k) => delete sd[k]); Object.assign(sd, JSON.parse(keep));
+}
 console.log('daily_report ok');

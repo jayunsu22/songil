@@ -257,15 +257,30 @@ if (ran) {
   out.resp.usage = u;
 }
 sd.outbox.push({ id: 'r' + now.toString(36), t: now, text });
-// 📱 사장님 카톡(나와의 채팅)에 결재할 일 알림 (11/29 사장님: 업무비서를 잘 안 본다). 잔금은 사장님이 직접 — 빼고 보낸다
+// 📱 사장님 카톡(나와의 채팅)에 내일 할 일 전부 (11/29 · 12/1 사장님: 결재함을 잘 안 본다 — 모든 할 일을 카톡으로 보고 거기서 진행).
+// 결재가 필요한 것(필름 주문·인원 모집·후기 문자·출입정보 질문)은 '· 결재' 표시. 잔금은 사장님이 직접 — 뺀다.
+// 카톡 한 통은 200자까지라 넘으면 나눠 보낸다 (1/2, 2/2). 버튼 = 그날 결재함
 if (which === '오후5시') {
-  const todo = rep.next.filter((n) => n.kind !== 'pay' && (n.act || n.kind === 'askSelf'));
-  if (todo.length) {
-    let t = '📋 결재할 일 ' + todo.length + '개 (' + rep.date.slice(5).replace('-', '/') + ')\n' + todo.map((n) => '• ' + n.title).join('\n');
-    // ❓ 출입정보 질문은 결재 없이 9시에 나간다 (11/6) — 멈추려면 [연기]. 나머지(필름·인원·후기)는 [진행해] 를 눌러야 9시에 나간다
-    const tail = '\n\n👉 [진행해] 누르면 9시에 자동 발송' + (todo.some((n) => n.kind === 'ask') ? '\n(출입정보 질문은 현장에서 [⏰ 낮 12시 자동 질문]도 돼요)' : '');
-    if (t.length + tail.length > 200) t = t.slice(0, 200 - tail.length - 1) + '…';
-    out.me.push({ text: t + tail, url: APP_URL + '#approve/' + rep.date, button: '결재함 열기' });
+  const ICON = { film: '🎞', crew: '👷', as: '🔧', ask: '❓', askSelf: '📞', task: '📝', review: '💬', hello: '👋' };
+  const todo = rep.next.filter((n) => n.kind !== 'pay');
+  const pick = (sd.inbox || []).filter((x) => x.kind === 'pick').length;   // 🤖 비서가 어느 현장인지 못 정한 정보
+  const lines = todo.map((n) => (ICON[n.kind] || '•') + ' ' + n.title + (n.act ? ' · 결재' : '') + (n.again ? ' (어제 내가할께)' : ''));
+  if (pick) lines.push('🤖 어느 현장인지 골라 줄 정보 ' + pick + '개');
+  if (lines.length) {
+    const md = rep.date.slice(5).replace('-', '/');
+    const tail = todo.some((n) => n.act) ? '\n\n👉 결재 = [진행해] 누르면 9시에 자동' : '';
+    const 통 = [];
+    let cur = [];
+    const 머리 = (k, all) => '📋 내일(' + md + ') 할 일 ' + (todo.length + (pick ? 1 : 0)) + '개' + (all > 1 ? ' (' + k + '/' + all + ')' : '');
+    lines.forEach((l) => {
+      const 길이 = 머리(9, 9).length + 1 + cur.concat(l).join('\n').length + tail.length;
+      if (cur.length && 길이 > 200) { 통.push(cur); cur = []; }
+      cur.push(l.length > 150 ? l.slice(0, 149) + '…' : l);
+    });
+    if (cur.length) 통.push(cur);
+    통.slice(0, 5).forEach((c, i) => {
+      out.me.push({ text: 머리(i + 1, Math.min(통.length, 5)) + '\n' + c.join('\n') + (i === Math.min(통.length, 5) - 1 ? tail : ''), url: APP_URL + '#approve/' + rep.date, button: '결재함 열기' });
+    });
   }
 }
 out.resp = Object.assign({ ok: true, date: rep.date, done: rep.done.length, next: rep.next.length }, out.resp.usage ? { usage: out.resp.usage } : {});
