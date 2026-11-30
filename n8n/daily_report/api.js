@@ -35,6 +35,20 @@ if (b.action === 'askPlan') {
   out.resp = { ok: true, plans, asked: sd.asked };
   return finish();
 }
+// ⏰ 현장 앱 [낮 12시 자동 질문] (2026-12-01 사장님: 9시에 혼자 나가지 말고 카톡으로 알려 주면 확인하고 누르겠다)
+// askQueue { siteId, when: 'noon'(낮 12시 — 12시가 지났으면 내일 12시) | 'now'(바로) | 'cancel' }. 보내는 건 실행(run.js) 질문보내기
+if (b.action === 'askQueue') {
+  const id = s(b.siteId, 40);
+  sd.askQueue = sd.askQueue || {};
+  if (!id) { out.resp = { ok: false, error: '현장이 없어요' }; return finish(); }
+  if (b.when === 'cancel') { delete sd.askQueue[id]; out.resp = { ok: true, canceled: true }; return finish(); }
+  if (b.when === 'now') { out.make = true; return finish(); }   // 백업을 읽어야 해서 실행으로
+  const kst = new Date(now + 9 * 3600e3);
+  const date = kst.getUTCHours() < 12 ? todayKST() : new Date(now + 9 * 3600e3 + 864e5).toISOString().slice(0, 10);
+  sd.askQueue[id] = { date, at: now };
+  out.resp = { ok: true, date };
+  return finish();
+}
 if (b.action === 'list') {
   out.resp = { ok: true, reports: Object.keys(sd.reports).sort().reverse().map((d) => {
     const x = sd.reports[d];

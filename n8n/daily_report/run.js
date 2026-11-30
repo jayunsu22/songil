@@ -40,6 +40,73 @@ if (which === '낮12시' || workerNow) {
     out.notify.push({ html: true, text: lines.join('\n') });
   }
   if (workerNow) out.resp = { ok: true, sent: sent.map((x) => x.split(' · ')[0]), noPhone: noPhone.map((x) => x.split(' · ')[0]), pickup: pickup.map((x) => x.split(' · ')[0]) };
+  // ⏰ 현장 앱에서 [낮 12시 자동 질문] 을 눌러 둔 현장 (2026-12-01)
+  if (which === '낮12시') {
+    sd.askQueue = sd.askQueue || {};
+    Object.keys(sd.askQueue).forEach((id) => {
+      const qd = sd.askQueue[id];
+      if (!qd || qd.date > today) return;
+      delete sd.askQueue[id];
+      const site = data.sites.find((x) => x.id === id);
+      if (!site || site.hide) return;
+      const r = 질문보내기(site, null, true, '낮 12시 자동 질문');
+      out.me.push({ text: (r.ok ? '📨 ' : '❗ ') + Share.titleLine(site) + '\n' + (r.ok ? '출입정보 질문 ' + r.via + ' 보냄 → ' + r.who : '자동 질문 못 보냄 — ' + r.why), url: APP_URL + '#site/' + site.id, button: '현장 열기' });
+    });
+  }
+  return finish();
+}
+/* ❓ 출입정보 질문 보내기 (결재함 [진행해] · 현장 앱 [낮 12시 자동 질문] · [지금 바로]). 카톡방이 있으면 카톡(노트북), 없으면 문자.
+   pick = 결재함에서 고른 사람 (없으면 정해 둔 질문 담당). force = 사장님이 직접 누른 것 — 이미 한 번 물었어도 보낸다.
+   돌려주는 값 { ok, why, who, via } */
+function 질문보내기(site, pick, force, 어디서) {
+  const log = sd.log[today] = sd.log[today] || [];
+  const title = Share.titleLine(site) + ' 출입정보 질문';
+  const q = Share.askQuestion(site, data.settings);
+  const to = pick || Share.askTarget(site, data.clients.find((c) => c.id === site.clientId)) || {};
+  const was = sd.asked[site.id];
+  if (!force && was && now - was.at < ASK_FRESH) {   // 🙋 한 번만 묻기 (11/13)
+    out.fills.push({ siteId: site.id, kind: 'log', room: 어디서, title: '출입정보 질문 안 함 — 이미 한 번 물음', detail: Share.titleLine(site) + (was.who ? ' · ' + was.who : '') });
+    return { ok: false, why: '이미 한 번 물었어요' };
+  }
+  if (!q) {
+    out.fills.push({ siteId: site.id, kind: 'log', room: 어디서, title: '출입정보 질문 안 함 — 이미 다 받음', detail: Share.titleLine(site) });
+    return { ok: false, why: '물을 게 없어요 (다 받았거나 묻기를 안 켬)' };
+  }
+  if (!to.via) {
+    out.notify.push({ html: true, text: '❗ <b>출입정보 질문 못 보냄</b> · ' + esc(title) + '\n물어볼 담당자가 없습니다 — 거래처 담당자를 적어 주세요' });
+    out.fills.push({ siteId: site.id, kind: 'log', room: 어디서, title: '출입정보 질문 못 보냄', detail: '담당자 없음', state: 'need' });
+    return { ok: false, why: '거래처 담당자가 없어요' };
+  }
+  const items = Share.siteAskItems(site, data.settings);
+  if (to.via === 'sms') {
+    const phone = Share.phoneDigits(to.phone);
+    if (phone.length < 9) {
+      out.notify.push({ html: true, text: '❗ <b>출입정보 질문 못 보냄</b> · ' + esc(title) + '\n' + esc(to.name || '담당자') + ' 번호가 없습니다' });
+      out.fills.push({ siteId: site.id, kind: 'log', room: 어디서, title: '출입정보 질문 못 보냄', detail: (to.name || '담당자') + ' 번호 없음', state: 'need' });
+      return { ok: false, why: (to.name || '담당자') + ' 번호가 없어요' };
+    }
+    out.sms.push({ phone: e164(phone), text: q });
+    // 답 문자가 오면 AI 가 읽어 비번·화장실·필름 칸에 (문자_답장, fill)
+    out.watch.push({ phone, name: to.name || '담당자', siteId: site.id, siteName: Share.titleLine(site), client: to.client || '', fill: true, keys: items.missing,
+      ask: { q, date: site.date, checks: items.checks.map((c) => ({ id: c.id, text: Share.checkText(c, site), ok: !!c.ok })) } });
+  } else {
+    // 카톡: 노트북(카톡 읽기)이 그 방에 보내고 답을 7일 기다린다. 방 = 담당자 카톡방 → 노트북의 거래처 방
+    out.kakao.push({ action: 'add', id: 'ask' + site.id.replace(/[^A-Za-z0-9]/g, '') + today.replace(/-/g, '') + (force ? 'm' + String(now).slice(-5) : ''), room: to.kakaoRoom || '', client: to.client || '', text: q, ttl: 600,
+      ask: { id: site.id, name: Share.titleLine(site), client: to.client || '', date: site.date, missing: items.missing, checks: items.checks.map((c) => ({ id: c.id, text: c.text, ok: !!c.ok })) } });
+  }
+  sd.asked[site.id] = { at: now, by: 어디서, via: to.via === 'sms' ? 'sms' : 'kakao', who: to.name || '' };   // 노트북이 [시작해] 를 또 안 띄우게
+  out.fills.push({ siteId: site.id, kind: 'log', room: 어디서, title: '출입정보 질문 ' + (to.via === 'sms' ? '문자 보냄' : '카톡 맡김'), detail: Share.titleLine(site) + ' → ' + (to.name || '담당자') });
+  log.push({ kind: 'ask', title, res: (to.name || '담당자') + ' · ' + (to.via === 'sms' ? '문자' : '카톡') });
+  return { ok: true, who: to.name || '담당자', via: to.via === 'sms' ? '문자' : '카톡' };
+}
+// 📨 현장 앱 [지금 바로 자동 질문] (askQueue now) — 백업에서 그 현장을 읽어 바로 보낸다
+if (!which && req.action === 'askQueue') {
+  const site = data.sites.find((x) => x.id === String(req.siteId || ''));
+  if (!site) { out.resp = { ok: false, error: '현장을 백업에서 못 찾았어요 — 앱에서 [저장] 후 다시 눌러 주세요' }; return finish(); }
+  const r = 질문보내기(site, null, true, '현장 앱');
+  if (sd.askQueue) delete sd.askQueue[site.id];
+  out.resp = r.ok ? { ok: true, sent: true, who: r.who, via: r.via } : { ok: false, error: r.why };
+  if (r.ok) out.me.push({ text: '📨 ' + Share.titleLine(site) + '\n출입정보 질문 ' + r.via + ' 보냄 → ' + r.who, url: APP_URL + '#site/' + site.id, button: '현장 열기' });
   return finish();
 }
 if (which === '아침9시' || sendNow) {
@@ -50,11 +117,8 @@ if (which === '아침9시' || sendNow) {
   box.decisions = box.decisions || {};
   for (const it of box.rep.next) {
     if (sendNow && it.id !== req.id) continue;
-    // ❓ 출입정보 질문은 결재 없이 9시에 자동 (사장님 11/6). 연기·내가·완료를 눌러 두면 안 나간다
-    if (which === '아침9시' && it.kind === 'ask' && !box.decisions[it.id]) {
-      const auto = data.sites.find((s) => s.id === it.siteId);
-      if (auto && !auto.hide) box.decisions[it.id] = { act: 'go', at: now, to: null, auto: true };
-    }
+    // ❓ 출입정보 질문은 9시에 혼자 나가지 않는다 (2026-12-01 사장님: 카톡으로 알려 주면 확인하고 [낮 12시 자동 질문]을 누르겠다).
+    // 결재함에서 [진행해] 한 것만 여기서 나가고, 나머지는 아래에서 사장님 카톡으로 알린다
     const d = box.decisions[it.id];
     if (!d || d.doneAt) continue;
     const site = data.sites.find((s) => s.id === it.siteId);
@@ -87,45 +151,10 @@ if (which === '아침9시' || sendNow) {
       }
       d.doneAt = now;
     } else if (d.act === 'go' && it.kind === 'ask' && site) {
-      // ❓ 출입정보 질문 (사장님 11/5): 결재함에서 고른 사람에게 카톡/문자로 번호 질문 (빈칸 + 업체 확인 질문)
+      // ❓ 출입정보 질문 (사장님 11/5): 결재함에서 [진행해] — 고른 사람에게 카톡/문자로 질문폼 링크
       d.doneAt = now;
-      const q = Share.askQuestion(site, data.settings);
-      // 고른 사람, 없으면 정해 둔 질문 담당 (거래처 담당자·현장 발주처 담당자)
-      const to = d.to || Share.askTarget(site, data.clients.find((c) => c.id === site.clientId)) || {};
-      const was = sd.asked[site.id];
-      if (was && now - was.at < ASK_FRESH) {   // 🙋 한 번만 묻기 (사장님 11/13) — 이미 물었으면 (노트북이든 결재함이든) 다시 안 묻는다
-        out.fills.push({ siteId: site.id, kind: 'log', room: '결재함', title: '출입정보 질문 안 함 — 이미 한 번 물음', detail: Share.titleLine(site) + (was.who ? ' · ' + was.who : '') });
-        continue;
-      }
-      if (!q) {   // 그 사이 앱에서 다 받음
-        out.fills.push({ siteId: site.id, kind: 'log', room: '결재함', title: '출입정보 질문 안 함 — 이미 다 받음', detail: Share.titleLine(site) });
-        continue;
-      }
-      if (!to.via) {   // 물어볼 담당자가 없음
-        out.notify.push({ html: true, text: '❗ <b>출입정보 질문 못 보냄</b> · ' + esc(it.title) + '\n물어볼 담당자가 없습니다 — 거래처 담당자를 적어 주세요' });
-        out.fills.push({ siteId: site.id, kind: 'log', room: '결재함', title: '출입정보 질문 못 보냄', detail: '담당자 없음', state: 'need' });
-        continue;
-      }
-      const items = Share.siteAskItems(site, data.settings);
-      if (to.via === 'sms') {
-        const phone = Share.phoneDigits(to.phone);
-        if (phone.length < 9) {
-          out.notify.push({ html: true, text: '❗ <b>출입정보 질문 못 보냄</b> · ' + esc(it.title) + '\n' + esc(to.name || '담당자') + ' 번호가 없습니다' });
-          out.fills.push({ siteId: site.id, kind: 'log', room: '결재함', title: '출입정보 질문 못 보냄', detail: (to.name || '담당자') + ' 번호 없음', state: 'need' });
-          continue;
-        }
-        out.sms.push({ phone: e164(phone), text: q });
-        // 답 문자가 오면 AI 가 읽어 비번·화장실·필름 칸에 (문자_답장, fill)
-        out.watch.push({ phone, name: to.name || '담당자', siteId: site.id, siteName: Share.titleLine(site), client: to.client || '', fill: true, keys: items.missing,
-          ask: { q, date: site.date, checks: items.checks.map((c) => ({ id: c.id, text: Share.checkText(c, site), ok: !!c.ok })) } });
-      } else {
-        // 카톡: 노트북(카톡 읽기)이 그 방에 보내고 답을 7일 기다린다 (gaps.run_ask 와 같은 길). 방 = 담당자 카톡방 → 노트북의 거래처 방
-        out.kakao.push({ action: 'add', id: 'ask' + site.id.replace(/[^A-Za-z0-9]/g, '') + today.replace(/-/g, ''), room: to.kakaoRoom || '', client: to.client || '', text: q, ttl: 600,
-          ask: { id: site.id, name: Share.titleLine(site), client: to.client || '', date: site.date, missing: items.missing, checks: items.checks.map((c) => ({ id: c.id, text: c.text, ok: !!c.ok })) } });
-      }
-      sd.asked[site.id] = { at: now, by: '결재함', via: to.via === 'sms' ? 'sms' : 'kakao', who: to.name || '' };   // 노트북이 [시작해] 를 또 안 띄우게
-      out.fills.push({ siteId: site.id, kind: 'log', room: '결재함', title: '출입정보 질문 ' + (to.via === 'sms' ? '문자 보냄' : '카톡 맡김'), detail: Share.titleLine(site) + ' → ' + (to.name || '담당자') });
-      log.push({ kind: 'ask', title: Share.titleLine(site) + ' 출입정보 질문', res: (to.name || '담당자') + ' · ' + (to.via === 'sms' ? '문자' : '카톡') });
+      질문보내기(site, d.to, false, '결재함');
+      if (sd.askQueue) delete sd.askQueue[site.id];
     } else if (d.act === 'go' && it.act === 'review' && site) {
       // 👤 개인고객 시공 후 안부·후기 문자 (사장님 11/5, 결재함에서 [진행해] 한 것만)
       const cust = Share.privateCustomer(site), phone = Share.phoneDigits(cust.phone);
@@ -139,6 +168,17 @@ if (which === '아침9시' || sendNow) {
       out.fills.push({ siteId: site.id, kind: 'log', room: '결재함', title: '고객 후기 문자 보냄', detail: Share.titleLine(site) });
       log.push({ kind: 'review', title: Share.titleLine(site) + ' 고객 후기 문자', res: cust.name || '고객' });
     }
+  }
+  // 📱 오늘 업체에 물어볼 현장 → 사장님 카톡 (현장마다 한 통, [현장 열기] → 확인하고 [⏰ 낮 12시 자동 질문])
+  if (which === '아침9시') {
+    box.rep.next.filter((it) => it.kind === 'ask' && !box.decisions[it.id] && !(sd.askQueue || {})[it.siteId]).slice(0, 5).forEach((it) => {
+      const site = data.sites.find((x) => x.id === it.siteId);
+      if (!site || site.hide) return;
+      let t = '📞 오늘 업체에 물어볼 현장\n' + Share.titleLine(site) + ' (' + String(site.date || '').slice(5).replace('-', '/') + ' 시공)\n물을 것: ' + (it.res || '');
+      const tail = '\n\n👉 현장을 열어 확인하고 [⏰ 낮 12시 자동 질문]';
+      if (t.length + tail.length > 200) t = t.slice(0, 200 - tail.length - 1) + '…';
+      out.me.push({ text: t + tail, url: APP_URL + '#site/' + site.id, button: '현장 열기' });
+    });
   }
   if (sendNow) {
     out.resp = { ok: true, date: req.date, rep: box.rep, decisions: box.decisions, reports: Object.keys(sd.reports).sort().reverse(),
@@ -223,7 +263,7 @@ if (which === '오후5시') {
   if (todo.length) {
     let t = '📋 결재할 일 ' + todo.length + '개 (' + rep.date.slice(5).replace('-', '/') + ')\n' + todo.map((n) => '• ' + n.title).join('\n');
     // ❓ 출입정보 질문은 결재 없이 9시에 나간다 (11/6) — 멈추려면 [연기]. 나머지(필름·인원·후기)는 [진행해] 를 눌러야 9시에 나간다
-    const tail = '\n\n👉 [진행해] 누르면 9시에 자동 발송' + (todo.some((n) => n.kind === 'ask') ? '\n(출입정보 질문은 안 눌러도 9시에 나감 · 멈추려면 [연기])' : '');
+    const tail = '\n\n👉 [진행해] 누르면 9시에 자동 발송' + (todo.some((n) => n.kind === 'ask') ? '\n(출입정보 질문은 현장에서 [⏰ 낮 12시 자동 질문]도 돼요)' : '');
     if (t.length + tail.length > 200) t = t.slice(0, 200 - tail.length - 1) + '…';
     out.me.push({ text: t + tail, url: APP_URL + '#approve/' + rep.date, button: '결재함 열기' });
   }

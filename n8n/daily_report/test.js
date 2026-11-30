@@ -130,23 +130,42 @@ assert.strictEqual(o.resp.ok, false);
   const mk = (decisions, date) => { sd.reports[date || '2026-11-09'] = { rep: { date: date || '2026-11-09', today: '2026-11-08', done: [], next: [{ id: 'ask:a3', kind: 'ask', title: '보현 출입정보 질문', res: '', siteId: 'a3', act: 'ask' }] }, decisions: decisions || {}, at: 0 }; delete (sd.asked || {}).a3; };
   mk();
   assert.ok(run('요청', { 보고서요청: { body: { action: 'askPlan' } } }).resp.plans.a3, '결재 안 한 카드도 노트북에 알림');
+  // 9시: 혼자 안 나가고 사장님 카톡으로 알림 (12/1) — [현장 열기] 링크
   let g = run('실행', Object.assign({ 아침9시: {} }, air3));
+  assert.strictEqual(g.sms.length + g.kakao.length, 0, '9시에 혼자 안 보냄');
+  assert.strictEqual(g.me.length, 1); assert.ok(g.me[0].url.endsWith('#site/a3') && g.me[0].text.includes('오늘 업체에 물어볼 현장'), g.me[0].text);
+  // ⏰ [낮 12시 자동 질문] → 12시에 정해 둔 담당자에게 (카톡방 없으면 문자)
+  mk();
+  assert.strictEqual(run('요청', { 보고서요청: { body: { action: 'askQueue', siteId: 'a3', when: 'noon' } } }).resp.date, '2026-11-09');
+  assert.strictEqual(run('실행', Object.assign({ 아침9시: {} }, air3)).me.length, 0, '눌러 둔 현장은 9시 알림 안 함');
+  g = run('실행', Object.assign({ 낮12시: {} }, air3));
   assert.deepStrictEqual(g.sms.map((x) => x.phone), ['+821000000022'], '정해 둔 담당자에게');
-  assert.ok(!g.sms[0].text.includes('번호로 짧게'), '안내 한 줄 없음');
   assert.ok(g.sms[0].text.includes('1. 공동현관 비번'));
-  assert.ok(sd.reports['2026-11-09'].decisions['ask:a3'].doneAt && sd.asked.a3);
-  assert.strictEqual(run('실행', Object.assign({ 아침9시: {} }, air3)).sms.length, 0, '두 번 안 보냄');
+  assert.ok(sd.asked.a3 && !sd.askQueue.a3 && g.me[0].text.includes('문자 보냄'));
+  assert.strictEqual(run('실행', Object.assign({ 낮12시: {} }, air3)).sms.length, 0, '두 번 안 보냄');
+  // 12시가 지나서 누르면 내일 12시
+  clock = Date.parse('2026-11-09T04:00:00Z');
+  assert.strictEqual(run('요청', { 보고서요청: { body: { action: 'askQueue', siteId: 'a3', when: 'noon' } } }).resp.date, '2026-11-10');
+  run('요청', { 보고서요청: { body: { action: 'askQueue', siteId: 'a3', when: 'cancel' } } });
+  assert.ok(!sd.askQueue.a3);
+  clock = Date.parse('2026-11-09T00:00:00Z');
+  // 📨 [지금 바로] — 실행이 바로 보냄 (이미 물었어도 사장님이 누른 것이라 보냄)
+  const nowBody = { action: 'askQueue', siteId: 'a3', when: 'now' };
+  assert.strictEqual(run('요청', { 보고서요청: { body: nowBody } }).make, true);
+  g = run('실행', Object.assign({ 보고서요청: { body: nowBody } }, air3));
+  assert.ok(g.resp.ok && g.resp.via === '문자' && g.sms.length === 1, JSON.stringify(g.resp));
+  g = run('실행', Object.assign({ 보고서요청: { body: nowBody } }, air3, { 거래처읽기: rec([]) }));
+  assert.ok(!g.resp.ok && g.resp.error.includes('담당자'), JSON.stringify(g.resp));
+  // 결재함 [진행해] 한 것은 9시에 나간다
+  mk({ 'ask:a3': { act: 'go', at: 0, to: null } });
+  assert.deepStrictEqual(run('실행', Object.assign({ 아침9시: {} }, air3)).sms.map((x) => x.phone), ['+821000000022']);
   for (const act of ['later', 'mine', 'done']) {
     mk({ 'ask:a3': { act, at: 0, to: null } });
     assert.strictEqual(run('실행', Object.assign({ 아침9시: {} }, air3)).sms.length, 0, act);
   }
-  // ⏸ 멈춤(later) 은 askPlan 에서도 빠지고, 뒤에 [진행해] 를 누르면 나간다
+  // ⏸ 멈춤(later) 은 askPlan 에서도 빠진다
   mk({ 'ask:a3': { act: 'later', at: 0, to: null } });
   assert.ok(!run('요청', { 보고서요청: { body: { action: 'askPlan' } } }).resp.plans.a3);
-  mk();
-  g = run('실행', Object.assign({ 아침9시: {} }, air3, { 거래처읽기: rec([]) }));
-  assert.strictEqual(g.sms.length + g.kakao.length, 0);
-  assert.ok(g.notify[0].text.includes('담당자가 없습니다'));
   // 9시 뒤 [진행해] (오늘 카드) — 실행으로 넘겨 바로 보냄. 지난 카드·내일 카드는 안 넘김
   clock = Date.parse('2026-11-09T01:00:00Z');
   mk();
@@ -185,11 +204,14 @@ assert.strictEqual(o.resp.ok, false);
   clock = Date.parse('2026-11-14T08:00:00Z');   // 다음 날도 이어짐
   run('실행', Object.assign({ 오후5시: {} }, air4));
   assert.strictEqual(sd.reports['2026-11-15'].decisions['ask:a4'].act, 'later');
-  // 멈춤을 풀면 다음 9시에 자동으로
+  // 멈춤을 풀면 다음 9시에 사장님 카톡으로 알림 (12/1 — 혼자 안 나감), [진행해] 하면 나감
   run('요청', { 보고서요청: { body: { action: 'decide', date: '2026-11-15', id: 'ask:a4', act: '' } } });
   clock = Date.parse('2026-11-15T00:00:00Z');
   g = run('실행', Object.assign({ 아침9시: {} }, air4));
-  assert.strictEqual(g.sms.length, 1, '풀면 9시에 나감');
+  assert.strictEqual(g.sms.length, 0); assert.strictEqual(g.me.length, 1, '풀면 9시에 알림');
+  sd.reports['2026-11-15'].decisions['ask:a4'] = { act: 'go', at: 0, to: null };
+  g = run('실행', Object.assign({ 아침9시: {} }, air4));
+  assert.strictEqual(g.sms.length, 1, '[진행해] 하면 9시에 나감');
   // 나간 뒤에는 다시 안 올림
   clock = Date.parse('2026-11-15T08:00:00Z');
   run('실행', Object.assign({ 오후5시: {} }, air4));
@@ -249,9 +271,8 @@ const air2 = Object.assign({}, air, { 현장읽기: rec([ended, ask]) });
 clock = Date.parse('2026-11-05T10:00:00Z');   // 11/5 19시 → 11/6 보고서
 run('실행', Object.assign({ 오후5시: {} }, air2));
 const ids6 = sd.reports['2026-11-06'].rep.next.map((n) => n.id);
-assert.ok(ids6.includes('pay:s9') && ids6.includes('staff:s8'), ids6.join());
-o = run('요청', { 보고서요청: { body: { action: 'decide', date: '2026-11-06', id: 'pay:s9', act: 'done' } } });
-assert.deepStrictEqual(o.fills, [{ siteId: 's9', kind: 'done', what: 'pay', at: '2026-11-05', room: '결재함' }]);
+// 잔금 받기는 업무보고에 안 올린다 (사장님 11/30)
+assert.ok(!ids6.includes('pay:s9') && ids6.includes('staff:s8'), ids6.join());
 run('요청', { 보고서요청: { body: { action: 'decide', date: '2026-11-06', id: 'staff:s8', act: 'mine' } } });
 clock = Date.parse('2026-11-06T00:00:00Z');   // 9시 — 내가할께는 아무것도 안 함
 o = run('실행', Object.assign({ 아침9시: {} }, air2));
