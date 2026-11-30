@@ -315,6 +315,14 @@ function render() {
   // [＋ 추가 견적 받기] 상담 카드 (추가화면그리기 가 채운다). 실제견적으로 바뀐 옛 견적서에는 안 띄운다
   if (!d.다음견적코드) H.push('<div id="vAddon"></div>');
 
+  // 📐 도면 견적으로 낸 견적이면 번호를 찍은 도면을 맨 위에 (2026-11-30). 품목 줄의 번호와 같다
+  const 도면 = (d.사진들 || []).find((p) => p.url && p.파일명 === '__도면.jpg');
+  if (도면) {
+    H.push('<div class="v-plan"><h3>📐 도면 <small>번호 = 아래 품목 번호</small></h3>' +
+      '<a href="' + esc(도면.url) + '" target="_blank" rel="noopener"><img src="' + esc(도면.url) + '" alt="시공 위치 도면"></a>' +
+      '<p>눌러서 크게 보기</p></div>');
+  }
+
   // 구역별로 묶어서 표로 그린다. 고정폭 정렬을 쓰지 않으므로 폰마다 안 깨진다.
   let 현재구역 = null;
   d.라인들.forEach((l, i) => {
@@ -334,7 +342,8 @@ function render() {
     H.push('<div class="v-item' + (l.고객추가 ? ' added' : '') + '" data-i="' + i + '">');
     H.push('<div class="v-line" data-i="' + i + '">' +
       '<input type="checkbox" class="v-chk" checked data-i="' + i + '">' +
-      '<span class="v-nm">' + esc(줄이름(l)) + (l.고객추가 ? '<span class="v-addbadge">추가</span>' : '') +
+      '<span class="v-nm">' + (도면 && (l.도면핀 || []).length ? '<span class="v-pins">' + l.도면핀.map((n) => '<i>' + esc(n) + '</i>').join('') + '</span>' : '') +
+        esc(줄이름(l)) + (l.고객추가 ? '<span class="v-addbadge">추가</span>' : '') +
         (비교 && 비교.키별[QuoteDiff.키(l)] ? '<span class="v-chgtag' + (비교.키별[QuoteDiff.키(l)].종류 === '신규' ? ' new' : '') + '">' +
           비교.키별[QuoteDiff.키(l)].종류 + '</span>' : '') + '</span>' +
       '<span class="v-qty">' + esc(l.수량) + esc(l.단위) + '</span>' +

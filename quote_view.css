@@ -466,3 +466,13 @@ body.view { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); backg
 .v-gift-n small { display: block; margin-top: 2px; font-size: 13px; font-weight: 700; color: #c2410c; }
 .v-gift-v { font-size: 24px; font-weight: 900; color: #c2410c; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .v-bar-label small.v-bar-gift { display: block; margin: 2px 0 0; color: #fdba74; font-size: 12.5px; }
+
+/* 📐 도면 견적 (2026-11-30) — 번호 찍은 도면 + 품목 줄 번호 */
+.v-plan { margin: 12px 0; padding: 12px; background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; }
+.v-plan h3 { margin: 0 0 8px; font-size: 16px; }
+.v-plan h3 small { font-size: 12.5px; font-weight: 500; color: #6b7280; margin-left: 4px; }
+.v-plan img { display: block; width: 100%; height: auto; border-radius: 8px; background: #111; }
+.v-plan p { margin: 6px 0 0; font-size: 12.5px; color: #6b7280; text-align: center; }
+.v-pins { display: inline-flex; gap: 3px; margin-right: 6px; vertical-align: 1px; }
+.v-pins i { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px;
+  background: #2563eb; color: #fff; font-style: normal; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }

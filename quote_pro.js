@@ -858,7 +858,9 @@ function 품목줄(item, 구역, s) {
   // 종류가 여럿이면 견적서에 '샤시1 (시스템샤시)' 처럼 어느 종류인지 남긴다
   if ((item.옵션들 || []).length > 1) 덧.push(o.품목명);
   if (고정 && 고정.범위) 덧.push(고정.범위);     // '문틀만 시공' 처럼 기본과 다른 시공범위
-  return Object.assign({
+  // 📐 도면 견적 핀 번호 (2026-11-30) — 견적서에서 도면 번호와 품목을 잇는다
+  const 핀 = window.PlanQuoteView ? window.PlanQuoteView.핀번호들(item.체크_ID) : [];
+  return Object.assign(핀.length ? { 도면핀: 핀 } : {}, {
     체크_ID: item.체크_ID,
     // 바꾼 이름으로 내보낸다. 발행 스냅샷·견적서·카톡 텍스트가 전부 이걸 쓴다.
     구역: 표시구역명(구역),
@@ -4341,6 +4343,7 @@ async function 사진목록올리기(견적코드, 올릴것, 이미올린수) {
 
 /* 체크_ID 로 사람이 읽는 품목명을 찾는다. 직접 입력 품목도 같이 본다. */
 function 품목이름(체크_ID) {
+  if (체크_ID === '__도면') return '도면';
   const row = ROWS.get(체크_ID);
   if (row) return row.item.표시_품목명;
   const c = (state.직접품목 || []).find(function (x) { return x.id === 체크_ID; });
@@ -4366,6 +4369,13 @@ async function 표시사진올리기(견적코드) {
   const 라인들 = ((window.__quote || {}).result || {}).라인들 || [];
   const 견적에있음 = new Set(라인들.map((l) => l.체크_ID));
   const 올릴것 = QuotePhotos.올릴사진목록(사진들).filter((it) => 견적에있음.has(it.체크_ID));
+  // 📐 도면 견적으로 낸 견적이면 번호를 구운 도면도 맨 앞에 (견적서 맨 위에 나온다, 2026-11-30)
+  if (window.PlanQuoteView) {
+    try {
+      const 도면 = await window.PlanQuoteView.도면구운것(견적에있음);
+      if (도면) 올릴것.unshift({ 체크_ID: '__도면', 파일명: '__도면.jpg', 사진: { blob: 도면 }, 사각들: [] });
+    } catch (e) { console.warn('도면 굽기 실패', e); }
+  }
 
   if (!올릴것.length) { 상태.textContent = ''; 상태.className = 'hint'; return; }
 

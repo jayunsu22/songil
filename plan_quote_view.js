@@ -18,6 +18,16 @@
   고르기.type = 'file'; 고르기.accept = 'image/*'; 고르기.hidden = true;
   바.appendChild(고르기);
 
+  // 견적요청 화면(업체 단가)에는 도면 견적이 없다 — 방문견적(내 단가)에서 한다 (2026-11-30 사장님 (가)안). 거기로 가는 안내 버튼
+  const 탭 = document.getElementById('reqTabs');
+  if (탭) {
+    const 안내 = document.createElement('button');
+    안내.type = 'button'; 안내.className = 'pl-reqhint';
+    안내.innerHTML = '📐 도면으로 견적하려면 <b>방문견적에서 →</b>';
+    안내.onclick = () => { if (typeof 요청시트닫기 === 'function') 요청시트닫기(); 열기(); };
+    탭.parentNode.insertBefore(안내, 탭);
+  }
+
   const 판 = document.createElement('section'); 판.id = 'plSheet'; 판.hidden = true;
   판.innerHTML =
     '<div class="pl-head"><b>📐 도면 견적</b><span id="plSum"></span><button type="button" class="pl-x">닫기</button></div>' +
@@ -250,6 +260,35 @@
       (r.다름 ? ' (같은 품목에 다른 종류가 있어 더했어요 — 방문견적에서 확인하세요)' : ''));
     새핀 = null; 고르는 = null; 그리기();
   }
+  /* 견적서에 나가는 도면 (2026-11-30 사장님: 발행한 견적서에도 도면과 번호가 보이게).
+     발행 때 quote_pro.js 가 부른다 — 핀 번호를 도면에 구워 JPEG 로 돌려준다 (견적_사진 '__도면.jpg') */
+  function 핀번호들(id) { return 핀들().filter((p) => p.id === id).map((p) => p.n); }
+  function 도면구운것(견적에있음) {
+    const 핀 = 핀들().filter((p) => p.id && (!견적에있음 || 견적에있음.has(p.id)));
+    const d = 도면읽기();
+    if (!핀.length || !d) return Promise.resolve(null);
+    return new Promise((ok) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+        const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+        const r = Math.max(14, Math.round(Math.min(c.width, c.height) * 0.028));
+        핀.forEach((p) => {
+          const x = p.x / 100 * c.width, y = p.y / 100 * c.height;
+          g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
+          g.fillStyle = '#2563eb'; g.fill();
+          g.lineWidth = Math.max(3, r * 0.18); g.strokeStyle = '#fff'; g.stroke();
+          g.fillStyle = '#fff'; g.font = '800 ' + Math.round(r * 1.1) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillText(String(p.n), x, y + r * 0.06);
+        });
+        c.toBlob((b) => ok(b), 'image/jpeg', 0.85);
+      };
+      img.onerror = () => ok(null);
+      img.src = d;
+    });
+  }
+  window.PlanQuoteView = { 핀번호들, 도면구운것 };
+
   // 목록에서 고른 핀이 화면 밖이면 그쪽으로 민다
   function 보이게(p) {
     const v = $('#plView');
