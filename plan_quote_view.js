@@ -1,0 +1,259 @@
+/* 📐 도면 견적 화면 (2026-11-30 사장님 목업 확정). 방문견적 위 [📐 도면 견적].
+   ① 도면 사진 1장 올리기 (이 견적에 붙어 남는다 — 폰 저장, 현장ID 별)
+   ② 견적 낼 곳을 누르면 번호 핀 → 아래에서 구역 → 품목(그 구역 방문견적 품목 전부) → 종류·길이(m는 0.5m 단위) 또는 수량
+   ③ [넣기] = 방문견적에 그대로 체크·수량 (plan_quote.js 핀넣기). 핀을 빼면 그만큼 뺀다.
+   핀은 state.도면핀 [{ n, x, y, 구역, item, id, 옵션, 수량 }] (x·y = 도면 위 % 자리). 저장함에 담으면 같이 간다.
+   quote_pro.js 전역(MASTER, state, $, esc, toast, refresh, persist, syncRow, ROWS, 보이는가, 품목줄, 표시구역명, 현장ID확보, QuoteCalc)을 쓴다. */
+(function () {
+  const 바 = $('#draftBar');
+  if (!바 || typeof PlanQuote === 'undefined') return;
+  const P = PlanQuote;
+  const 도면KEY = 'quote_pro_plan_v1';   // { 현장ID: dataURL } — 최근 3건만
+
+  const 버튼 = document.createElement('button');
+  버튼.type = 'button'; 버튼.id = 'plToggle'; 버튼.textContent = '📐 도면 견적';
+  const 줄 = 바.querySelector('.pq-row');
+  (줄 || 바).appendChild(버튼);
+  const 고르기 = document.createElement('input');
+  고르기.type = 'file'; 고르기.accept = 'image/*'; 고르기.hidden = true;
+  바.appendChild(고르기);
+
+  const 판 = document.createElement('section'); 판.id = 'plSheet'; 판.hidden = true;
+  판.innerHTML =
+    '<div class="pl-head"><b>📐 도면 견적</b><span id="plSum"></span><button type="button" class="pl-x">닫기</button></div>' +
+    '<div class="pl-view" id="plView"><div class="pl-paper" id="plPaper"><img id="plImg" alt="도면"><div id="plPins"></div></div></div>' +
+    '<div class="pl-zoom"><button type="button" data-z="-1" aria-label="작게">－</button><span id="plZ">100%</span><button type="button" data-z="1" aria-label="크게">＋</button><button type="button" id="plNew" class="pl-new">도면 바꾸기</button></div>' +
+    '<div class="pl-panel" id="plPanel"></div>';
+  document.body.appendChild(판);
+
+  let 배율 = 1, 새핀 = null, 고르는 = null;   // 고르는 = { 핀(새 것이면 새핀), 구역, item, 옵션, 수량, 고치는 }
+
+  function 핀들() { state.도면핀 = state.도면핀 || []; return state.도면핀; }
+  function 도면읽기() { try { const m = JSON.parse(localStorage.getItem(도면KEY) || '{}'); return m[현장ID확보()] || ''; } catch (e) { return ''; } }
+  function 도면쓰기(data) {
+    try {
+      const m = JSON.parse(localStorage.getItem(도면KEY) || '{}'), id = 현장ID확보();
+      delete m[id]; m[id] = data;
+      const ks = Object.keys(m); while (ks.length > 3) delete m[ks.shift()];
+      localStorage.setItem(도면KEY, JSON.stringify(m));
+      return true;
+    } catch (e) { return false; }
+  }
+  // 도면은 긴 변 2000px 로 (작은 치수 글씨가 읽히게, 폰 저장 공간은 아끼게)
+  function 줄이기(file) {
+    return new Promise((ok, no) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); no(new Error('사진을 열지 못했어요')); };
+      img.src = url;
+    });
+  }
+
+  function 열기() {
+    if (!MASTER || !MASTER.zones) { toast('방문견적 품목을 아직 못 받았어요. 잠시 뒤 다시 눌러 주세요.'); return; }
+    const d = 도면읽기();
+    if (!d) { 고르기.value = ''; 고르기.click(); return; }
+    $('#plImg').src = d;
+    판.hidden = false; document.body.classList.add('pl-open');
+    새핀 = null; 고르는 = null; 배율맞추기(1); 그리기();
+  }
+  function 닫기() {
+    판.hidden = true; document.body.classList.remove('pl-open');
+    새핀 = null; 고르는 = null;
+  }
+  버튼.addEventListener('click', 열기);
+  판.querySelector('.pl-x').onclick = 닫기;
+  $('#plNew').onclick = () => {
+    if (핀들().length && !confirm('도면을 바꿀까요?\n찍어 둔 핀 ' + 핀들().length + '개 자리는 그대로 남아요 (견적 품목은 그대로).')) return;
+    고르기.value = ''; 고르기.click();
+  };
+  고르기.addEventListener('change', async () => {
+    const f = 고르기.files && 고르기.files[0];
+    if (!f) return;
+    try {
+      const d = await 줄이기(f);
+      if (!도면쓰기(d)) toast('폰 저장 공간이 모자라 도면을 저장하지 못했어요 — 이번에만 보여요');
+      $('#plImg').src = d;
+      판.hidden = false; document.body.classList.add('pl-open');
+      새핀 = null; 고르는 = null; 배율맞추기(1); 그리기();
+      if (!핀들().length) toast('견적 낼 곳을 눌러 보세요 (창문·문·싱크대 …)');
+    } catch (e) { toast(e.message || '도면을 열지 못했어요'); }
+  });
+
+  // 확대: 손가락 두 개 확대는 화면 전체가 커져서 버튼이 밀려난다 → ＋／－ 로 도면만 키우고 밀어서 본다
+  function 배율맞추기(v) {
+    배율 = Math.max(1, Math.min(4, v));
+    $('#plPaper').style.width = (배율 * 100) + '%';
+    $('#plZ').textContent = Math.round(배율 * 100) + '%';
+  }
+  판.querySelectorAll('.pl-zoom [data-z]').forEach((b) => {
+    b.onclick = () => {
+      const v = $('#plView'), cx = (v.scrollLeft + v.clientWidth / 2) / v.scrollWidth, cy = (v.scrollTop + v.clientHeight / 2) / v.scrollHeight;
+      배율맞추기(배율 + Number(b.dataset.z) * 0.5);
+      v.scrollLeft = cx * v.scrollWidth - v.clientWidth / 2; v.scrollTop = cy * v.scrollHeight - v.clientHeight / 2;
+    };
+  });
+
+  // 도면을 누르면 그 자리에 새 핀 → 구역 고르기
+  $('#plPaper').addEventListener('click', (e) => {
+    if (e.target.closest('.pl-pin')) return;
+    const r = $('#plImg').getBoundingClientRect();
+    if (!r.width) return;
+    const x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top) / r.height * 100;
+    if (x < 0 || y < 0 || x > 100 || y > 100) return;
+    새핀 = { n: P.다음번호(핀들()), x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+    // 바로 앞 핀과 같은 구역이면 구역을 건너뛸 수 있게 미리 골라 둔다 (방 하나에 샤시·방문·붙박이장 …)
+    const 앞 = 핀들()[핀들().length - 1];
+    고르는 = { 핀: 새핀, 구역: null, item: null, 옵션: 0, 수량: 0, 고치는: false, 앞구역: 앞 ? 앞.구역 : '' };
+    그리기();
+  });
+
+  function 구역들() { return MASTER.zones.filter((z) => z.구역 !== '전체공통' && z.items.some((it) => 보이는가(it) && !it.파생)); }
+  function 구역(이름) { return MASTER.zones.find((z) => z.구역 === 이름); }
+  function 품목찾기(id) { for (const z of MASTER.zones) for (const it of z.items) if (it.체크_ID === id) return { item: it, 구역: z.구역 }; return null; }
+  function 금액(item, 구역이름, 옵션, 수량) {
+    try { return QuoteCalc.lineAmount(품목줄(item, 구역이름, { 수량: 수량, 난이도: 1, 옵션: 옵션 })); } catch (e) { return 0; }
+  }
+  function 원(n) { return Math.round(n || 0).toLocaleString('ko-KR') + '원'; }
+  function 종류이름(item, i) { const l = item.옵션들 || []; return l.length > 1 ? (l[i] || l[0]).품목명 : ''; }
+  function 단위(item, i) { return P.옵션(item, i).단위 || item.단위 || ''; }
+
+  function 그리기() {
+    // 핀
+    const 지금 = 고르는 && 고르는.핀;
+    $('#plPins').innerHTML = 핀들().concat(새핀 && !핀들().includes(새핀) ? [새핀] : []).map((p) =>
+      '<button type="button" class="pl-pin' + (p === 지금 ? ' now' : '') + (p.id ? '' : ' new') + '" style="left:' + p.x + '%;top:' + p.y + '%" data-n="' + p.n + '" aria-label="' + p.n + '번">' + p.n + '</button>').join('');
+    $('#plPins').querySelectorAll('.pl-pin').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const p = 핀들().find((x) => x.n === Number(b.dataset.n));
+        if (!p) return;
+        새핀 = null;
+        const f = 품목찾기(p.id);
+        고르는 = { 핀: p, 구역: p.구역, item: f ? f.item : null, 옵션: p.옵션 || 0, 수량: p.수량, 고치는: true, 보기: true };
+        그리기();
+      };
+    });
+    // 합계
+    let 합 = 0;
+    핀들().forEach((p) => { const f = 품목찾기(p.id); if (f) 합 += 금액(f.item, f.구역, p.옵션, p.수량); });
+    $('#plSum').textContent = 핀들().length ? '핀 ' + 핀들().length + '개 · ' + 원(합) : '';
+    $('#plPanel').innerHTML = 고르는 ? 판고르기() : 판목록(합);
+    판연결();
+  }
+
+  function 판목록(합) {
+    if (!핀들().length) return '<p class="pl-hint">도면에서 <b>견적 낼 곳</b>(창문·문·싱크대 …)을 누르세요. 누른 자리에 번호가 꽂히고, 구역 → 품목 → 길이·수량을 고르면 방문견적에 바로 들어가요.</p>';
+    return '<div class="pl-list">' + 핀들().map((p) => {
+      const f = 품목찾기(p.id);
+      const 이름 = f ? f.item.표시_품목명 + (종류이름(f.item, p.옵션) ? ' · ' + 종류이름(f.item, p.옵션) : '') : '(없는 품목)';
+      return '<button type="button" class="pl-ln" data-n="' + p.n + '"><i>' + p.n + '</i><span><b>' + esc(표시구역명(p.구역)) + ' · ' + esc(이름) + '</b><small>' + p.수량 + esc(f ? 단위(f.item, p.옵션) : '') + '</small></span><em>' + (f ? 원(금액(f.item, f.구역, p.옵션, p.수량)) : '') + '</em></button>';
+    }).join('') + '</div>' +
+      '<div class="pl-tot"><span>도면 핀 합계 <small>(난이도·조정 전)</small></span><b>' + 원(합) + '</b></div>' +
+      '<button type="button" class="pl-go" id="plDone">방문견적으로 돌아가기</button>';
+  }
+
+  function 판고르기() {
+    const g = 고르는;
+    const 단계 = (on, done, t) => '<b class="' + (on ? 'now' : done ? 'done' : '') + '">' + t + '</b>';
+    let h = '<div class="pl-steps">' + 단계(!g.구역, !!g.구역, g.구역 ? esc(표시구역명(g.구역)) + ' ✓' : '1 구역') +
+      단계(g.구역 && !g.item, !!g.item, g.item ? esc(g.item.표시_품목명) + ' ✓' : '2 품목') +
+      단계(!!g.item, false, '3 ' + (g.item && P.m단위(g.item, g.옵션) ? '종류·길이' : '수량')) + '</div>';
+    if (g.보기) {
+      const 금 = 금액(g.item, g.구역, g.옵션, g.수량);
+      h += '<h3>' + g.핀.n + '번 · ' + esc(표시구역명(g.구역)) + ' ' + esc(g.item ? g.item.표시_품목명 : '') + '</h3>' +
+        '<p class="pl-hint">' + esc(g.item ? (종류이름(g.item, g.옵션) ? 종류이름(g.item, g.옵션) + ' · ' : '') + g.수량 + 단위(g.item, g.옵션) : '') + ' — ' + 원(금) + '</p>' +
+        '<div class="pl-btns"><button type="button" class="pl-b" id="plDel">이 핀 빼기</button><button type="button" class="pl-b" id="plEdit">고치기</button><button type="button" class="pl-b go" id="plBack">닫기</button></div>';
+      return h;
+    }
+    if (!g.구역) {
+      h += '<h3>' + g.핀.n + '번 · 어느 구역이에요?</h3><div class="pl-chips">' + 구역들().map((z) =>
+        '<button type="button" class="pl-c' + (z.구역 === g.앞구역 ? ' hint' : '') + '" data-zone="' + esc(z.구역) + '">' + esc(표시구역명(z.구역)) + '</button>').join('') + '</div>';
+    } else if (!g.item) {
+      const its = 구역(g.구역).items.filter((it) => 보이는가(it) && !it.파생);
+      h += '<h3>' + g.핀.n + '번 · ' + esc(표시구역명(g.구역)) + ' — 어떤 품목?</h3><div class="pl-chips">' + its.map((it) =>
+        '<button type="button" class="pl-c' + (state.선택[it.체크_ID] ? ' has' : '') + '" data-item="' + esc(it.체크_ID) + '">' + esc(it.표시_품목명) + '</button>').join('') + '</div>' +
+        '<button type="button" class="pl-back" data-back="zone">← 구역 다시</button>';
+    } else {
+      const it = g.item, 옵션들 = it.옵션들 || [], m = P.m단위(it, g.옵션);
+      if (옵션들.length > 1) h += '<div class="pl-lab">종류</div><div class="pl-seg" style="grid-template-columns:repeat(' + Math.min(옵션들.length, 4) + ',1fr)">' + 옵션들.map((o, i) =>
+        '<button type="button" class="' + (i === g.옵션 ? 'on' : '') + '" data-opt="' + i + '">' + esc(o.품목명) + '</button>').join('') + '</div>';
+      const 목록 = m ? P.길이목록(it.최대수량) : P.수량목록(it.최대수량);
+      h += '<div class="pl-lab">' + (m ? '길이 (m)' : '수량 (' + esc(단위(it, g.옵션)) + ')') + '</div><div class="pl-len" id="plLen">' + 목록.map((v) =>
+        '<button type="button" class="' + (v === g.수량 ? 'on' : '') + '" data-q="' + v + '">' + v + '</button>').join('') + '</div>';
+      const 금 = g.수량 ? 금액(it, g.구역, g.옵션, g.수량) : 0;
+      h += '<div class="pl-calc"><small>' + (g.수량 ? g.수량 + esc(단위(it, g.옵션)) + ' · ' + esc(it.표시_품목명) : (m ? '길이를 고르세요' : '수량을 고르세요')) + '</small><b>' + (g.수량 ? 원(금) : '') + '</b></div>' +
+        '<div class="pl-btns"><button type="button" class="pl-b" data-back="item">← 품목</button><button type="button" class="pl-b go" id="plPut"' + (g.수량 ? '' : ' disabled') + '>' + (g.고치는 ? '고치기' : '넣기 · 다음 곳 누르기') + '</button></div>';
+    }
+    if (!g.고치는) h += '<button type="button" class="pl-cancel" id="plCancel">이 핀 취소</button>';
+    return h;
+  }
+
+  function 판연결() {
+    const 패 = $('#plPanel');
+    const on = (sel, fn) => 패.querySelectorAll(sel).forEach((b) => { b.onclick = () => fn(b); });
+    on('[data-zone]', (b) => { 고르는.구역 = b.dataset.zone; 고르는.item = null; 그리기(); });
+    on('[data-item]', (b) => {
+      const it = 구역(고르는.구역).items.find((x) => x.체크_ID === b.dataset.item);
+      고르는.item = it; 고르는.옵션 = (state.선택[it.체크_ID] || {}).옵션 || 0;
+      고르는.수량 = P.m단위(it, 고르는.옵션) ? 0 : 1;
+      그리기();
+      const l = $('#plLen'); if (l) l.scrollLeft = 0;
+    });
+    on('[data-opt]', (b) => { 고르는.옵션 = Number(b.dataset.opt); 그리기(); });
+    on('[data-q]', (b) => { const sl = $('#plLen').scrollLeft; 고르는.수량 = Number(b.dataset.q); 그리기(); $('#plLen').scrollLeft = sl; });
+    on('[data-back]', (b) => { if (b.dataset.back === 'zone') 고르는.구역 = null; 고르는.item = null; 그리기(); });
+    on('.pl-ln', (b) => {
+      const p = 핀들().find((x) => x.n === Number(b.dataset.n)); if (!p) return;
+      const f = 품목찾기(p.id);
+      고르는 = { 핀: p, 구역: p.구역, item: f ? f.item : null, 옵션: p.옵션 || 0, 수량: p.수량, 고치는: true, 보기: true };
+      그리기();
+      보이게(p);
+    });
+    const b = (id, fn) => { const el = $('#' + id); if (el) el.onclick = fn; };
+    b('plCancel', () => { 새핀 = null; 고르는 = null; 그리기(); });
+    b('plDone', 닫기);
+    b('plBack', () => { 고르는 = null; 그리기(); });
+    b('plEdit', () => { 고르는.보기 = false; 그리기(); });
+    b('plDel', () => {
+      const p = 고르는.핀;
+      if (!confirm(p.n + '번 핀을 뺄까요? 방문견적에서도 그만큼 빠져요.')) return;
+      P.핀빼기(state.선택, p);
+      state.도면핀 = 핀들().filter((x) => x !== p);
+      반영(p.id); 고르는 = null; 그리기();
+    });
+    b('plPut', 넣기);
+  }
+
+  function 반영(id) {
+    const row = typeof ROWS !== 'undefined' && ROWS.get(id);
+    if (row) syncRow(row);
+    refresh(); persist();
+  }
+  function 넣기() {
+    const g = 고르는; if (!g || !g.item || !g.수량) return;
+    const 핀 = g.핀;
+    if (g.고치는 && 핀.id) { P.핀빼기(state.선택, 핀); 반영(핀.id); }
+    const z = 구역(g.구역);
+    const r = P.핀넣기(state.선택, z.items.filter(보이는가), g.item, { 옵션: g.옵션, 수량: g.수량 });
+    Object.assign(핀, { 구역: g.구역, item: g.item.체크_ID, id: r.id, 옵션: g.옵션, 수량: g.수량 });
+    if (!핀들().includes(핀)) 핀들().push(핀);
+    반영(r.id);
+    const 넣은 = (품목찾기(r.id) || {}).item;
+    toast(핀.n + '번 → ' + 표시구역명(g.구역) + ' ' + (넣은 ? 넣은.표시_품목명 : '') + ' ' + g.수량 + 단위(g.item, g.옵션) +
+      (r.다름 ? ' (같은 품목에 다른 종류가 있어 더했어요 — 방문견적에서 확인하세요)' : ''));
+    새핀 = null; 고르는 = null; 그리기();
+  }
+  // 목록에서 고른 핀이 화면 밖이면 그쪽으로 민다
+  function 보이게(p) {
+    const v = $('#plView');
+    v.scrollLeft = p.x / 100 * v.scrollWidth - v.clientWidth / 2;
+    v.scrollTop = p.y / 100 * v.scrollHeight - v.clientHeight / 2;
+  }
+})();
