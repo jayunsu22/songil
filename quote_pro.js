@@ -170,8 +170,23 @@ function 방개수() {
   return (n >= 1 && n <= 5) ? n : 3;
 }
 
+/* 📐 도면 견적에서 그 구역에 없던 품목을 넣은 것 (2026-11-30 사장님: 방1드레스룸에도 샤시가 있다 — 구역마다 모든 품목).
+   state.도면품목 = [{ id, 구역, 기준(다른 구역의 같은 품목 체크_ID), 이름 }]. 기준 품목의 단가·종류를 그대로 쓰는 줄을 그 구역에 붙인다.
+   에어테이블은 건드리지 않고 이 견적에서만 (파생품목처럼 MASTER 에 붙이되 캐시는 안 한다) */
+function 도면품목붙이기() {
+  MASTER.zones.forEach((z) => { z.items = z.items.filter((it) => !it.도면추가); });
+  const 찾기 = {};
+  MASTER.zones.forEach((z) => z.items.forEach((it) => { 찾기[it.체크_ID] = it; }));
+  (state.도면품목 || []).forEach((d) => {
+    const z = MASTER.zones.find((x) => x.구역 === d.구역), base = 찾기[d.기준];
+    if (!z || !base) return;
+    z.items.push(Object.assign({}, base, { 체크_ID: d.id, 표시_품목명: d.이름, 품목_순서: 950, 적용평형: '공통', 도면추가: true, 파생: false, 파생기준: undefined }));
+  });
+}
+
 function 파생품목붙이기() {
   if (!MASTER || !MASTER.zones) return;
+  도면품목붙이기();
   const 전체 = MASTER.zones.find((z) => z.구역 === '전체공통');
   if (!전체) return;
   const n = 방개수();
@@ -1282,7 +1297,7 @@ async function 새견적시작(조용히) {
   }
   // 평형도 같이 초기화한다. 앞 현장 평형이 남아 있으면 다음 현장에서
   // 그 평형의 몰딩/걸레받이가 그대로 보여 잘못 체크하기 쉽다.
-  state = { 현장ID: '', 현장코드: '', 현장명: '', 평형: '확인안됨', 자재비: null, 선택: {}, 직접품목: [], 설명: {}, 조정: [null, null, null], 구역명: {}, 메모: '', 전달사항: '', 안내문구: '', 내부메모: '', 방수: 3, 업체: null };
+  state = { 현장ID: '', 현장코드: '', 현장명: '', 평형: '확인안됨', 자재비: null, 선택: {}, 직접품목: [], 설명: {}, 조정: [null, null, null], 구역명: {}, 메모: '', 전달사항: '', 안내문구: '', 내부메모: '', 방수: 3, 업체: null, 도면핀: [], 도면품목: [] };
   현장ID확보();     // 새 현장이 시작됐다. 사진이 앞 현장에 섞이면 안 된다.
   $('#siteName').value = '';
   $('#sizeSelect').value = '확인안됨';

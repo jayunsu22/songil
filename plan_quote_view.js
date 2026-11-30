@@ -126,6 +126,42 @@
 
   function 구역들() { return MASTER.zones.filter((z) => z.구역 !== '전체공통' && z.items.some((it) => 보이는가(it) && !it.파생)); }
   function 구역(이름) { return MASTER.zones.find((z) => z.구역 === 이름); }
+  /* 구역마다 모든 품목 (2026-11-30 사장님: 방1드레스룸에도 샤시가 있다) — 그 구역에 없는 품목을 다른 구역에서 하나씩 (샤시1·샤시2 → 샤시).
+     고르면 그 구역에 새 줄(state.도면품목)을 만든다 — 단가·종류는 원래 품목 그대로 */
+  function 다른품목(구역이름) {
+    const z = 구역(구역이름); if (!z) return [];
+    const 있음 = new Set(z.items.filter((it) => !it.파생).map((it) => P.뿌리(it.표시_품목명)));
+    const 본 = new Set(), out = [];
+    MASTER.zones.forEach((x) => {
+      if (x.구역 === '전체공통' || x.구역 === 구역이름) return;
+      x.items.forEach((it) => {
+        if (it.파생 || it.도면추가 || !보이는가(it)) return;
+        const r = P.뿌리(it.표시_품목명);
+        if (있음.has(r) || 본.has(r)) return;
+        본.add(r); out.push(it);
+      });
+    });
+    return out;
+  }
+  // 고른 '다른 구역 품목' → 이 구역에 줄 만들기 (이미 같은 이름 줄이 있으면 2, 3 … 을 붙인다)
+  function 줄만들기(구역이름, base) {
+    state.도면품목 = state.도면품목 || [];
+    const 뿌리 = P.뿌리(base.표시_품목명), z = 구역(구역이름);
+    let 이름 = 뿌리, k = 1;
+    while (z.items.some((it) => it.표시_품목명 === 이름)) { k++; 이름 = 뿌리 + k; }
+    const id = 'plan_' + 구역이름 + '_' + 이름;
+    state.도면품목.push({ id, 구역: 구역이름, 기준: base.체크_ID, 이름 });
+    도면품목붙이기();
+    buildAll(); 구역장수갱신();
+    return z.items.find((it) => it.체크_ID === id);
+  }
+  // 핀을 빼서 아무도 안 쓰는 도면 줄은 지운다 (방문견적에 빈 줄이 남지 않게)
+  function 줄정리() {
+    const 쓰는 = new Set(핀들().map((p) => p.id));
+    const 전 = (state.도면품목 || []).length;
+    state.도면품목 = (state.도면품목 || []).filter((d) => 쓰는.has(d.id) || state.선택[d.id]);
+    if (state.도면품목.length !== 전) { 도면품목붙이기(); buildAll(); 구역장수갱신(); }
+  }
   function 품목찾기(id) { for (const z of MASTER.zones) for (const it of z.items) if (it.체크_ID === id) return { item: it, 구역: z.구역 }; return null; }
   function 금액(item, 구역이름, 옵션, 수량) {
     try { return QuoteCalc.lineAmount(품목줄(item, 구역이름, { 수량: 수량, 난이도: 1, 옵션: 옵션 })); } catch (e) { return 0; }
@@ -187,8 +223,11 @@
         '<button type="button" class="pl-c' + (z.구역 === g.앞구역 ? ' hint' : '') + '" data-zone="' + esc(z.구역) + '">' + esc(표시구역명(z.구역)) + '</button>').join('') + '</div>';
     } else if (!g.item) {
       const its = 구역(g.구역).items.filter((it) => 보이는가(it) && !it.파생);
+      const 다른 = 다른품목(g.구역);
       h += '<h3>' + g.핀.n + '번 · ' + esc(표시구역명(g.구역)) + ' — 어떤 품목?</h3><div class="pl-chips">' + its.map((it) =>
         '<button type="button" class="pl-c' + (state.선택[it.체크_ID] ? ' has' : '') + '" data-item="' + esc(it.체크_ID) + '">' + esc(it.표시_품목명) + '</button>').join('') + '</div>' +
+        (다른.length ? '<div class="pl-lab">다른 구역 품목 <small>(누르면 이 구역에 줄이 생겨요)</small></div><div class="pl-chips">' + 다른.map((it) =>
+          '<button type="button" class="pl-c other" data-other="' + esc(it.체크_ID) + '">' + esc(P.뿌리(it.표시_품목명)) + '</button>').join('') + '</div>' : '') +
         '<button type="button" class="pl-back" data-back="zone">← 구역 다시</button>';
     } else {
       const it = g.item, 옵션들 = it.옵션들 || [], m = P.m단위(it, g.옵션);
@@ -216,6 +255,13 @@
       그리기();
       const l = $('#plLen'); if (l) l.scrollLeft = 0;
     });
+    on('[data-other]', (b) => {
+      const base = 품목찾기(b.dataset.other); if (!base) return;
+      // 줄은 [넣기] 때 만든다 — 고르다 그만두면 방문견적에 빈 줄이 남는다
+      고르는.item = Object.assign({}, base.item, { 체크_ID: '', 표시_품목명: P.뿌리(base.item.표시_품목명), __기준: base.item });
+      고르는.옵션 = 0; 고르는.수량 = P.m단위(base.item, 0) ? 0 : 1;
+      그리기();
+    });
     on('[data-opt]', (b) => { 고르는.옵션 = Number(b.dataset.opt); 그리기(); });
     on('[data-q]', (b) => { const sl = $('#plLen').scrollLeft; 고르는.수량 = Number(b.dataset.q); 그리기(); $('#plLen').scrollLeft = sl; });
     on('[data-back]', (b) => { if (b.dataset.back === 'zone') 고르는.구역 = null; 고르는.item = null; 그리기(); });
@@ -236,7 +282,7 @@
       if (!confirm(p.n + '번 핀을 뺄까요? 방문견적에서도 그만큼 빠져요.')) return;
       P.핀빼기(state.선택, p);
       state.도면핀 = 핀들().filter((x) => x !== p);
-      반영(p.id); 고르는 = null; 그리기();
+      줄정리(); 반영(p.id); 고르는 = null; 그리기();
     });
     b('plPut', 넣기);
   }
@@ -250,11 +296,13 @@
     const g = 고르는; if (!g || !g.item || !g.수량) return;
     const 핀 = g.핀;
     if (g.고치는 && 핀.id) { P.핀빼기(state.선택, 핀); 반영(핀.id); }
+    if (g.item.__기준) g.item = 줄만들기(g.구역, g.item.__기준);
+    if (!g.item) { toast('줄을 만들지 못했어요'); return; }
     const z = 구역(g.구역);
     const r = P.핀넣기(state.선택, z.items.filter(보이는가), g.item, { 옵션: g.옵션, 수량: g.수량 });
     Object.assign(핀, { 구역: g.구역, item: g.item.체크_ID, id: r.id, 옵션: g.옵션, 수량: g.수량 });
     if (!핀들().includes(핀)) 핀들().push(핀);
-    반영(r.id);
+    줄정리(); 반영(r.id);
     const 넣은 = (품목찾기(r.id) || {}).item;
     toast(핀.n + '번 → ' + 표시구역명(g.구역) + ' ' + (넣은 ? 넣은.표시_품목명 : '') + ' ' + g.수량 + 단위(g.item, g.옵션) +
       (r.다름 ? ' (같은 품목에 다른 종류가 있어 더했어요 — 방문견적에서 확인하세요)' : ''));
