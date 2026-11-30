@@ -260,6 +260,7 @@ function boot() {
 
   buildAdjust();
   필름칸그리기();
+  부가그리기();
   업체줄그리기();
   업체조용히맞추기();
   // 저장함을 서버와 맞춘다. 폰 저장함이 지워졌으면 여기서 되살아난다
@@ -1006,7 +1007,63 @@ function 선택품목들() {
       });
     });
   });
+  // 부가 항목 (부자재비·퀵비·실리콘 시공비 …) — 맨 끝 '부가 항목' 구역. 금액을 안 고른 줄은 안 나간다
+  (state.부가 || []).forEach((e) => {
+    const 금액 = Math.round(Number(e.금액) || 0);
+    if (!금액 || !String(e.항목명 || '').trim()) return;
+    const 시공 = 부가시공인가(e.항목명);
+    out.push({ 체크_ID: e.id, 구역: '부가 항목', 품목명: String(e.항목명).trim(), 단위: '', 수량: '', 난이도: 1,
+      직접금액: 금액, 인건비: 시공 ? 금액 : 0, 자재비: 시공 ? 0 : 금액, 품목설명: '', 견적기준: '', 공통설명: '', 부가: true });
+  });
   return out;
+}
+
+/* ---------- 부가 항목 (2026-11-30, 정산견적 부가항목과 같은 선택지) ----------
+   부자재비·택배비·퀵비는 자재 몫, 실리콘 시공비·식대처럼 사람 손이 드는 것은 인건비 몫 (인건비만 견적서에서 갈린다) */
+const 부가기본 = ['부자재비', '퀵비', '실리콘 시공비', '식대', '택배비', '주차비'];
+function 부가시공인가(이름) { return /실리콘|시공|식대|인건/.test(String(이름 || '')); }
+function 부가선택지(이름) {
+  const n = String(이름 || ''), 만 = 10000, r = (a, b, st) => { const o = []; for (let v = a; v <= b + 1e-9; v += st) o.push(Math.round(v)); return o; };
+  if (/퀵|택배|주차/.test(n)) return r(0.5 * 만, 10 * 만, 0.5 * 만);
+  if (/식대|실리콘/.test(n)) return r(1 * 만, 30 * 만, 1 * 만);
+  return r(1 * 만, 20 * 만, 1 * 만);
+}
+function 부가금액글(v) { const 만 = 10000; return v % 만 === 0 ? (v / 만) + '만원' : Math.floor(v / 만) + '만' + ((v % 만) / 1000) + '천원'; }
+function 부가그리기() {
+  state.부가 = state.부가 || [];
+  const 목록 = $('#exList'), 추가 = $('#exAdd');
+  if (!목록) return;
+  목록.innerHTML = state.부가.map((e) => {
+    const 값들 = 부가선택지(e.항목명), v = Math.round(Number(e.금액) || 0);
+    if (v && 값들.indexOf(v) < 0) 값들.push(v);
+    값들.sort((a, b) => a - b);
+    return '<div class="ex-row" data-id="' + esc(e.id) + '"><input class="ex-name" type="text" value="' + esc(e.항목명) + '" placeholder="항목 이름" autocomplete="off">' +
+      '<select class="ex-amt"><option value="">금액</option>' + 값들.map((x) => '<option value="' + x + '"' + (x === v ? ' selected' : '') + '>' + 부가금액글(x) + '</option>').join('') +
+      '<option value="__type">직접 입력…</option></select><button type="button" class="ex-del" aria-label="빼기">✕</button></div>';
+  }).join('');
+  const 있는 = new Set(state.부가.map((e) => String(e.항목명).trim()));
+  추가.innerHTML = 부가기본.filter((n) => !있는.has(n)).map((n) => '<button type="button" data-n="' + esc(n) + '">＋ ' + esc(n) + '</button>').join('') +
+    '<button type="button" data-n="" class="pen">＋ 직접</button>';
+  목록.querySelectorAll('.ex-row').forEach((row) => {
+    const e = state.부가.find((x) => x.id === row.dataset.id);
+    row.querySelector('.ex-name').addEventListener('change', (ev) => { e.항목명 = ev.target.value.trim(); 부가그리기(); refresh(); persist(); });
+    row.querySelector('.ex-amt').addEventListener('change', (ev) => {
+      let v = ev.target.value;
+      if (v === '__type') {
+        const t = prompt((e.항목명 || '부가 항목') + ' 금액 (원)', e.금액 || '');
+        v = t == null ? e.금액 : String(t).replace(/[^0-9]/g, '');
+      }
+      e.금액 = Number(v) || ''; 부가그리기(); refresh(); persist();
+    });
+    row.querySelector('.ex-del').addEventListener('click', () => { state.부가 = state.부가.filter((x) => x !== e); 부가그리기(); refresh(); persist(); });
+  });
+  추가.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    let n = b.dataset.n;
+    if (!n) { n = (prompt('부가 항목 이름 (예: 폐기물 처리비)', '') || '').trim(); if (!n) return; }
+    state.부가.push({ id: 'extra_' + Date.now().toString(36), 항목명: n, 금액: '' });
+    부가그리기(); persist();
+    const s = 목록.querySelector('.ex-row:last-child .ex-amt'); if (s) s.focus();
+  }));
 }
 
 function 조정목록() {
@@ -1297,7 +1354,7 @@ async function 새견적시작(조용히) {
   }
   // 평형도 같이 초기화한다. 앞 현장 평형이 남아 있으면 다음 현장에서
   // 그 평형의 몰딩/걸레받이가 그대로 보여 잘못 체크하기 쉽다.
-  state = { 현장ID: '', 현장코드: '', 현장명: '', 평형: '확인안됨', 자재비: null, 선택: {}, 직접품목: [], 설명: {}, 조정: [null, null, null], 구역명: {}, 메모: '', 전달사항: '', 안내문구: '', 내부메모: '', 방수: 3, 업체: null, 도면핀: [], 도면품목: [] };
+  state = { 현장ID: '', 현장코드: '', 현장명: '', 평형: '확인안됨', 자재비: null, 선택: {}, 직접품목: [], 설명: {}, 조정: [null, null, null], 구역명: {}, 메모: '', 전달사항: '', 안내문구: '', 내부메모: '', 방수: 3, 업체: null, 도면핀: [], 도면품목: [], 부가: [] };
   현장ID확보();     // 새 현장이 시작됐다. 사진이 앞 현장에 섞이면 안 된다.
   $('#siteName').value = '';
   $('#sizeSelect').value = '확인안됨';
@@ -1308,6 +1365,7 @@ async function 새견적시작(조용히) {
   $('#noteText').value = '';
   $('#privText').value = '';
   필름칸그리기();
+  부가그리기();
   업체줄그리기();     // 업체도 같이 비운다 - 앞 현장 업체의 주의사항이 남아 있으면 안 된다
   save(STORAGE_KEY, state);
   syncAdjust();
@@ -2332,6 +2390,7 @@ function 저장함불러오기(항목) {
   $('#noteText').value = state.안내문구 || '';
   $('#privText').value = state.내부메모 || '';
   필름칸그리기();
+  부가그리기();
   업체줄그리기();
   syncAdjust();
   buildAll();

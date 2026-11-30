@@ -7,7 +7,7 @@
 <script src="/pin-lock.js?v=20261006c" data-key="settleUnlocked"></script>
 <script src="/owner-key.js?v=20261119a"></script>
 <title>현장견적 - 섬세한손길</title>
-<link rel="stylesheet" href="quote_style.css">
+<link rel="stylesheet" href="quote_style.css?v=20261130a">
 <link rel="stylesheet" href="quote_photos.css">
 <link rel="stylesheet" href="quote_request.css?v=20261118b">
 <link rel="stylesheet" href="plan_quote.css?v=20261130c">
@@ -101,6 +101,11 @@
     <button type="button" id="filmReset">기본값</button>
   </div>
   <div id="filmNote"></div>
+
+  <!-- 부가 항목 (2026-11-30 사장님: 정산견적처럼 부자재비·퀵비, 실리콘 시공비도) — 견적서에 '부가 항목' 구역으로 나간다 -->
+  <h2>부가 항목</h2>
+  <div id="exList"></div>
+  <div class="ex-add" id="exAdd"></div>
 
   <h2>전체 조정</h2>
   <div class="adj-row"><select class="adj-name" autocomplete="off" data-slot="0"></select><select class="adj-pct" autocomplete="off" data-slot="0"></select></div>
@@ -519,7 +524,7 @@
 <script src="quote_to_site.js"></script>
 <script src="quote_box.js"></script>
 <script src="request_price.js"></script>
-<script src="quote_pro.js?v=20261130c"></script>
+<script src="quote_pro.js?v=20261130d"></script>
 <script src="quote_request.js?v=20261130a"></script>
 <script src="request_draft.js?v=20261102c"></script>
 <script src="quote_draft_view.js?v=20261102c"></script>

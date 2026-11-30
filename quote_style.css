@@ -1091,3 +1091,14 @@ header { column-gap: 6px; }
 .mode button.on { border-color: var(--accent); background: var(--accent); color: #fff; cursor: default; }
 .mode button.on small { color: #fff; }
 .mode button:focus-visible { outline: 3px solid #93b4f8; outline-offset: 2px; }
+
+/* 부가 항목 (2026-11-30) — 부자재비·퀵비·실리콘 시공비 … */
+#adjWrap #filmNote + h2 { margin-top: 16px; }
+#exList { display: grid; gap: 6px; }
+.ex-row { display: grid; grid-template-columns: 1fr 120px 40px; gap: 6px; align-items: center; }
+.ex-row .ex-name, .ex-row .ex-amt { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 15px; color: var(--text); min-width: 0; }
+.ex-row .ex-del { height: 44px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--muted); font-size: 15px; }
+.ex-add { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.ex-add button { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 14px; color: var(--text); }
+.ex-add button.pen { border-style: dashed; color: var(--accent); }
+#adjWrap .ex-add + h2 { margin-top: 16px; }
