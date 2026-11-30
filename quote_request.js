@@ -1173,9 +1173,20 @@ async function 요청진입() {
   const 거래처ID = q.get('client') || '';
   try { history.replaceState(null, '', location.pathname); } catch (e) { /* 무시 */ }
 
-  const 하던것 = Object.keys(state.선택 || {}).length || (state.직접품목 || []).length || (state.현장명 || '').trim() || state.요청;
+  // 2026-11-30 사장님: 다시 [견적요청 작성하기] 를 누르면 '모두 지울까요?' 가 뜨고, 취소하면 방문견적 화면에 떨어져 헷갈렸다.
+  // 같은 업체의 빈 견적요청이면 묻지 않고 그대로 열고, 하던 게 있으면 '새로 시작 / 이어서 작성' 을 묻는다 (취소 = 이어서).
+  const 체크수 = Object.keys(state.선택 || {}).length + (state.직접품목 || []).length;
+  const 요청줄수 = state.요청 ? (state.요청.줄 || []).length : 0;
+  const 같은업체 = state.요청 && (state.요청.거래처ID || '') === (거래처ID || (state.업체 && state.업체.id) || '');
+  if (state.요청 && 같은업체 && !체크수 && !요청줄수) { 요청탭 = '품목'; 요청시트열기(); return; }
+  const 하던것 = 체크수 || 요청줄수 || (state.현장명 || '').trim() || state.요청;
   if (하던것) {
-    const ok = await 새견적시작();
+    const 무엇 = [(state.현장명 || '').trim() && '「' + state.현장명.trim() + '」', 요청줄수 && '견적요청 ' + 요청줄수 + '줄', 체크수 && '방문견적 ' + 체크수 + '품목'].filter(Boolean).join(' · ');
+    if (!confirm('작성 중인 견적이 있어요' + (무엇 ? ' (' + 무엇 + ')' : '') + '.\n\n확인 = 지우고 새 견적요청 시작\n취소 = 하던 것 이어서 작성')) {
+      if (state.요청) { 요청탭 = '품목'; 요청시트열기(); }
+      return;
+    }
+    const ok = await 새견적시작('확인함');
     if (!ok) return;
   }
   if (거래처ID) {

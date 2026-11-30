@@ -1274,7 +1274,7 @@ async function 새견적시작(조용히) {
     );
     if (!답) return false;
     await PDB.현장삭제(state.현장ID);
-  } else if (!confirm('지금 체크한 내용을 모두 지우고 새로 시작할까요?' +
+  } else if (조용히 !== '확인함' && !confirm('지금 체크한 내용을 모두 지우고 새로 시작할까요?' +
       (사진앱현장 && 사진들.length ? '\n(사진 ' + 사진들.length + '장은 현장사진 앱에 그대로 남습니다)' : ''))) {
     return false;
   }
