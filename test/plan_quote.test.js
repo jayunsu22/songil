@@ -10,37 +10,29 @@ assert.strictEqual(P.수량목록(200).length, 20);
 assert.strictEqual(P.뿌리('샤시2'), '샤시');
 assert.strictEqual(P.뿌리('베란다샤시1'), '베란다샤시');
 
-const 샤시1 = { 체크_ID: 'z_거실_샤시1', 표시_품목명: '샤시1', 최대수량: 10, 옵션들: [{ 품목명: '샤시(단창)', 단위: 'm' }, { 품목명: '샤시(2중창)', 단위: 'm' }] };
-const 샤시2 = { 체크_ID: 'z_거실_샤시2', 표시_품목명: '샤시2', 최대수량: 10, 옵션들: 샤시1.옵션들 };
-const 아트월 = { 체크_ID: 'z_거실_아트월', 표시_품목명: '아트월', 최대수량: 2, 옵션들: [{ 품목명: '아트월', 단위: '세트' }] };
+const opts = [{ 품목명: '샤시(단창)', 단위: 'm' }, { 품목명: '샤시(2중창)', 단위: 'm' }];
+const 샤시1 = { 체크_ID: 'z_샤시1', 표시_품목명: '샤시1', 최대수량: 10, 옵션들: opts };
+const 샤시2 = { 체크_ID: 'z_샤시2', 표시_품목명: '샤시2', 최대수량: 10, 옵션들: opts };
+const 아트월 = { 체크_ID: 'z_아트월', 표시_품목명: '아트월', 최대수량: 2, 옵션들: [{ 품목명: '아트월', 단위: '세트' }] };
 const zone = [샤시1, 샤시2, 아트월];
 assert.ok(P.m단위(샤시1, 1) && !P.m단위(아트월));
 
 const 선택 = {};
-let r = P.핀넣기(선택, zone, 샤시1, { 옵션: 1, 수량: 4.5 });
-assert.strictEqual(r.id, 'z_거실_샤시1');
-assert.deepStrictEqual(선택['z_거실_샤시1'], { 수량: 4.5, 난이도: 1, 옵션: 1, 도면: true });
-// 같은 종류 → 더한다
-r = P.핀넣기(선택, zone, 샤시1, { 옵션: 1, 수량: 2 });
-assert.strictEqual(선택['z_거실_샤시1'].수량, 6.5);
-// 다른 종류 → 빈 형제(샤시2)
-r = P.핀넣기(선택, zone, 샤시1, { 옵션: 0, 수량: 3 });
-assert.strictEqual(r.id, 'z_거실_샤시2');
-assert.strictEqual(선택['z_거실_샤시2'].옵션, 0);
-// 같은 종류가 형제에 있으면 거기 더한다
-r = P.핀넣기(선택, zone, 샤시1, { 옵션: 0, 수량: 1 });
-assert.strictEqual(r.id, 'z_거실_샤시2'); assert.strictEqual(선택['z_거실_샤시2'].수량, 4);
-// 형제도 다 찼고 종류가 다르면 더하고 다름
-r = P.핀넣기(선택, [샤시1, 샤시2], 샤시1, { 옵션: 2, 수량: 1 });
-assert.ok(r.다름);
+// 핀 하나 = 줄 하나: 같은 종류·같은 품목이라도 합치지 않는다 (침실1 샤시 7·8번)
+let r = P.핀넣기(선택, zone, 샤시1, { 옵션: 0, 수량: 2 });
+assert.deepStrictEqual(r, { id: 'z_샤시1', 새줄: false });
+assert.deepStrictEqual(선택['z_샤시1'], { 수량: 2, 난이도: 1, 옵션: 0, 도면: true });
+r = P.핀넣기(선택, zone, 샤시1, { 옵션: 0, 수량: 2 });
+assert.strictEqual(r.id, 'z_샤시2'); assert.strictEqual(선택['z_샤시1'].수량, 2); assert.strictEqual(선택['z_샤시2'].수량, 2);
+// 형제가 다 찼으면 새 줄이 필요
+r = P.핀넣기(선택, zone, 샤시1, { 옵션: 1, 수량: 3 });
+assert.deepStrictEqual(r, { id: null, 새줄: true });
 // 최대수량을 넘지 않는다
-P.핀넣기(선택, zone, 아트월, { 수량: 2 }); P.핀넣기(선택, zone, 아트월, { 수량: 2 });
-assert.strictEqual(선택['z_거실_아트월'].수량, 2);
+P.핀넣기(선택, zone, 아트월, { 수량: 5 });
+assert.strictEqual(선택['z_아트월'].수량, 2);
 // 빼기
-P.핀빼기(선택, { id: 'z_거실_샤시2', 수량: 4 });
-assert.ok(!선택['z_거실_샤시2']);
-P.핀빼기(선택, { id: 'z_거실_샤시1', 수량: 2 });
-assert.strictEqual(선택['z_거실_샤시1'].수량, 5.5);   // 6.5 + 1(다름) - 2
+P.핀빼기(선택, { id: 'z_샤시2', 수량: 2 });
+assert.ok(!선택['z_샤시2']);
 assert.strictEqual(P.다음번호([{ n: 1 }, { n: 4 }]), 5);
 assert.strictEqual(P.다음번호([]), 1);
 console.log('plan_quote ok');

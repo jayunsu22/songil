@@ -27,29 +27,22 @@
   // 이름 끝 숫자를 뗀 것 — '샤시1' 과 '샤시2' 는 같은 품목 형제
   function 뿌리(이름) { return String(이름 || '').replace(/\s*\d+$/, ''); }
 
-  /* 핀 하나를 방문견적 선택에 넣는다. 돌려주는 값 = 실제로 넣은 체크_ID.
-     - 아직 안 고른 품목이면 그 수량·종류로 체크
-     - 이미 같은 종류로 체크돼 있으면 수량을 더한다 (방문 2곳 → 2세트, 샤시 3m+2m → 5m)
-     - 종류가 다르면 (거실 샤시 2중창 다음 단창) 비어 있는 형제(샤시2)에 넣는다. 형제가 없으면 더하고 다름=true
+  /* 핀 하나를 방문견적 선택에 넣는다. 돌려주는 값 = { id: 실제로 넣은 체크_ID, 새줄: 빈 줄이 없어 새 줄이 필요함 }.
+     핀 하나 = 견적 한 줄 (2026-11-30 사장님: 침실1 샤시 7번·8번을 따로 냈는데 4m 한 줄로 합쳐졌다).
+     - 아직 안 고른 품목이면 그 줄에
+     - 이미 쓰인 줄이면 비어 있는 형제(샤시1 → 샤시2)에
+     - 형제도 다 찼으면 새줄=true (화면이 그 구역에 샤시3 줄을 만들고 다시 부른다)
      zoneItems = 그 구역 품목들 (형제 찾기), 선택 = state.선택 (고친다) */
   function 핀넣기(선택, zoneItems, item, 핀) {
     const 수량 = Number(핀.수량) || 1, 종류 = 핀.옵션 || 0;
-    const 최대 = (it) => Number(it.최대수량) || 999;
     const 넣기 = (it) => {
-      const s = 선택[it.체크_ID];
-      if (!s) { 선택[it.체크_ID] = { 수량: Math.min(최대(it), 수량), 난이도: 1, 옵션: 종류, 도면: true }; return it.체크_ID; }
-      delete s.고정;
-      s.수량 = Math.min(최대(it), r1((Number(s.수량) || 0) + 수량));
-      return it.체크_ID;
+      선택[it.체크_ID] = { 수량: Math.min(Number(it.최대수량) || 999, 수량), 난이도: 1, 옵션: 종류, 도면: true };
+      return { id: it.체크_ID, 새줄: false };
     };
-    const s = 선택[item.체크_ID];
-    if (!s || (s.옵션 || 0) === 종류) return { id: 넣기(item), 다름: false };
-    const 형제들 = (zoneItems || []).filter((it) => it !== item && !it.파생 && 뿌리(it.표시_품목명) === 뿌리(item.표시_품목명));
-    const 같은종류 = 형제들.find((it) => 선택[it.체크_ID] && (선택[it.체크_ID].옵션 || 0) === 종류);
-    if (같은종류) return { id: 넣기(같은종류), 다름: false };
-    const 빈 = 형제들.find((it) => !선택[it.체크_ID]);
-    if (빈) return { id: 넣기(빈), 다름: false };
-    return { id: 넣기(item), 다름: true };
+    if (!선택[item.체크_ID]) return 넣기(item);
+    const 빈 = (zoneItems || []).find((it) => it !== item && !it.파생 && 뿌리(it.표시_품목명) === 뿌리(item.표시_품목명) && !선택[it.체크_ID]);
+    if (빈) return 넣기(빈);
+    return { id: null, 새줄: true };
   }
   // 핀을 빼면 그 수량만큼 뺀다. 0 이 되면 체크를 푼다 (도면에서 넣은 줄만 — 손으로 체크한 줄은 수량만 줄인다)
   function 핀빼기(선택, 핀) {

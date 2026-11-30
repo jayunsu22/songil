@@ -147,7 +147,9 @@
   function 줄만들기(구역이름, base) {
     state.도면품목 = state.도면품목 || [];
     const 뿌리 = P.뿌리(base.표시_품목명), z = 구역(구역이름);
-    let 이름 = 뿌리, k = 1;
+    // 그 구역에 같은 품목이 없으면 '샤시', 있으면 다음 번호 (샤시1·샤시2 다음은 샤시3)
+    const 같은 = z.items.filter((it) => P.뿌리(it.표시_품목명) === 뿌리).length;
+    let k = 같은 ? 같은 + 1 : 1, 이름 = 같은 ? 뿌리 + k : 뿌리;
     while (z.items.some((it) => it.표시_품목명 === 이름)) { k++; 이름 = 뿌리 + k; }
     const id = 'plan_' + 구역이름 + '_' + 이름;
     state.도면품목.push({ id, 구역: 구역이름, 기준: base.체크_ID, 이름 });
@@ -299,13 +301,20 @@
     if (g.item.__기준) g.item = 줄만들기(g.구역, g.item.__기준);
     if (!g.item) { toast('줄을 만들지 못했어요'); return; }
     const z = 구역(g.구역);
-    const r = P.핀넣기(state.선택, z.items.filter(보이는가), g.item, { 옵션: g.옵션, 수량: g.수량 });
+    let r = P.핀넣기(state.선택, z.items.filter(보이는가), g.item, { 옵션: g.옵션, 수량: g.수량 });
+    if (r.새줄) {
+      // 핀 하나 = 줄 하나 — 같은 구역 샤시1·샤시2 가 다 쓰였으면 샤시3 줄을 만든다 (단가·종류는 원래 품목 그대로)
+      const 기록 = g.item.도면추가 && (state.도면품목 || []).find((d) => d.id === g.item.체크_ID);
+      const 원 = 기록 ? (품목찾기(기록.기준) || {}).item : g.item;
+      const 새 = 원 && 줄만들기(g.구역, 원);
+      if (!새) { toast('줄을 만들지 못했어요'); return; }
+      r = P.핀넣기(state.선택, 구역(g.구역).items.filter(보이는가), 새, { 옵션: g.옵션, 수량: g.수량 });
+    }
     Object.assign(핀, { 구역: g.구역, item: g.item.체크_ID, id: r.id, 옵션: g.옵션, 수량: g.수량 });
     if (!핀들().includes(핀)) 핀들().push(핀);
     줄정리(); 반영(r.id);
     const 넣은 = (품목찾기(r.id) || {}).item;
-    toast(핀.n + '번 → ' + 표시구역명(g.구역) + ' ' + (넣은 ? 넣은.표시_품목명 : '') + ' ' + g.수량 + 단위(g.item, g.옵션) +
-      (r.다름 ? ' (같은 품목에 다른 종류가 있어 더했어요 — 방문견적에서 확인하세요)' : ''));
+    toast(핀.n + '번 → ' + 표시구역명(g.구역) + ' ' + (넣은 ? 넣은.표시_품목명 : '') + ' ' + g.수량 + 단위(g.item, g.옵션));
     새핀 = null; 고르는 = null; 그리기();
   }
   /* 견적서에 나가는 도면 (2026-11-30 사장님: 발행한 견적서에도 도면과 번호가 보이게).
