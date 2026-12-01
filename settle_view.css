@@ -101,3 +101,4 @@
   background: #faf5ec; border-top: 1px solid #efe4d2; border-bottom: 1px solid #efe4d2; color: #8a5a14; font-size: 14px; font-weight: 800; }
 .v-tbl .v-zh span:last-child { font-size: 12.5px; font-weight: 700; color: #8a7a66; font-variant-numeric: tabular-nums; }
 .v-tbl h3 + .v-zh { margin-top: 0; border-top: 0; }
+.v-scope.sash { background: #eef6ff; color: #1d4ed8; }

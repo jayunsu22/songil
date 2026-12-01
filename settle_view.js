@@ -142,6 +142,7 @@ function render(d) {
       if (p.자재명) 덧.push('필름 ' + p.자재명);   // 🎞 품목마다 고른 필름 (11/17)
       H.push('<div class="v-line"><span class="v-nm">' + esc(p.품목명) +
         (p.시공범위 ? ' <span class="v-scope' + (p.시공범위 === '문+틀 양쪽면 시공' ? '' : ' part') + '">' + esc(p.시공범위) + '</span>' : '') +
+        (p.샤시종류 ? ' <span class="v-scope sash">' + esc(p.샤시종류) + '</span>' : '') +   // 🪟 샤시 종류 (12/1)
         (덧.length ? '<small>' + esc(덧.join(' · ')) + '</small>' : '') + '</span>' +
         '<span class="v-amt">' + won(p.금액) +
           // 품목마다 인건비·자재비 (2026-12-01 사장님: 예전처럼 나눠 보이게) — 발행할 때 품목별로 같이 실린다
