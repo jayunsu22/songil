@@ -123,13 +123,24 @@ function render(d) {
     const 시공 = s.시공품목 || [];
     H.push('<div class="v-tbl"><h3>시공 품목</h3>');
     if (!시공.length) H.push('<div class="v-empty">시공 품목 없음</div>');
-    시공.forEach((p) => {
+    // 구역별로 묶는다 (2026-12-01 사장님) — 구역 제목 줄에 개수·소계, 품목 이름 앞의 '방1 · ' 은 뺀다
+    const 구역순 = [], 구역합 = {};
+    시공.forEach((p) => { const z = p.구역 || '기타'; if (!구역합[z]) { 구역합[z] = { n: 0, 금액: 0 }; 구역순.push(z); } 구역합[z].n++; 구역합[z].금액 += Number(p.금액) || 0; });
+    const 묶음 = [];
+    구역순.forEach((z) => 시공.filter((p) => (p.구역 || '기타') === z).forEach((p) => 묶음.push(p)));
+    let 앞구역 = null;
+    묶음.forEach((p) => {
+      const z = p.구역 || '기타';
+      if (z !== 앞구역) {
+        H.push('<div class="v-zh"><span>' + esc(z) + '</span><span>' + 구역합[z].n + '개 · ' + won(구역합[z].금액) + '</span></div>');
+        앞구역 = z;
+      }
       const 덧 = [];
       if (p.개수 && p.개수 !== 1) 덧.push(p.개수 + '개');
       if (p.길이) 덧.push('길이 ' + p.길이 + 'm');
       if (p.난이도 && p.난이도 !== 1) 덧.push('난이도 ' + Number(p.난이도).toFixed(1));
       if (p.자재명) 덧.push('필름 ' + p.자재명);   // 🎞 품목마다 고른 필름 (11/17)
-      H.push('<div class="v-line"><span class="v-nm">' + (p.구역 ? esc(p.구역) + ' · ' : '') + esc(p.품목명) +
+      H.push('<div class="v-line"><span class="v-nm">' + esc(p.품목명) +
         (p.시공범위 ? ' <span class="v-scope' + (p.시공범위 === '문+틀 양쪽면 시공' ? '' : ' part') + '">' + esc(p.시공범위) + '</span>' : '') +
         (덧.length ? '<small>' + esc(덧.join(' · ')) + '</small>' : '') + '</span>' +
         '<span class="v-amt">' + won(p.금액) +
