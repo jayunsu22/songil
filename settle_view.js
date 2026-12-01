@@ -132,7 +132,10 @@ function render(d) {
       H.push('<div class="v-line"><span class="v-nm">' + (p.구역 ? esc(p.구역) + ' · ' : '') + esc(p.품목명) +
         (p.시공범위 ? ' <span class="v-scope' + (p.시공범위 === '문+틀 양쪽면 시공' ? '' : ' part') + '">' + esc(p.시공범위) + '</span>' : '') +
         (덧.length ? '<small>' + esc(덧.join(' · ')) + '</small>' : '') + '</span>' +
-        '<span class="v-amt">' + won(p.금액) + '</span></div>');
+        '<span class="v-amt">' + won(p.금액) +
+          // 품목마다 인건비·자재비 (2026-12-01 사장님: 예전처럼 나눠 보이게) — 발행할 때 품목별로 같이 실린다
+          (p.인건비 != null && p.자재비 != null ? '<small class="v-split">인건비 ' + won(p.인건비) + '<br>자재비 ' + won(p.자재비) + '</small>' : '') +
+          '</span></div>');
     });
     H.push('</div>');
   } else {
