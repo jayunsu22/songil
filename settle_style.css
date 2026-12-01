@@ -306,3 +306,7 @@ section.card[hidden] { display: none; }
 
 /* 발행 뒤 두 앱 자동 잇기 안내 (11/17) */
 .pub-auto { margin: 10px 2px 0; font-size: 13.5px; font-weight: 700; color: #047857; line-height: 1.45; word-break: keep-all; }
+
+/* 인건비·자재비 나눠 보이기 (2026-12-01) — 품목 견적 '시공 품목' 머리와 아래 합계 */
+section.card > h2 .sum .sum-split { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--muted); text-align: right; }
+#totalBar #totalAmount small.tot-split { white-space: nowrap; font-size: 11.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }

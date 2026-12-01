@@ -723,7 +723,9 @@ function renderTotals() {
     ? ` <small>(${Math.floor(품)}품 ${won(Math.floor(품) * 단가)} + 반품 ${won(Math.round(단가 / 2 / 10000) * 10000)})</small>` : '';
   $('#laborAmt').innerHTML = '= ' + won(r.인건비) + 반품설명;
   // 품목 견적이면 품목 금액 전부(인건비 몫 포함) + 직접 추가 줄
-  $('#matSum').textContent = won(r.품목 ? r.품목.금액 + (r.자재비 - r.품목.자재비) + r.직접비 : r.자재비 + r.직접비);
+  const 시공합 = r.품목 ? r.품목.금액 + (r.자재비 - r.품목.자재비) + r.직접비 : r.자재비 + r.직접비;
+  // 품목 견적은 인건비 칸이 없어서 합친 금액만 보였다 (2026-12-01 사장님: 예전처럼 인건비·자재비를 나눠 보이게)
+  $('#matSum').innerHTML = won(시공합) + (r.품목 ? '<small class="sum-split">인건비 ' + won(r.인건비) + ' · 자재비 ' + won(시공합 - r.인건비) + '</small>' : '');
   // 부가항목을 하나도 안 골랐으면 금액 대신 '부가항목 없음' 이라고 적는다 (번호 ③④ 는 그대로 둔다)
   $('#extraSum').textContent = r.부가 > 0 || state.부가.some((e) => e.인건비포함) ? won(r.부가) : '부가항목 없음';
   $('#dueSum').textContent = r.미수금 > 0 ? won(r.미수금) : '없음';
@@ -731,7 +733,10 @@ function renderTotals() {
   $('#matSubtotals').innerHTML = r.자재소계.map((s) =>
     `<div><span>${esc(s.자재명)} · ${won(s.단가)}/m × ${s.소모량합}m</span><b>${won(s.금액)}</b></div>`).join('') +
     금액줄들().map((l) => `<div class="add"><span>➕ ${esc(l.품목명 || '이름 없는 품목')}</span><b>${won(금액값(l))}</b></div>`).join('');
-  $('#totalAmount').innerHTML = won(r.총액) + (state.부가세별도 !== false ? '<small>부가세 별도</small>' : '');
+  // 합계 아래에 인건비·자재비 (부가·미수금·추가작업은 자재비 쪽이 아니라 따로라 '시공' 몫만 나눠 보인다)
+  const 인 = r.인건비, 자 = r.품목 ? 시공합 - r.인건비 : r.자재비 + r.직접비;
+  $('#totalAmount').innerHTML = won(r.총액) + (state.부가세별도 !== false ? '<small>부가세 별도</small>' : '') +
+    (인 > 0 || 자 > 0 ? '<small class="tot-split">인건비 ' + won(인).replace('원', '') + ' · 자재비 ' + won(자).replace('원', '') + '</small>' : '');
   $('#publishBtn').disabled = r.총액 <= 0;
 }
 
