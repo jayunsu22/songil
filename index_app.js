@@ -1589,17 +1589,17 @@ const CONFIG = {
                             { label: "시스템샤시 2~3m", name: "시스템샤시 3m", type: "sash-dropdown", sub: "시스템샤시" },
                             { label: "시스템샤시 4~5m", name: "시스템샤시 5m", type: "sash-dropdown", sub: "시스템샤시" },
 
-                            { label: "상가샤시 1m 한쪽면", name: "상가샤시(한쪽시공) 1m", type: "click", sub: "상가샤시 (한쪽면)" },
-                            { label: "상가샤시 2~3m 한쪽면", name: "상가샤시(한쪽시공) 3m", type: "click", sub: "상가샤시 (한쪽면)" },
-                            { label: "상가샤시 4~5m 한쪽면", name: "상가샤시(한쪽시공) 5m", type: "click", sub: "상가샤시 (한쪽면)" },
-                            { label: "상가샤시 6~7m 한쪽면", name: "상가샤시(한쪽시공) 7m", type: "click", sub: "상가샤시 (한쪽면)" },
-                            { label: "상가샤시 8~9m 한쪽면", name: "상가샤시(한쪽시공) 9m", type: "click", sub: "상가샤시 (한쪽면)" },
+                            { label: "상가샤시 1m 한쪽면", name: "상가샤시(한쪽시공) 1m", type: "sash-dropdown", sub: "상가샤시 (한쪽면)" },
+                            { label: "상가샤시 2~3m 한쪽면", name: "상가샤시(한쪽시공) 3m", type: "sash-dropdown", sub: "상가샤시 (한쪽면)" },
+                            { label: "상가샤시 4~5m 한쪽면", name: "상가샤시(한쪽시공) 5m", type: "sash-dropdown", sub: "상가샤시 (한쪽면)" },
+                            { label: "상가샤시 6~7m 한쪽면", name: "상가샤시(한쪽시공) 7m", type: "sash-dropdown", sub: "상가샤시 (한쪽면)" },
+                            { label: "상가샤시 8~9m 한쪽면", name: "상가샤시(한쪽시공) 9m", type: "sash-dropdown", sub: "상가샤시 (한쪽면)" },
 
-                            { label: "상가샤시 1m 양쪽면", name: "상가샤시(양쪽시공) 1m", type: "click", sub: "상가샤시 (양쪽면)" },
-                            { label: "상가샤시 2~3m 양쪽면", name: "상가샤시(양쪽시공) 3m", type: "click", sub: "상가샤시 (양쪽면)" },
-                            { label: "상가샤시 4~5m 양쪽면", name: "상가샤시(양쪽시공) 5m", type: "click", sub: "상가샤시 (양쪽면)" },
-                            { label: "상가샤시 6~7m 양쪽면", name: "상가샤시(양쪽시공) 7m", type: "click", sub: "상가샤시 (양쪽면)" },
-                            { label: "상가샤시 8~9m 양쪽면", name: "상가샤시(양쪽시공) 9m", type: "click", sub: "상가샤시 (양쪽면)" }
+                            { label: "상가샤시 1m 양쪽면", name: "상가샤시(양쪽시공) 1m", type: "sash-dropdown", sub: "상가샤시 (양쪽면)" },
+                            { label: "상가샤시 2~3m 양쪽면", name: "상가샤시(양쪽시공) 3m", type: "sash-dropdown", sub: "상가샤시 (양쪽면)" },
+                            { label: "상가샤시 4~5m 양쪽면", name: "상가샤시(양쪽시공) 5m", type: "sash-dropdown", sub: "상가샤시 (양쪽면)" },
+                            { label: "상가샤시 6~7m 양쪽면", name: "상가샤시(양쪽시공) 7m", type: "sash-dropdown", sub: "상가샤시 (양쪽면)" },
+                            { label: "상가샤시 8~9m 양쪽면", name: "상가샤시(양쪽시공) 9m", type: "sash-dropdown", sub: "상가샤시 (양쪽면)" }
                         ]
                     }
                 ]
@@ -2035,6 +2035,11 @@ const CONFIG = {
             } else if (item.name === "샤시(단창) 3m" || item.name === "샤시(단창) 5m" || 
                        item.name === "샤시(2중창) 3m" || item.name === "샤시(2중창) 5m" || 
                        item.name === "시스템샤시 3m" || item.name === "시스템샤시 5m") {
+                titleText = `⚙️ ${item.label} 수량 선택:`;
+                for (let i = 1; i <= 9; i++) optionList.push({ value: `샤시 ${i}세트`, text: `샤시 ${i}세트` });
+                for (let i = 1; i <= 9; i++) optionList.push({ value: `반창 ${i}세트`, text: `반창(높이 1.2m) ${i}세트` });
+            } else if (/^상가샤시\((한쪽|양쪽)시공\) \d+m$/.test(item.name)) {
+                // 🏪 상가샤시도 반창 (2026-12-01 사장님) — 같은 상가샤시 금액의 60%
                 titleText = `⚙️ ${item.label} 수량 선택:`;
                 for (let i = 1; i <= 9; i++) optionList.push({ value: `샤시 ${i}세트`, text: `샤시 ${i}세트` });
                 for (let i = 1; i <= 9; i++) optionList.push({ value: `반창 ${i}세트`, text: `반창(높이 1.2m) ${i}세트` });
