@@ -1102,3 +1102,9 @@ header { column-gap: 6px; }
 .ex-add button { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 14px; color: var(--text); }
 .ex-add button.pen { border-style: dashed; color: var(--accent); }
 #adjWrap .ex-add + h2 { margin-top: 16px; }
+
+/* 🪟 반창 (2026-12-01) — 샤시 품목, 높이 1.2m · 60% */
+.half-cb { display: inline-flex; align-items: center; gap: 5px; height: var(--tap); padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 14px; font-weight: 700; color: var(--text); white-space: nowrap; }
+.half-cb small { font-size: 11px; font-weight: 600; color: var(--muted); }
+.half-cb input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.half-cb.on { border-color: var(--accent); background: #eef4ff; color: var(--accent); }

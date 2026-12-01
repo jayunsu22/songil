@@ -513,7 +513,8 @@ const 샤시종류목록 = () => { const l = RequestPrice.샤시종류들.slice(
 function 샤시종류값(l) { return l.샤시종류 || (l.이중창 ? '2중창' : '2중창'); }
 function 샤시종류HTML(l) {
   const v = 샤시종류값(l);
-  return `<div class="scope sash"><select data-f="샤시종류" aria-label="샤시 종류">${샤시종류목록().map((o) => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>🪟 ${esc(샤시이름[o] || o)}</option>`).join('')}</select></div>`;
+  return `<div class="scope sash"><select data-f="샤시종류" aria-label="샤시 종류">${샤시종류목록().map((o) => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>🪟 ${esc(샤시이름[o] || o)}</option>`).join('')}</select>` +
+    `<label class="half${l.반창 ? ' on' : ''}"><input type="checkbox" data-f="반창"${l.반창 ? ' checked' : ''}>반창 <small>1.2m · 60%</small></label></div>`;
 }
 
 /* 직접 추가 줄의 종류: '금액'(실리콘 시공처럼 금액을 바로 적는 품목) / '필름'(소모량 m 로 계산) */
@@ -561,6 +562,11 @@ function bindLineEvents() {
       });
       else if (f === '이중창') el.addEventListener('change', () => { l.이중창 = el.checked; save(); 줄다시그리기(l); });
       // 시공범위는 품수·품목 견적이 같이 쓴다. 품목 견적에선 금액이 바뀌므로 고친 금액·문선만 m 는 푼다
+      else if (f === '반창') el.addEventListener('change', () => {
+        l.반창 = el.checked;
+        if (l.품목) delete l.품목.고침;
+        save(); 줄다시그리기(l); renderTotals();
+      });
       else if (f === '샤시종류') el.addEventListener('change', () => {
         // 종류가 바뀌면 단가표 줄이 달라진다 — 고친 금액은 풀고 새 종류로 다시 계산
         l.샤시종류 = el.value; l.이중창 = el.value === '2중창' || el.value === '시스템 2중창';
@@ -847,7 +853,7 @@ function 스냅샷만들기() {
     // 자재명: 품목마다 고른 자재 (11/16 — 기사 앱 품목 옆 필름 번호가 이걸 읽는다)
     return Object.assign({ 구역: l.구역, 품목명: l.품목명, 개수: Number(p.개수) || 1, 금액: k.금액, 인건비: k.인건비, 자재비: k.자재비,
       자재명: 자재표[l.자재ID] ? 자재표[l.자재ID].항목명 : '' },
-      is문(l) ? { 시공범위: 시공범위값(l) } : {}, is샤시(l) ? { 샤시종류: 샤시이름[샤시종류값(l)] || 샤시종류값(l) } : {}, (Number(p.난이도) || 1) !== 1 ? { 난이도: Number(p.난이도) } : {},
+      is문(l) ? { 시공범위: 시공범위값(l) } : {}, is샤시(l) ? { 샤시종류: (샤시이름[샤시종류값(l)] || 샤시종류값(l)) + (l.반창 ? ' · 반창' : '') } : {}, (Number(p.난이도) || 1) !== 1 ? { 난이도: Number(p.난이도) } : {},
       k.단위 === 'm' && k.길이 ? { 길이: k.길이 } : {}, k.고침 ? { 고침: true } : {});
   });
   return Object.assign(기본, {

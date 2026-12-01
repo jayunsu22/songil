@@ -29,7 +29,9 @@
     const p = (줄 && 줄.품목) || {};
     const 개수 = Math.max(0, 수(p.개수) == null ? 1 : 수(p.개수));
     const r = RP.줄계산({ 품목명: 줄.품목명 }, 설정(줄), 표 || [], 고정 || {}, 필름단가);
-    const 자동 = { 금액: Math.round(r.합 * 개수), 인건비: Math.round(r.인건비 * 개수) };
+    // 🪟 반창 샤시 (높이 1.2m 정도, 12/1) — 같은 샤시 금액의 60%
+    const 배 = 줄 && 줄.반창 ? 0.6 : 1;
+    const 자동 = { 금액: Math.round(r.합 * 개수 * 배), 인건비: Math.round(r.인건비 * 개수 * 배) };
     const g = p.고침;
     if (g && 수(g.금액) != null) {
       const 금액 = Math.round(수(g.금액)), 인건비 = Math.round(수(g.인건비) || 0);

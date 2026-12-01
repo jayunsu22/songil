@@ -1185,7 +1185,7 @@ const CONFIG = {
                             }
                             text = `${item.name} ${mVal}`;
                         } else {
-                            text = `${item.name} ${item.option}`;
+                            text = /^반창/.test(item.option) ? 반창글(item.name, item.option) : `${item.name} ${item.option}`;
                         }
                     } else {
                         text = item.label;
@@ -1988,6 +1988,15 @@ const CONFIG = {
             renderQuickQuoteModal();
         }
 
+        /* 🪟 반창 샤시 (2026-12-01 사장님: 높이 1.2m 정도 반창 — 금액은 같은 샤시의 60%).
+           견적은 샤시 m 로 계산되므로 m 를 60% 로 보낸다: '샤시(단창) 3m' 반창 2세트 → '샤시(단창) 3.6m' */
+        window.반창글 = function (name, option) {
+            const base = String(name).replace(/\s*\d+(\.\d+)?m$/, '');
+            const size = parseFloat((String(name).match(/(\d+(?:\.\d+)?)m$/) || [])[1]) || 3;
+            const sets = parseInt((String(option).match(/(\d+)세트/) || [])[1], 10) || 1;
+            return base + ' ' + (Math.round(size * sets * 0.6 * 10) / 10) + 'm';
+        };
+
         function openDropdownForm(item, rowWrapper, cartIndex = 1, currentLabel = "") {
             const oldForm = document.querySelector('.dropdown-select-form');
             if (oldForm) oldForm.remove();
@@ -2021,11 +2030,14 @@ const CONFIG = {
             } else if (item.name === "샤시(단창) 1m" || item.name === "샤시(2중창) 1m" || item.name === "시스템샤시 1m") {
                 titleText = `⚙️ ${item.label} 수량 선택:`;
                 for (let i = 1; i <= 9; i++) optionList.push({ value: `샤시 ${i}세트`, text: `샤시 ${i}세트` });
+                // 🪟 반창 (높이 1.2m 정도, 2026-12-01 사장님) — 같은 샤시 금액의 60%
+                for (let i = 1; i <= 9; i++) optionList.push({ value: `반창 ${i}세트`, text: `반창(높이 1.2m) ${i}세트` });
             } else if (item.name === "샤시(단창) 3m" || item.name === "샤시(단창) 5m" || 
                        item.name === "샤시(2중창) 3m" || item.name === "샤시(2중창) 5m" || 
                        item.name === "시스템샤시 3m" || item.name === "시스템샤시 5m") {
                 titleText = `⚙️ ${item.label} 수량 선택:`;
                 for (let i = 1; i <= 9; i++) optionList.push({ value: `샤시 ${i}세트`, text: `샤시 ${i}세트` });
+                for (let i = 1; i <= 9; i++) optionList.push({ value: `반창 ${i}세트`, text: `반창(높이 1.2m) ${i}세트` });
             } else if (item.name === "싱크대" || item.name === "싱크대 상부장" || item.name === "싱크대 하부장") {
                 titleText = `⚙️ ${item.label} 길이 선택:`;
                 const ranges = ["1~2m", "3~4m", "5~6m", "7~8m", "9~10m", "11~12m"];
@@ -2352,7 +2364,7 @@ const CONFIG = {
                                 }
                                 text = `${item.name} ${mVal}`;
                             } else {
-                                text = `${item.name} ${item.option}`;
+                                text = /^반창/.test(item.option) ? 반창글(item.name, item.option) : `${item.name} ${item.option}`;
                             }
                         } else {
                             text = item.label;
@@ -3317,7 +3329,7 @@ const CONFIG = {
                                 }
                                 text = `${pin.name} ${mVal}`;
                             } else {
-                                text = `${pin.name} ${pin.option}`;
+                                text = /^반창/.test(pin.option) ? 반창글(pin.name, pin.option) : `${pin.name} ${pin.option}`;
                             }
                         } else {
                             text = pin.label;

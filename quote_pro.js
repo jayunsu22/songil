@@ -184,8 +184,23 @@ function 도면품목붙이기() {
   });
 }
 
+/* 🪟 시스템 2중창 (2026-12-01 사장님: 시스템샤시가 추워 앞에 일반샤시를 더 시공) — 방문견적에서만 (1분견적은 소비자가 보는 금액이 커져 안 넣는다).
+   샤시 종류에 '시스템 2중창' 을 더한다. 금액은 시스템샤시 단가 그대로 — 사장님이 금액을 눌러 고친다 */
+function 시스템2중창붙이기() {
+  MASTER.zones.forEach((z) => z.items.forEach((it) => {
+    const l = it.옵션들 || [];
+    const k = l.findIndex((o) => o.품목명 === '시스템샤시');
+    if (k < 0 || l.some((o) => o.품목명 === '시스템 2중창')) return;
+    l.splice(k + 1, 0, Object.assign({}, l[k], { 품목명: '시스템 2중창', 품목설명: (l[k].품목설명 || '') + '\n시스템샤시 앞에 일반샤시를 더 시공합니다 (2중창)' }));
+  }));
+}
+// 🪟 반창 샤시 (높이 1.2m 정도) — 같은 샤시 금액의 60% (12/1, 정산·방문·1분견적 모두)
+const 반창비율 = 0.6;
+function 샤시품목인가(item) { return (item.옵션들 || [item]).some((o) => /샤시/.test(o.품목명 || '')) || /샤시/.test(item.표시_품목명 || ''); }
+
 function 파생품목붙이기() {
   if (!MASTER || !MASTER.zones) return;
+  시스템2중창붙이기();
   도면품목붙이기();
   const 전체 = MASTER.zones.find((z) => z.구역 === '전체공통');
   if (!전체) return;
@@ -481,6 +496,14 @@ function buildItem(item, 구역) {
     });
     body.insertBefore(종류, body.firstChild);
   }
+  // 🪟 반창 (높이 1.2m · 60%) — 샤시 품목만
+  let 반창칸 = null;
+  if (샤시품목인가(item)) {
+    반창칸 = document.createElement('label');
+    반창칸.className = 'half-cb';
+    반창칸.innerHTML = '<input type="checkbox"> 반창 <small>1.2m · 60%</small>';
+    body.insertBefore(반창칸, 종류 ? 종류.nextSibling : body.firstChild);
+  }
 
   const diff = document.createElement('select');
   diff.className = 'diff';
@@ -514,7 +537,7 @@ function buildItem(item, 구역) {
 
   box.appendChild(body);
 
-  const row = { item: item, box: box, head: head, body: body, diff: diff, kind: 종류,
+  const row = { item: item, box: box, head: head, body: body, diff: diff, kind: 종류, half: 반창칸 && 반창칸.querySelector('input'),
                 cb: head.querySelector('input'), amt: head.querySelector('.i-amt'),
                 num: body.querySelector('.qnum'), descBtn: 설명버튼, photoHead: 머리사진버튼,
                 req: head.querySelector('.i-req') };
@@ -558,12 +581,25 @@ function buildItem(item, 구역) {
     persist();
   });
 
+  if (row.half) {
+    row.half.addEventListener('change', () => {
+      const s = state.선택[item.체크_ID];
+      if (!s) return;
+      고정풀기(s);
+      if (row.half.checked) s.반창 = true; else delete s.반창;
+      반창칸.classList.toggle('on', row.half.checked);
+      refresh();
+      persist();
+    });
+  }
+
   if (종류) {
     종류.addEventListener('change', () => {
       const s = state.선택[item.체크_ID];
       if (!s) return;
       고정풀기(s);
       s.옵션 = parseInt(종류.value, 10) || 0;
+      if (((item.옵션들 || [])[s.옵션] || {}).품목명 === '시스템 2중창') toast('시스템 2중창 — 금액은 시스템 단가로 나와요. 금액을 눌러 고쳐 주세요');
       refresh();
       persist();
     });
@@ -743,6 +779,7 @@ function syncRow(row) {
     if (row.num) row.num.value = s.수량;
     row.diff.value = String(s.난이도 || 1);
     if (row.kind) row.kind.value = String(s.옵션 || 0);
+    if (row.half) { row.half.checked = !!s.반창; row.half.parentNode.classList.toggle('on', !!s.반창); }
   }
   if (row.req) {
     row.req.hidden = !(s && s.고정);
@@ -874,6 +911,8 @@ function 품목줄(item, 구역, s) {
   // 종류가 여럿이면 견적서에 '샤시1 (시스템샤시)' 처럼 어느 종류인지 남긴다
   if ((item.옵션들 || []).length > 1) 덧.push(o.품목명);
   if (고정 && 고정.범위) 덧.push(고정.범위);     // '문틀만 시공' 처럼 기본과 다른 시공범위
+  const 반창 = !!(s.반창 && 샤시품목인가(item));
+  if (반창) 덧.push('반창');
   // 📐 도면 견적 핀 번호 (2026-11-30) — 견적서에서 도면 번호와 품목을 잇는다
   const 핀 = window.PlanQuoteView ? window.PlanQuoteView.핀번호들(item.체크_ID) : [];
   return Object.assign(핀.length ? { 도면핀: 핀 } : {}, {
@@ -887,7 +926,7 @@ function 품목줄(item, 구역, s) {
     인건비단가: o.인건비단가,
     // 필름 자재비는 견적 단위로 정한다. 품목에 저장된 값을 덮어쓴다.
     자재비단가: 적용자재비(),
-    자재소모량: o.자재소모량,
+    자재소모량: 반창 ? Math.round((o.자재소모량 || 0) * 반창비율 * 1000) / 1000 : o.자재소모량,
     // 이 견적에서만 고친 설명이 있으면 그것을 쓴다
     품목설명: (state.설명 && state.설명[item.체크_ID]) || o.품목설명,
     견적기준: o.견적기준,
