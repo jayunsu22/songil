@@ -507,11 +507,13 @@ function 시공범위HTML(l) {
 
 /* 🪟 샤시 종류 (2026-12-01 사장님: 1분견적처럼 단창·2중창·시스템창 구분) — 품목 견적에서 종류마다 단가표 줄이 달라 금액도 바뀐다.
    안 고른 줄은 2중창 (지금까지 그렇게 계산했다). 견적서에 종류가 나간다 */
-const 샤시이름 = { 단창: '단창', '2중창': '2중창', 시스템: '시스템창', '상가 양쪽': '상가샤시 양쪽', '상가 한쪽': '상가샤시 한쪽' };
+const 샤시이름 = { 단창: '단창', '2중창': '2중창', 시스템: '시스템창', '시스템 2중창': '시스템 2중창', '상가 양쪽': '상가샤시 양쪽', '상가 한쪽': '상가샤시 한쪽' };
+// 시스템 2중창 (12/1): 시스템샤시 + 앞에 일반샤시 추가 시공. 금액은 시스템 단가로 나오고 사장님이 금액 창에서 고친다
+const 샤시종류목록 = () => { const l = RequestPrice.샤시종류들.slice(); l.splice(l.indexOf('시스템') + 1, 0, '시스템 2중창'); return l; };
 function 샤시종류값(l) { return l.샤시종류 || (l.이중창 ? '2중창' : '2중창'); }
 function 샤시종류HTML(l) {
   const v = 샤시종류값(l);
-  return `<div class="scope sash"><select data-f="샤시종류" aria-label="샤시 종류">${RequestPrice.샤시종류들.map((o) => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>🪟 ${esc(샤시이름[o] || o)}</option>`).join('')}</select></div>`;
+  return `<div class="scope sash"><select data-f="샤시종류" aria-label="샤시 종류">${샤시종류목록().map((o) => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>🪟 ${esc(샤시이름[o] || o)}</option>`).join('')}</select></div>`;
 }
 
 /* 직접 추가 줄의 종류: '금액'(실리콘 시공처럼 금액을 바로 적는 품목) / '필름'(소모량 m 로 계산) */
@@ -561,9 +563,10 @@ function bindLineEvents() {
       // 시공범위는 품수·품목 견적이 같이 쓴다. 품목 견적에선 금액이 바뀌므로 고친 금액·문선만 m 는 푼다
       else if (f === '샤시종류') el.addEventListener('change', () => {
         // 종류가 바뀌면 단가표 줄이 달라진다 — 고친 금액은 풀고 새 종류로 다시 계산
-        l.샤시종류 = el.value; l.이중창 = el.value === '2중창';
+        l.샤시종류 = el.value; l.이중창 = el.value === '2중창' || el.value === '시스템 2중창';
         if (l.품목) delete l.품목.고침;
         save(); 줄다시그리기(l); renderTotals();
+        if (el.value === '시스템 2중창') toast('시스템 2중창 — 금액은 시스템 단가로 나와요. 초록 금액을 눌러 고쳐 주세요');
       });
       else if (f === '시공범위') el.addEventListener('change', () => {
         l.시공범위 = el.value;
