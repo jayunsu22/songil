@@ -37,6 +37,7 @@
     const 수량 = Number(핀.수량) || 1, 종류 = 핀.옵션 || 0;
     const 넣기 = (it) => {
       선택[it.체크_ID] = { 수량: Math.min(Number(it.최대수량) || 999, 수량), 난이도: 1, 옵션: 종류, 도면: true };
+      if (핀.반창) 선택[it.체크_ID].반창 = true;   // 🪟 반창 = 금액 60% (quote_pro.js 품목줄)
       return { id: it.체크_ID, 새줄: false };
     };
     if (!선택[item.체크_ID]) return 넣기(item);

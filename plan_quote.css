@@ -62,3 +62,8 @@ body.pl-open { overflow: hidden; }
 .pl-reqhint b { color: var(--accent); }
 .pl-lab small { font-weight: 500; }
 .pl-c.other { border-style: dashed; }
+/* 🪟 반창 체크 (2026-12-02) — 켜면 같은 샤시 금액의 60% */
+.pl-half { display: flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 44px; padding: 0 12px; border: 1.5px solid #cbd5e1; border-radius: 12px; background: #fff; font-size: 15px; font-weight: 700; color: var(--text); }
+.pl-half input { width: 20px; height: 20px; accent-color: #2563eb; margin: 0; }
+.pl-half small { font-weight: 500; color: #64748b; font-size: 13px; }
+.pl-half.on { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }

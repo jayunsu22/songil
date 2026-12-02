@@ -165,12 +165,15 @@
     if (state.도면품목.length !== 전) { 도면품목붙이기(); buildAll(); 구역장수갱신(); }
   }
   function 품목찾기(id) { for (const z of MASTER.zones) for (const it of z.items) if (it.체크_ID === id) return { item: it, 구역: z.구역 }; return null; }
-  function 금액(item, 구역이름, 옵션, 수량) {
-    try { return QuoteCalc.lineAmount(품목줄(item, 구역이름, { 수량: 수량, 난이도: 1, 옵션: 옵션 })); } catch (e) { return 0; }
+  function 금액(item, 구역이름, 옵션, 수량, 반창) {
+    try { return QuoteCalc.lineAmount(품목줄(item, 구역이름, { 수량: 수량, 난이도: 1, 옵션: 옵션, 반창: !!반창 })); } catch (e) { return 0; }
   }
   function 원(n) { return Math.round(n || 0).toLocaleString('ko-KR') + '원'; }
   function 종류이름(item, i) { const l = item.옵션들 || []; return l.length > 1 ? (l[i] || l[0]).품목명 : ''; }
   function 단위(item, i) { return P.옵션(item, i).단위 || item.단위 || ''; }
+  /* 🪟 반창 (2026-12-02 사장님: 도면 견적에도 — 높이 1.2m 반창은 같은 샤시 금액의 60%. quote_pro.js 품목줄 이 계산) */
+  function 샤시인가(item) { try { return !!item && 샤시품목인가(item.__기준 || item); } catch (e) { return false; } }
+  function 반창글(item, 반창) { return 반창 && 샤시인가(item) ? ' · 반창' : ''; }
 
   function 그리기() {
     // 핀
@@ -184,13 +187,13 @@
         if (!p) return;
         새핀 = null;
         const f = 품목찾기(p.id);
-        고르는 = { 핀: p, 구역: p.구역, item: f ? f.item : null, 옵션: p.옵션 || 0, 수량: p.수량, 고치는: true, 보기: true };
+        고르는 = { 핀: p, 구역: p.구역, item: f ? f.item : null, 옵션: p.옵션 || 0, 수량: p.수량, 반창: !!p.반창, 고치는: true, 보기: true };
         그리기();
       };
     });
     // 합계
     let 합 = 0;
-    핀들().forEach((p) => { const f = 품목찾기(p.id); if (f) 합 += 금액(f.item, f.구역, p.옵션, p.수량); });
+    핀들().forEach((p) => { const f = 품목찾기(p.id); if (f) 합 += 금액(f.item, f.구역, p.옵션, p.수량, p.반창); });
     $('#plSum').textContent = 핀들().length ? '핀 ' + 핀들().length + '개 · ' + 원(합) : '';
     $('#plPanel').innerHTML = 고르는 ? 판고르기() : 판목록(합);
     판연결();
@@ -200,8 +203,8 @@
     if (!핀들().length) return '<p class="pl-hint">도면에서 <b>견적 낼 곳</b>(창문·문·싱크대 …)을 누르세요. 누른 자리에 번호가 꽂히고, 구역 → 품목 → 길이·수량을 고르면 방문견적에 바로 들어가요.</p>';
     return '<div class="pl-list">' + 핀들().map((p) => {
       const f = 품목찾기(p.id);
-      const 이름 = f ? f.item.표시_품목명 + (종류이름(f.item, p.옵션) ? ' · ' + 종류이름(f.item, p.옵션) : '') : '(없는 품목)';
-      return '<button type="button" class="pl-ln" data-n="' + p.n + '"><i>' + p.n + '</i><span><b>' + esc(표시구역명(p.구역)) + ' · ' + esc(이름) + '</b><small>' + p.수량 + esc(f ? 단위(f.item, p.옵션) : '') + '</small></span><em>' + (f ? 원(금액(f.item, f.구역, p.옵션, p.수량)) : '') + '</em></button>';
+      const 이름 = f ? f.item.표시_품목명 + (종류이름(f.item, p.옵션) ? ' · ' + 종류이름(f.item, p.옵션) : '') + 반창글(f.item, p.반창) : '(없는 품목)';
+      return '<button type="button" class="pl-ln" data-n="' + p.n + '"><i>' + p.n + '</i><span><b>' + esc(표시구역명(p.구역)) + ' · ' + esc(이름) + '</b><small>' + p.수량 + esc(f ? 단위(f.item, p.옵션) : '') + '</small></span><em>' + (f ? 원(금액(f.item, f.구역, p.옵션, p.수량, p.반창)) : '') + '</em></button>';
     }).join('') + '</div>' +
       '<div class="pl-tot"><span>도면 핀 합계 <small>(난이도·조정 전)</small></span><b>' + 원(합) + '</b></div>' +
       '<button type="button" class="pl-go" id="plDone">방문견적으로 돌아가기</button>';
@@ -214,9 +217,9 @@
       단계(g.구역 && !g.item, !!g.item, g.item ? esc(g.item.표시_품목명) + ' ✓' : '2 품목') +
       단계(!!g.item, false, '3 ' + (g.item && P.m단위(g.item, g.옵션) ? '종류·길이' : '수량')) + '</div>';
     if (g.보기) {
-      const 금 = 금액(g.item, g.구역, g.옵션, g.수량);
+      const 금 = 금액(g.item, g.구역, g.옵션, g.수량, g.반창);
       h += '<h3>' + g.핀.n + '번 · ' + esc(표시구역명(g.구역)) + ' ' + esc(g.item ? g.item.표시_품목명 : '') + '</h3>' +
-        '<p class="pl-hint">' + esc(g.item ? (종류이름(g.item, g.옵션) ? 종류이름(g.item, g.옵션) + ' · ' : '') + g.수량 + 단위(g.item, g.옵션) : '') + ' — ' + 원(금) + '</p>' +
+        '<p class="pl-hint">' + esc(g.item ? (종류이름(g.item, g.옵션) ? 종류이름(g.item, g.옵션) + ' · ' : '') + (반창글(g.item, g.반창) ? '반창 · ' : '') + g.수량 + 단위(g.item, g.옵션) : '') + ' — ' + 원(금) + '</p>' +
         '<div class="pl-btns"><button type="button" class="pl-b" id="plDel">이 핀 빼기</button><button type="button" class="pl-b" id="plEdit">고치기</button><button type="button" class="pl-b go" id="plBack">닫기</button></div>';
       return h;
     }
@@ -235,11 +238,12 @@
       const it = g.item, 옵션들 = it.옵션들 || [], m = P.m단위(it, g.옵션);
       if (옵션들.length > 1) h += '<div class="pl-lab">종류</div><div class="pl-seg" style="grid-template-columns:repeat(' + Math.min(옵션들.length, 4) + ',1fr)">' + 옵션들.map((o, i) =>
         '<button type="button" class="' + (i === g.옵션 ? 'on' : '') + '" data-opt="' + i + '">' + esc(o.품목명) + '</button>').join('') + '</div>';
+      if (샤시인가(it)) h += '<label class="pl-half' + (g.반창 ? ' on' : '') + '"><input type="checkbox" id="plHalf"' + (g.반창 ? ' checked' : '') + '> 반창 <small>높이 1.2m · 금액 60%</small></label>';
       const 목록 = m ? P.길이목록(it.최대수량) : P.수량목록(it.최대수량);
       h += '<div class="pl-lab">' + (m ? '길이 (m)' : '수량 (' + esc(단위(it, g.옵션)) + ')') + '</div><div class="pl-len" id="plLen">' + 목록.map((v) =>
         '<button type="button" class="' + (v === g.수량 ? 'on' : '') + '" data-q="' + v + '">' + v + '</button>').join('') + '</div>';
-      const 금 = g.수량 ? 금액(it, g.구역, g.옵션, g.수량) : 0;
-      h += '<div class="pl-calc"><small>' + (g.수량 ? g.수량 + esc(단위(it, g.옵션)) + ' · ' + esc(it.표시_품목명) : (m ? '길이를 고르세요' : '수량을 고르세요')) + '</small><b>' + (g.수량 ? 원(금) : '') + '</b></div>' +
+      const 금 = g.수량 ? 금액(it, g.구역, g.옵션, g.수량, g.반창) : 0;
+      h += '<div class="pl-calc"><small>' + (g.수량 ? g.수량 + esc(단위(it, g.옵션)) + ' · ' + esc(it.표시_품목명) + esc(반창글(it, g.반창)) : (m ? '길이를 고르세요' : '수량을 고르세요')) + '</small><b>' + (g.수량 ? 원(금) : '') + '</b></div>' +
         '<div class="pl-btns"><button type="button" class="pl-b" data-back="item">← 품목</button><button type="button" class="pl-b go" id="plPut"' + (g.수량 ? '' : ' disabled') + '>' + (g.고치는 ? '고치기' : '넣기 · 다음 곳 누르기') + '</button></div>';
     }
     if (!g.고치는) h += '<button type="button" class="pl-cancel" id="plCancel">이 핀 취소</button>';
@@ -252,7 +256,7 @@
     on('[data-zone]', (b) => { 고르는.구역 = b.dataset.zone; 고르는.item = null; 그리기(); });
     on('[data-item]', (b) => {
       const it = 구역(고르는.구역).items.find((x) => x.체크_ID === b.dataset.item);
-      고르는.item = it; 고르는.옵션 = (state.선택[it.체크_ID] || {}).옵션 || 0;
+      고르는.item = it; 고르는.옵션 = (state.선택[it.체크_ID] || {}).옵션 || 0; 고르는.반창 = false;
       고르는.수량 = P.m단위(it, 고르는.옵션) ? 0 : 1;
       그리기();
       const l = $('#plLen'); if (l) l.scrollLeft = 0;
@@ -261,16 +265,17 @@
       const base = 품목찾기(b.dataset.other); if (!base) return;
       // 줄은 [넣기] 때 만든다 — 고르다 그만두면 방문견적에 빈 줄이 남는다
       고르는.item = Object.assign({}, base.item, { 체크_ID: '', 표시_품목명: P.뿌리(base.item.표시_품목명), __기준: base.item });
-      고르는.옵션 = 0; 고르는.수량 = P.m단위(base.item, 0) ? 0 : 1;
+      고르는.옵션 = 0; 고르는.반창 = false; 고르는.수량 = P.m단위(base.item, 0) ? 0 : 1;
       그리기();
     });
     on('[data-opt]', (b) => { 고르는.옵션 = Number(b.dataset.opt); 그리기(); });
+    const half = $('#plHalf'); if (half) half.onchange = () => { const l = $('#plLen'), sl = l ? l.scrollLeft : 0; 고르는.반창 = half.checked; 그리기(); const l2 = $('#plLen'); if (l2) l2.scrollLeft = sl; };
     on('[data-q]', (b) => { const sl = $('#plLen').scrollLeft; 고르는.수량 = Number(b.dataset.q); 그리기(); $('#plLen').scrollLeft = sl; });
     on('[data-back]', (b) => { if (b.dataset.back === 'zone') 고르는.구역 = null; 고르는.item = null; 그리기(); });
     on('.pl-ln', (b) => {
       const p = 핀들().find((x) => x.n === Number(b.dataset.n)); if (!p) return;
       const f = 품목찾기(p.id);
-      고르는 = { 핀: p, 구역: p.구역, item: f ? f.item : null, 옵션: p.옵션 || 0, 수량: p.수량, 고치는: true, 보기: true };
+      고르는 = { 핀: p, 구역: p.구역, item: f ? f.item : null, 옵션: p.옵션 || 0, 수량: p.수량, 반창: !!p.반창, 고치는: true, 보기: true };
       그리기();
       보이게(p);
     });
@@ -298,23 +303,24 @@
     const g = 고르는; if (!g || !g.item || !g.수량) return;
     const 핀 = g.핀;
     if (g.고치는 && 핀.id) { P.핀빼기(state.선택, 핀); 반영(핀.id); }
+    const 반창값 = !!(g.반창 && 샤시인가(g.item));
     if (g.item.__기준) g.item = 줄만들기(g.구역, g.item.__기준);
     if (!g.item) { toast('줄을 만들지 못했어요'); return; }
     const z = 구역(g.구역);
-    let r = P.핀넣기(state.선택, z.items.filter(보이는가), g.item, { 옵션: g.옵션, 수량: g.수량 });
+    let r = P.핀넣기(state.선택, z.items.filter(보이는가), g.item, { 옵션: g.옵션, 수량: g.수량, 반창: 반창값 });
     if (r.새줄) {
       // 핀 하나 = 줄 하나 — 같은 구역 샤시1·샤시2 가 다 쓰였으면 샤시3 줄을 만든다 (단가·종류는 원래 품목 그대로)
       const 기록 = g.item.도면추가 && (state.도면품목 || []).find((d) => d.id === g.item.체크_ID);
       const 원 = 기록 ? (품목찾기(기록.기준) || {}).item : g.item;
       const 새 = 원 && 줄만들기(g.구역, 원);
       if (!새) { toast('줄을 만들지 못했어요'); return; }
-      r = P.핀넣기(state.선택, 구역(g.구역).items.filter(보이는가), 새, { 옵션: g.옵션, 수량: g.수량 });
+      r = P.핀넣기(state.선택, 구역(g.구역).items.filter(보이는가), 새, { 옵션: g.옵션, 수량: g.수량, 반창: 반창값 });
     }
-    Object.assign(핀, { 구역: g.구역, item: g.item.체크_ID, id: r.id, 옵션: g.옵션, 수량: g.수량 });
+    Object.assign(핀, { 구역: g.구역, item: g.item.체크_ID, id: r.id, 옵션: g.옵션, 수량: g.수량, 반창: 반창값 });
     if (!핀들().includes(핀)) 핀들().push(핀);
     줄정리(); 반영(r.id);
     const 넣은 = (품목찾기(r.id) || {}).item;
-    toast(핀.n + '번 → ' + 표시구역명(g.구역) + ' ' + (넣은 ? 넣은.표시_품목명 : '') + ' ' + g.수량 + 단위(g.item, g.옵션));
+    toast(핀.n + '번 → ' + 표시구역명(g.구역) + ' ' + (넣은 ? 넣은.표시_품목명 : '') + ' ' + g.수량 + 단위(g.item, g.옵션) + (반창값 ? ' 반창' : ''));
     새핀 = null; 고르는 = null; 그리기();
   }
   /* 견적서에 나가는 도면 (2026-11-30 사장님: 발행한 견적서에도 도면과 번호가 보이게).
