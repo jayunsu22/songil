@@ -48,7 +48,10 @@ const 만원표시 = (v) => (v % 만 === 0 ? (v / 만) + '만원' : (Math.floor(
 const $ = (s) => document.querySelector(s);
 const won = (n) => Math.round(Number(n) || 0).toLocaleString('ko-KR') + '원';
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const 방순서 = ['방1', '방2', '방3', '방4', '방5', '거실', '주방', '현관', '기타'];
+const 방순서 = ['방1', '방2', '방3', '방4', '방5', '거실', '거실베란다', '주방', '현관', '기타'];
+/* 🏠 거실베란다 구역 (2026-12-02 사장님) — 시공품목 표는 거실베란다문·거실베란다샤시를 '거실' 구역에 두지만
+   정산견적에서는 '거실베란다' 로 따로 묶어 보여준다 (표는 현장관리 앱도 같이 써서 건드리지 않는다) */
+const 표시구역 = (품목명, 구역) => (/^거실\s*베란다/.test(String(품목명 || '')) ? '거실베란다' : (구역 || '기타'));
 
 const 현장ID = new URLSearchParams(location.search).get('site') || '';
 const STORAGE_KEY = 'settle_state_' + 현장ID;
@@ -233,7 +236,7 @@ function mergeSaved() {
     return {
       key: 'k' + (keySeq++),
       품목명: t.시공품목,
-      구역: m.구역 || '기타',
+      구역: 표시구역(t.시공품목, m.구역),
       우선순위: m.우선순위 ?? 999,
       출처: '작업목록',
       카테고리: m.카테고리 || '',
