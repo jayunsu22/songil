@@ -306,10 +306,28 @@ const CONFIG = {
             }
             requestAnimationFrame(checkQuickSum);
         }
+        /* 고객이 카드에서 고른 그대로(샤시 종류·뺀 품목)를 서버 견적요청 표에 남긴다 (2026-12-03 사장님).
+           현장 앱 [견적서 연결] 에 1분견적 번호를 넣으면 이 내역이 들어간다. 바뀔 때마다 1.5초 뒤 한 번 */
+        let qkSaveTimer = null, qkSaved = '';
+        try { qkSaved = localStorage.getItem('v2_quick_saved') || ''; } catch (e) { qkSaved = ''; }
+        function saveQuickChoice(cart) {
+            if (!cart || !cart.quoteId) return;
+            clearTimeout(qkSaveTimer);
+            qkSaveTimer = setTimeout(() => {
+                const body = JSON.stringify(QuickCard.저장꼴(cart));
+                if (body === qkSaved) return;
+                fetch('https://primary-production-a6fa.up.railway.app/webhook/quick-quote-save', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true
+                }).then(r => r.json()).then(j => {
+                    if (j && j.ok) { qkSaved = body; try { localStorage.setItem('v2_quick_saved', body); } catch (e) { /* 괜찮다 */ } }
+                }).catch(() => { /* 다음에 바뀔 때 다시 */ });
+            }, 1500);
+        }
         // 카드는 늘 하나 — 새 견적이 오면 예전 카드를 지우고 맨 아래에 다시 그린다
         function showQuickCardBubble(save, hot) {
             const st = readQuickCardState();
             if (!st.cart.items.length) return null;
+            saveQuickChoice(st.cart);
             document.querySelectorAll('.chat-bubble.qk-bubble').forEach(el => el.remove());
             const bubble = document.createElement('div');
             bubble.classList.add('chat-bubble', 'bot', 'qk-bubble');
@@ -317,7 +335,7 @@ const CONFIG = {
                 cart: st.cart,
                 hot: hot || [],
                 partner: st.partner || (currentPartner ? { phone: currentPartner.phone, manager: currentPartner.ceo_name || currentPartner.partner_name } : null),
-                onChange: (cart) => { const s = readQuickCardState(); s.cart = cart; writeQuickCardState(s); paintQuickTotalBar(cart); watchQuickSum(); },
+                onChange: (cart) => { const s = readQuickCardState(); s.cart = cart; writeQuickCardState(s); paintQuickTotalBar(cart); watchQuickSum(); saveQuickChoice(cart); },
                 getTable: getQuickPriceTable,
                 onAdded: (name) => showToast('➕ ' + name + ' 을(를) 견적에 넣었어요'),
                 onAddMore: () => {

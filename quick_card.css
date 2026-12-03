@@ -4,6 +4,12 @@
 .qk-head { padding: 14px 16px 10px; border-bottom: 1px solid #f1e8dc; }
 .qk-t { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 900; }
 .qk-t em { margin-left: auto; font-style: normal; font-size: 12.5px; font-weight: 800; color: #3f6aa6; background: #eaf1fb; padding: 4px 10px; border-radius: 99px; }
+/* 견적번호 눌러 복사 (12/03) */
+.qk-id { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; border: 0; cursor: pointer; font-family: inherit; font-size: 12.5px; font-weight: 800; color: #3f6aa6; background: #eaf1fb; padding: 5px 6px 5px 10px; border-radius: 99px; min-height: 30px; -webkit-tap-highlight-color: transparent; }
+.qk-id small { font-size: 11px; font-weight: 800; color: #fff; background: #5b84bd; padding: 2px 7px; border-radius: 99px; }
+.qk-id:active { transform: scale(.97); }
+.qk-id.done { color: #1f7a4a; background: #e6f6ec; }
+.qk-id.done small { background: #2f9a5f; }
 .qk-warn { margin-top: 6px; font-size: 12.5px; color: #b45309; background: #fff7ed; padding: 6px 10px; border-radius: 10px; line-height: 1.45; }
 .qk-add { display: flex; align-items: center; gap: 12px; width: calc(100% - 28px); margin: 12px 14px 6px; padding: 11px 14px; border: 0; border-radius: 16px; background: #97713a; color: #fff; text-align: left; cursor: pointer; font-family: inherit; }
 .qk-add-ic { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 20px; }

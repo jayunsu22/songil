@@ -108,3 +108,23 @@ test('예전에 덧붙어 같은 품목이 여러 줄이면 새 견적 하나로
   c = Q.붙이기(c, [{ name: '방문', label: '5세트', subtotal: 1105000 }]);
   assert.deepStrictEqual(c.items.map((x) => x.name + ' ' + x.label), ['방문 5세트', '화장실문 1세트']);
 });
+
+// 12/03 사장님: 고른 샤시 종류도 서버(견적요청 고객_선택)에 — 현장 앱 [견적서 연결] 에서 이 금액·인건비로 들어간다
+test('저장꼴: 고른 종류 이름·금액, 인건비는 고른 종류 단가표 비율, 뺀 품목은 뺀 표시', () => {
+  let c = Q.붙이기(Q.새카트(), [{ name: '샤시(2중창)', label: '3m 1세트', subtotal: 331500, labor: 285600, material: 45900 },
+    { name: '방문', label: '1세트', subtotal: 100000, labor: 80000, material: 20000 }], { quoteId: '1130가172838' });
+  const [샤시, 방문] = c.items;
+  Q.종류고르기(샤시, 0, 표);
+  방문.on = false;
+  const s = Q.저장꼴(c);
+  assert.strictEqual(s.id, '1130가172838');
+  const r = 표['샤시(단창)'];
+  const 인 = Math.round(201000 * r.인건비단가 / (r.인건비단가 + r.자재비단가));
+  assert.deepStrictEqual(s.줄들[0], { 이름: '샤시 단창', 라벨: '3m 1세트', 금액: 201000, 인건비: 인, 자재비: 201000 - 인, 뺀: false, 추가: false });
+  assert.deepStrictEqual([s.줄들[1].이름, s.줄들[1].금액, s.줄들[1].뺀], ['방문', 100000, true]);
+  // 예전(12/03 전)에 바꾼 카드: 인건비가 처음 종류 그대로면 금액 비율로 어림 (단가표를 받으면 view 가 제대로 고친다)
+  const 옛 = Q.카트읽기(JSON.parse(JSON.stringify(c)));
+  옛.items[0].labor = 285600; 옛.items[0].laborKind = null;
+  assert.strictEqual(Q.저장꼴(옛).줄들[0].인건비, Math.round(285600 * 201000 / 331500));
+  assert.strictEqual(Q.카트읽기(JSON.parse(JSON.stringify(c))).items[0].laborKind, 0, 'laborKind 는 저장·읽기에 남는다');
+});

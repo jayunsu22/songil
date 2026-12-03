@@ -59,7 +59,27 @@
     if (v == null) return false;
     item.kind.cur = idx;
     item.subtotal = v;
+    // 인건비·자재비도 고른 종류의 단가표 비율로 (현장 견적서 연결 때 인건비로 쓴다, 12/03)
+    const row = 표[((종류들[item.kind.group] || [])[idx] || {}).표];
+    const 인 = 수(row && row.인건비단가), 자 = 수(row && (row.자재비단가 || 9000));
+    if (인 + 자 > 0) { item.labor = Math.round(v * 인 / (인 + 자)); item.material = v - item.labor; item.laborKind = idx; }
     return true;
+  }
+  /* 서버(견적요청 표 고객_선택)에 남길 꼴 (12/03 사장님: 고른 샤시 종류도 서버에) — quick-quote-save 로 보낸다.
+     금액은 줄금액(방 뺀 몰딩 등 반영), 인건비·자재비는 그 비율대로 */
+  function 저장꼴(cart) {
+    const c = cart || {};
+    return {
+      id: String(c.quoteId || ''),
+      줄들: (c.items || []).map((it) => {
+        const 금액 = 줄금액(Object.assign({}, it, { on: true }));
+        const 비 = it.subtotal > 0 ? 금액 / it.subtotal : 1;
+        // 종류를 바꿨는데 인건비를 아직 그 종류로 못 고쳤으면(단가표 받기 전) 금액 비율로 어림
+        const 어림 = it.kind && it.kind.cur !== it.kind.base && it.laborKind !== it.kind.cur && it.baseSubtotal > 0 ? it.subtotal / it.baseSubtotal : 1;
+        const 인건비 = Math.min(금액, Math.round(수(it.labor) * 어림 * 비));
+        return { 이름: 보이는이름(it), 라벨: it.label || '', 금액, 인건비, 자재비: Math.max(0, 금액 - 인건비), 뺀: !it.on, 추가: !!it.added };
+      }),
+    };
   }
 
   /* 전체 금액 → 거실·주방·현관 50%, 방1~방n 이 나머지를 똑같이. 100원 단위, 남는 몇십 원은 마지막 방에 */
@@ -88,6 +108,7 @@
         : null,
       kind: x.kind && 종류들[x.kind.group] ? { group: x.kind.group, base: 수(x.kind.base), cur: 수(x.kind.cur) } : null,
       baseSubtotal: 수(x.baseSubtotal) || 수(x.subtotal),
+      laborKind: x.laborKind == null ? null : 수(x.laborKind),
       added: !!x.added,
     }));
     return out;
@@ -167,12 +188,19 @@
     const 추가 = { 열림: false, 품목: null, 고른: {}, 오류: '' };
     const box = document.createElement('div');
     box.className = 'qk-card';
-    if (o.getTable) o.getTable().then((m) => { 표 = m || null; paint(); }).catch(() => { 표 = null; });
+    if (o.getTable) o.getTable().then((m) => {
+      표 = m || null;
+      // 12/03 전에 종류를 바꾼 카드는 인건비가 처음 종류 그대로 — 단가표로 고쳐 서버에도 다시 남긴다
+      const 고칠 = 표 ? cart.items.filter((it) => it.kind && it.kind.cur !== it.kind.base && it.laborKind !== it.kind.cur) : [];
+      고칠.forEach((it) => 종류고르기(it, it.kind.cur, 표));
+      if (고칠.length && o.onChange) o.onChange(cart);
+      paint();
+    }).catch(() => { 표 = null; });
     const 바뀜 = () => { 새로.length = 0; if (o.onChange) o.onChange(cart); paint(); };
     function paint() {
       const total = 합계(cart);
       const H = [];
-      H.push('<div class="qk-head"><div class="qk-t">✅ 1분 가견적' + (cart.quoteId ? '<em>' + esc(cart.quoteId) + '</em>' : '') + '</div>' +
+      H.push('<div class="qk-head"><div class="qk-t">✅ 1분 가견적' + (cart.quoteId ? '<button type="button" class="qk-id" data-act="copy-id" aria-label="견적번호 복사">' + esc(cart.quoteId) + '<small>복사</small></button>' : '') + '</div>' +
         '<div class="qk-warn">📌 기본 솔리드필름 기준 · 현장을 보면 금액이 달라질 수 있어요</div></div>');
       if (추가.열림) H.push(추가HTML());
       else H.push('<button type="button" class="qk-add" data-act="more"><span class="qk-add-ic">👩‍💼</span><span><b>＋ 추가 견적 받기</b><small>더 하고 싶은 품목을 고르면 바로 금액이 나와요</small></span></button>');
@@ -216,6 +244,7 @@
       if (act === 'chat') { 추가.열림 = false; paint(); if (o.onAddMore) o.onAddMore(); return; }
       if (act.indexOf('ad-') === 0) { 추가누름(act, b); return; }
       if (act === 'consult') { openConsult(); return; }
+      if (act === 'copy-id') { 번호복사(b); return; }
       const row = b.closest('.qk-it');
       const it = row && cart.items.find((x) => x.id === row.dataset.id);
       if (!it) return;
@@ -228,6 +257,23 @@
       }
       바뀜();
     });
+    // 견적번호 눌러 복사 (12/03 사장님) — 현장 앱 [견적서 연결] 에 붙여 넣는 번호
+    function 번호복사(b) {
+      const t = cart.quoteId;
+      const 됨 = () => {
+        const sm = b.querySelector('small');
+        b.classList.add('done'); if (sm) sm.textContent = '복사됨 ✓';
+        setTimeout(() => { b.classList.remove('done'); if (sm) sm.textContent = '복사'; }, 1800);
+      };
+      const 옛길 = () => {
+        const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        ta.remove();
+        if (ok) 됨(); else window.prompt('길게 눌러 복사하세요', t);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(됨, 옛길); else 옛길();
+    }
     /* ---- [＋ 추가 견적 받기] 상담원 질문 (방문견적과 같은 quote_addon.js) ---- */
     const QA = () => (typeof QuoteAddon !== 'undefined' ? QuoteAddon : null);
     function 추가열기() {
@@ -327,5 +373,5 @@
     return box;
   }
 
-  return { 평수, 방수, 나누기, 새카트, 카트읽기, 붙이기, 묶음줄, 줄금액, 합계, 고른글, 종류들, 종류찾기, 단위금액, 종류금액, 종류고르기, 보이는이름, view };
+  return { 평수, 방수, 나누기, 새카트, 카트읽기, 붙이기, 묶음줄, 줄금액, 합계, 고른글, 종류들, 종류찾기, 단위금액, 종류금액, 종류고르기, 보이는이름, 저장꼴, view };
 });
