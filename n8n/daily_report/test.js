@@ -146,6 +146,14 @@ assert.strictEqual(o.resp.ok, false);
   // 12시가 지나서 누르면 내일 12시
   clock = Date.parse('2026-11-09T04:00:00Z');
   assert.strictEqual(run('요청', { 보고서요청: { body: { action: 'askQueue', siteId: 'a3', when: 'noon' } } }).resp.date, '2026-11-10');
+  // 📅 날짜 골라 — 그 날 12시. 12시가 지난 오늘·지난 날은 안 받는다 (12/3)
+  assert.strictEqual(run('요청', { 보고서요청: { body: { action: 'askQueue', siteId: 'a3', when: 'noon', date: '2026-11-12' } } }).resp.date, '2026-11-12');
+  assert.ok(!run('요청', { 보고서요청: { body: { action: 'askQueue', siteId: 'a3', when: 'noon', date: '2026-11-09' } } }).resp.ok, '12시 지난 오늘');
+  assert.ok(!run('요청', { 보고서요청: { body: { action: 'askQueue', siteId: 'a3', when: 'noon', date: '2026-11-01' } } }).resp.ok, '지난 날');
+  clock = Date.parse('2026-11-11T03:30:00Z');
+  assert.strictEqual(run('실행', Object.assign({ 낮12시: {} }, air3)).sms.length, 0, '고른 날 전에는 안 보냄');
+  assert.strictEqual(sd.askQueue.a3.date, '2026-11-12');
+  clock = Date.parse('2026-11-09T04:00:00Z');
   run('요청', { 보고서요청: { body: { action: 'askQueue', siteId: 'a3', when: 'cancel' } } });
   assert.ok(!sd.askQueue.a3);
   clock = Date.parse('2026-11-09T00:00:00Z');

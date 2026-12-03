@@ -36,7 +36,7 @@ if (b.action === 'askPlan') {
   return finish();
 }
 // ⏰ 현장 앱 [낮 12시 자동 질문] (2026-12-01 사장님: 9시에 혼자 나가지 말고 카톡으로 알려 주면 확인하고 누르겠다)
-// askQueue { siteId, when: 'noon'(낮 12시 — 12시가 지났으면 내일 12시) | 'now'(바로) | 'cancel' }. 보내는 건 실행(run.js) 질문보내기
+// askQueue { siteId, when: 'noon'(낮 12시 — 12시가 지났으면 내일 12시) | 'now'(바로) | 'cancel', date?(YYYY-MM-DD — 그 날 낮 12시) }. 보내는 건 실행(run.js) 질문보내기
 if (b.action === 'askQueue') {
   const id = s(b.siteId, 40);
   sd.askQueue = sd.askQueue || {};
@@ -44,7 +44,11 @@ if (b.action === 'askQueue') {
   if (b.when === 'cancel') { delete sd.askQueue[id]; out.resp = { ok: true, canceled: true }; return finish(); }
   if (b.when === 'now') { out.make = true; return finish(); }   // 백업을 읽어야 해서 실행으로
   const kst = new Date(now + 9 * 3600e3);
-  const date = kst.getUTCHours() < 12 ? todayKST() : new Date(now + 9 * 3600e3 + 864e5).toISOString().slice(0, 10);
+  const first = kst.getUTCHours() < 12 ? todayKST() : new Date(now + 9 * 3600e3 + 864e5).toISOString().slice(0, 10);
+  // 📅 날짜 골라 (2026-12-03): date 를 주면 그 날 낮 12시. 이미 12시가 지난 날은 안 받는다
+  const want = /^\d{4}-\d{2}-\d{2}$/.test(String(b.date || '')) ? String(b.date) : '';
+  if (want && want < first) { out.resp = { ok: false, error: want === todayKST() ? '오늘 낮 12시가 이미 지났어요' : '지난 날은 고를 수 없어요' }; return finish(); }
+  const date = want || first;
   sd.askQueue[id] = { date, at: now };
   out.resp = { ok: true, date };
   return finish();
