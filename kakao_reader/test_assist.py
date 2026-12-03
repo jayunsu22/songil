@@ -33,6 +33,10 @@ class HandleTest(unittest.TestCase):
     def test_client_of(self):
         self.assertEqual(assist.client_of(CFG, "가인테리어 실장님"), "가인테리어")
         self.assertEqual(assist.client_of(CFG, "모르는 방"), "")
+        two = {"client_rooms": {"봄애": "봄애", "봄애소개": "봄애소개"}}
+        self.assertEqual(assist.client_of(two, "봄애소개"), "봄애소개")
+        self.assertEqual(assist.client_of({"client_rooms": {"봄애": "봄애"}}, "봄애소개"), "")
+        self.assertEqual(assist.client_of({"client_rooms": {"봄애": "봄애"}}, "봄애 실장님"), "봄애")
 
     def test_sure_fill_and_auto_reply(self):
         b = Box({"ok": True, "fills": [FILL], "reply": {"text": "네~ 받았어요👍", "type": "ack", "auto": True}})

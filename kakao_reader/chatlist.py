@@ -717,8 +717,23 @@ def report(room, res, msgs, replies=()):
     return tg.lines(head, tg.esc(res.get("요약") or ""), *said, tail)
 
 
+def other_room(room, name):
+    """name 이 room 에 한글이 두 자 넘게 더 붙은 다른 방인가 — '봄애' 를 찾는데 '봄애소개' 방 (12/03 사장님: 봄애소개 질문이 봄애로).
+    띄어쓰기·괄호로 붙은 것('봄애 실장님'·'보람(인천)')은 같은 방으로 둔다."""
+    raw_r, raw_n = re.sub(r"\s+", "", str(room or "")).lower(), str(name or "").lower()
+    if not raw_r or not re.sub(r"\s+", "", raw_n).startswith(raw_r):
+        return False
+    n = 0
+    for i, ch in enumerate(raw_n):
+        if not ch.isspace():
+            n += 1
+        if n == len(raw_r):
+            return bool(re.match(r"[가-힣]{2,}", raw_n[i + 1:]))
+    return False
+
+
 def _title_ok(room, title):
-    return bool(title) and (fuzzy_in(room, title) or fuzzy_in(title, room) or same_room(room, title))
+    return bool(title) and not other_room(room, title) and (fuzzy_in(room, title) or fuzzy_in(title, room) or same_room(room, title))
 
 
 def refresh_geom():
@@ -766,7 +781,7 @@ def row_by_name(img, region, room):
     for p, (sc, _) in zip(paths, ROW_VARIANTS):
         for x, y, wd, ht, t in sorted(res.get(p, []), key=lambda ln: ln[1]):
             name = clean_name(t)
-            if name and (fuzzy_in(room, name) or same_room(room, name)):
+            if name and not other_room(room, name) and (fuzzy_in(room, name) or same_room(room, name)):
                 return [region[0] + x // sc, region[1] + y // sc, region[0] + (x + wd) // sc, region[1] + (y + ht) // sc]
     return None
 

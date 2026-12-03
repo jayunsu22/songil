@@ -53,6 +53,21 @@ def _norm(s):
     return re.sub(r"\s+", "", str(s or "")).lower()
 
 
+def _tail_ok(full, key):
+    """full 이 key 로 시작하고 그 뒤가 띄어쓰기·괄호·숫자 같은 구분이면 True — '봄애소개' 는 '봄애' 가 아니다 (assist._tail_ok 와 같다)."""
+    k = _norm(key)
+    if not k or not _norm(full).startswith(k):
+        return False
+    raw, n = str(full or "").lower(), 0
+    for i, ch in enumerate(raw):
+        if not ch.isspace():
+            n += 1
+        if n == len(k):
+            rest = raw[i + 1:]
+            return rest == "" or rest[0].isspace() or rest[0].isdigit() or rest[0] in "([{-_·.…/"
+    return False
+
+
 def rooms_for(cfg, client):
     """거래처 이름 → 카톡 방 목록 (config.json client_rooms). 한 업체에 방이 여럿이면 목록으로 적는다:
     {"봄애": ["봄애실장님", "봄애대리님"]} (같은 이름을 두 번 쓰면 JSON 이 뒤의 것만 남긴다). 띄어쓰기·대소문자 무시, 없으면 []."""
@@ -61,8 +76,9 @@ def rooms_for(cfg, client):
     if not c:
         return []
     hit = next((v for k, v in rooms.items() if _norm(k) == c), None)
-    if hit is None:  # '보람인테리어(인천)' 처럼 뒤에 붙은 것
-        hit = next((v for k, v in rooms.items() if _norm(k) and c.startswith(_norm(k))), None)
+    if hit is None:  # '보람인테리어(인천)' 처럼 뒤에 괄호·띄어쓰기로 붙은 것만. '봄애소개' 는 '봄애' 가 아니다 (12/03)
+        part = sorted(((len(_norm(k)), i) for i, k in enumerate(rooms) if _tail_ok(client, k)), reverse=True)
+        hit = list(rooms.values())[part[0][1]] if part else None
     if hit is None:
         return []
     return [r for r in ([hit] if isinstance(hit, str) else list(hit)) if str(r).strip()]

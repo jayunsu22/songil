@@ -45,6 +45,12 @@ class TextTest(unittest.TestCase):
         self.assertEqual(gaps.rooms_for({"client_rooms": {"봄애": ["봄애실장님", "봄애대리님"]}}, "봄애"), ["봄애실장님", "봄애대리님"])
         self.assertEqual(gaps.rooms_for(CFG, "pk디자인"), [])
         self.assertEqual(gaps.rooms_for(CFG, ""), [])
+        # 12/03 사장님: 봄애소개 질문이 봄애 방으로 가면 안 된다 — 뒤에 글자가 바로 붙으면 다른 업체
+        two = {"client_rooms": {"봄애": "봄애실장님", "봄애소개": "봄애소개방"}}
+        self.assertEqual(gaps.rooms_for(two, "봄애소개"), ["봄애소개방"])
+        self.assertEqual(gaps.rooms_for(two, "봄애"), ["봄애실장님"])
+        self.assertEqual(gaps.rooms_for({"client_rooms": {"봄애": "봄애실장님"}}, "봄애소개"), [])
+        self.assertEqual(gaps.rooms_for({"client_rooms": {"보람": "a", "보람인테리어": "b"}}, "보람인테리어(인천)"), ["b"])
 
 
 class HoursTest(unittest.TestCase):

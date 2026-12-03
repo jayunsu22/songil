@@ -16,6 +16,16 @@ class ParseOcrTest(unittest.TestCase):
         self.assertEqual(got["b.png"], [(5, 5, 10, 12, "3")])
 
 
+class OtherRoomTest(unittest.TestCase):
+    def test_other_room(self):
+        # 12/03 사장님: '봄애' 를 찾을 때 '봄애소개' 방을 열면 안 된다
+        self.assertTrue(chatlist.other_room("봄애", "봄애소개"))
+        self.assertFalse(chatlist.other_room("봄애", "봄애"))
+        self.assertFalse(chatlist.other_room("봄애", "봄애 실장님"))
+        self.assertFalse(chatlist.other_room("보람", "보람(인천)"))
+        self.assertFalse(chatlist.other_room("봄애소개", "봄애"))
+
+
 class CountTest(unittest.TestCase):
     def test_digits(self):
         self.assertEqual(chatlist.parse_count("3"), 3)

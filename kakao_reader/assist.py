@@ -24,14 +24,33 @@ def _norm(s):
     return re.sub(r"\s+", "", str(s or "")).lower()
 
 
+def _tail_ok(full, key):
+    """full 이 key 로 시작하고, 그 뒤가 띄어쓰기·괄호·숫자 같은 구분으로 시작하면 True ('가인테리어 실장님', '보람인테리어(인천)').
+    '봄애소개' 는 '봄애' 로 시작해도 다른 업체라 False (12/03 사장님: 봄애소개 질문이 봄애로 들어감)."""
+    k = _norm(key)
+    if not k or not _norm(full).startswith(k):
+        return False
+    raw, n = str(full or "").lower(), 0
+    for i, ch in enumerate(raw):   # 띄어쓰기를 빼고 key 글자 수만큼 지나간 자리
+        if not ch.isspace():
+            n += 1
+        if n == len(k):
+            rest = raw[i + 1:]
+            return rest == "" or rest[0].isspace() or rest[0].isdigit() or rest[0] in "([{-_·.…/"
+    return False
+
+
 def client_of(cfg, room):
-    """방 이름 → 현장관리 거래처 이름 (config.json client_rooms 를 거꾸로). 모르면 ''."""
+    """방 이름 → 현장관리 거래처 이름 (config.json client_rooms 를 거꾸로). 모르면 ''.
+    같은 이름이 먼저, 없으면 '방 이름 + 구분(띄어쓰기·괄호…)' 중 가장 긴 것."""
     r = _norm(room)
-    for client, rooms in (cfg.get("client_rooms") or {}).items():
-        for x in ([rooms] if isinstance(rooms, str) else list(rooms or [])):
-            if _norm(x) and (_norm(x) == r or r.startswith(_norm(x))):
-                return client
-    return ""
+    pairs = [(client, x) for client, rooms in (cfg.get("client_rooms") or {}).items()
+             for x in ([rooms] if isinstance(rooms, str) else list(rooms or [])) if _norm(x)]
+    for client, x in pairs:
+        if _norm(x) == r:
+            return client
+    part = sorted(((len(_norm(x)), client) for client, x in pairs if _tail_ok(room, x)), reverse=True)
+    return part[0][1] if part else ""
 
 
 # ── 👤 개인고객 방 지켜보기 (사장님 11/5): 앱에서 카톡을 보낸 고객 방을 시공일까지. state 에는 현장 id·이름·날짜·칸 이름만
