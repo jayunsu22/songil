@@ -3,6 +3,8 @@
 
 const VIEW = {
   quoteUrl:   'https://primary-production-a6fa.up.railway.app/webhook/pro-quote',
+  // 1분견적 (12/03, n8n 1분견적_조회): 견적요청 표에 고객이 고른 그대로. 방문견적과 같은 꼴로 온다
+  quickUrl:   'https://primary-production-a6fa.up.railway.app/webhook/quick-quote',
   inquiryUrl: 'https://primary-production-a6fa.up.railway.app/webhook/pro-inquiry',
   // [＋ 추가 견적 받기] (2026-10-21, n8n 현장견적_추가견적)
   addonUrl:   'https://primary-production-a6fa.up.railway.app/webhook/pro-addon',
@@ -11,7 +13,9 @@ const VIEW = {
 
 // /q/CODE 또는 /quote_view.html?id=CODE (개발용) 둘 다 받는다
 const params = new URLSearchParams(location.search);
-const 코드 = (location.pathname.match(/\/q\/([A-Za-z0-9]+)/) || [])[1] || params.get('id') || '';
+// 1분견적 번호(1130가172838, 12/03)도 /q/<번호> 로 연다 — 한글이 주소에 인코딩돼 오므로 풀어서 본다
+const 코드 = (decodeURIComponent(location.pathname).match(/\/q\/([A-Za-z0-9가-힣]+)/) || [])[1] || params.get('id') || '';
+const 일분 = /^\d{4}[가-힣]\d{6}$/.test(코드);
 const 설명포함 = params.get('d') === '1';
 /* w=1 : 자재는 업자가 대고 인건비만 받는 견적서.
    금액을 다시 계산하지 않는다 - 발행할 때 줄마다 인건비 몫을 같이 저장해 둔다.
@@ -158,7 +162,7 @@ function 부품켬(i, p) {
 
 // 견적서를 받아 DATA 에 둔다. 고객이 추가한 품목(고객추가)은 맨 위로 - 방금 넣은 게 바로 보이게
 async function 받기() {
-  const res = await fetch(VIEW.quoteUrl + '?id=' + encodeURIComponent(코드));
+  const res = await fetch((일분 ? VIEW.quickUrl : VIEW.quoteUrl) + '?id=' + encodeURIComponent(코드));
   const j = await res.json().catch(() => null);
   if (!res.ok || !j || j.error) return false;
   const 줄들 = j.라인들 || [];
@@ -313,7 +317,8 @@ function render() {
   }
 
   // [＋ 추가 견적 받기] 상담 카드 (추가화면그리기 가 채운다). 실제견적으로 바뀐 옛 견적서에는 안 띄운다
-  if (!d.다음견적코드) H.push('<div id="vAddon"></div>');
+  // 1분견적은 방문견적 기록이 없어 추가 견적·문의를 이 화면에서 받지 않는다 (1분견적 카드에서 한다)
+  if (!d.다음견적코드 && !일분) H.push('<div id="vAddon"></div>');
 
   // 📐 도면 견적으로 낸 견적이면 번호를 찍은 도면을 맨 위에 (2026-11-30). 품목 줄의 번호와 같다
   const 도면 = (d.사진들 || []).find((p) => p.url && p.파일명 === '__도면.jpg');
@@ -668,7 +673,7 @@ function renderBar(총, 조정됨) {
    업자가 '이렇게 빼고 얼마' 를 물어오는 것도 정상적인 흐름이라 막지 않는다. */
 function renderInquiry(조정됨) {
   let box = $v('#vAdj');
-  if (!조정됨) { if (box) box.remove(); return; }
+  if (!조정됨 || 일분) { if (box) box.remove(); return; }
   if (box) return;
 
   box = document.createElement('div');
