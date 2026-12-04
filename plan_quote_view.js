@@ -350,7 +350,9 @@
       img.src = d;
     });
   }
-  window.PlanQuoteView = { 핀번호들, 도면구운것 };
+  // 발행 때 '도면이 같이 나가요' 를 물을지 — 이 현장에 도면 그림이 있어야 나간다
+  function 도면있음() { return !!도면읽기(); }
+  window.PlanQuoteView = { 핀번호들, 도면구운것, 도면있음 };
 
   // 목록에서 고른 핀이 화면 밖이면 그쪽으로 민다
   function 보이게(p) {

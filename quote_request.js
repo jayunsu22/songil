@@ -1178,6 +1178,8 @@ async function 요청진입() {
   const 체크수 = Object.keys(state.선택 || {}).length + (state.직접품목 || []).length;
   const 요청줄수 = state.요청 ? (state.요청.줄 || []).length : 0;
   const 같은업체 = state.요청 && (state.요청.거래처ID || '') === (거래처ID || (state.업체 && state.업체.id) || '');
+  // 체크한 품목이 없는데 도면 핀만 남아 있으면 앞 견적 것이다 — 새 요청에 따라가지 않게 지운다 (12/04)
+  if (!체크수 && (state.도면핀 || []).length) state.도면핀 = [];
   if (state.요청 && 같은업체 && !체크수 && !요청줄수) { 요청탭 = '품목'; 요청시트열기(); return; }
   const 하던것 = 체크수 || 요청줄수 || (state.현장명 || '').trim() || state.요청;
   if (하던것) {

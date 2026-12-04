@@ -1641,8 +1641,23 @@ document.querySelectorAll('#kindRow [data-kind]').forEach((b) => b.addEventListe
 }));
 
 $('#doPublish').addEventListener('click', async () => {
-  const q = window.__quote;
+  let q = window.__quote;
   if (!q || !q.items.length) { toast('선택한 품목이 없습니다.'); return; }
+  /* 📐 도면이 같이 나가는지 먼저 묻는다 (12/04 사장님: 앞 견적의 평면도가 새 견적서에 계속 나옴).
+     같은 화면에서 다음 현장을 이어 쓰면 앞 현장의 도면 핀이 남아 있다가, 같은 품목(현관 등)을 체크하면 그 도면이 붙었다 */
+  const 핀줄 = q.items.filter((l) => (l.도면핀 || []).length);
+  if (핀줄.length && window.PlanQuoteView && window.PlanQuoteView.도면있음()) {
+    const 같이 = confirm('📐 이 견적서 맨 위에 도면 사진이 같이 나갑니다.\n' +
+      '도면 번호가 붙은 품목: ' + 핀줄.map((l) => l.품목명).slice(0, 6).join(', ') + (핀줄.length > 6 ? ' 외 ' + (핀줄.length - 6) + '개' : '') +
+      '\n\n확인 = 도면 같이 보내기\n취소 = 도면 빼고 발행 (앞 견적 도면이면 취소)');
+    if (!같이) {
+      state.도면핀 = [];
+      persist();
+      refresh();
+      q = window.__quote;
+      toast('도면을 빼고 발행합니다');
+    }
+  }
   const 종류 = 견적종류;
   const 비교코드 = 종류 === '실제견적' ? 비교할가견적() : '';
 
