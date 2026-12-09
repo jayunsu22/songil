@@ -291,8 +291,10 @@ function 일정진입() {
   const sid = (q.get('site') || '').trim().replace(/[^\w-]/g, '');
   if (!sid) return false;
   const 이름 = (q.get('name') || '').trim();
+  const 공유 = q.has('share') ? (q.get('share') || '').trim() : null;
   try { history.replaceState(null, '', location.pathname); } catch (e) { /* 무시 */ }
   const id = 'sn_' + sid;
+  if (공유 !== null) 공유설정(id, /^[A-Za-z0-9]{6,16}$/.test(공유) ? 공유 : '');
   try { sessionStorage.setItem(일정복귀KEY, sid); } catch (e) { /* 무시 */ }
   if (!방문들().some((v) => v.현장ID === id)) {
     방문저장(C.방문넣기(방문들(), { 현장ID: id, 이름: 이름 || C.기본이름(), 만든때: new Date().toISOString(), 일정ID: sid }));
@@ -391,6 +393,8 @@ async function 사진그리기() {
     sec.appendChild(grid);
     wrap.appendChild(sec);
   });
+  공유상태그리기();
+  공유맞추기();
 }
 
 function 이름바꾸기() {
@@ -778,6 +782,98 @@ $('#vwImg').addEventListener('touchend', (e) => {
   const i = 보는중 + (dx < 0 ? 1 : -1);
   if (i >= 0 && i < 사진들.length) { 보는중 = i; 보기그리기(); }
 });
+
+/* ---------- 👥 팀원 자동 공유 (12/9 사장님: 일정 앱 현장사진 [팀원공유] 체크 → 팀원에게 자동으로) ----------
+   일정 앱이 ?share=<코드> 로 열어 주면 그 현장은 '공유 중'. 구역을 정한 사진을 n8n photo-share-upload
+   (시공사진과 같은 공유사진 표)로 올리고, songil /t/<코드> 링크를 일정 앱이 팀원 안내에 싣는다.
+   지우거나 구역·내용을 바꾸면 서버 것도 지우고 다시 올린다. 어느 사진을 올렸는지는 이 폰에만 적어 둔다.
+   ?share=0 이면 공유를 멈춘다 (이미 올라간 사진은 링크에 남는다 — 다시 체크하면 같은 코드로 이어진다). */
+const SHARE_BASE = 'https://primary-production-a6fa.up.railway.app/webhook/';
+const SHARE_KEY = 'site_photos_share_v1';   // { 현장ID: { 코드, 올림: { 사진id: { rid, z, t } } } }
+function 공유표() { return load(SHARE_KEY) || {}; }
+function 공유정보(현장ID) { return 공유표()[현장ID] || null; }
+function 공유저장(현장ID, v) { const all = 공유표(); if (v) all[현장ID] = v; else delete all[현장ID]; save(SHARE_KEY, all); }
+function 공유설정(현장ID, 코드) {
+  const old = 공유정보(현장ID);
+  if (!코드) { if (old) 공유저장(현장ID, Object.assign({}, old, { 멈춤: true })); return; }
+  if (old && old.코드 === 코드) { if (old.멈춤) 공유저장(현장ID, Object.assign({}, old, { 멈춤: false })); return; }
+  공유저장(현장ID, { 코드: 코드, 올림: {} });
+}
+async function 공유용사진(blob) {
+  const img = await createImageBitmap(blob);
+  try {
+    const M = 1600, r = Math.min(1, M / Math.max(img.width, img.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(img.width * r); cv.height = Math.round(img.height * r);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    return cv.toDataURL('image/jpeg', 0.82);
+  } finally { if (img.close) img.close(); }
+}
+let 공유도는중 = false, 공유다시 = false, 공유남은 = 0, 공유실패 = false;
+function 공유상태그리기() {
+  const el = $('#shareState');
+  if (!el) return;
+  const info = 지금방문 && 공유정보(지금방문.현장ID);
+  if (!info || info.멈춤) { el.hidden = true; return; }
+  const n = Object.keys(info.올림 || {}).length;
+  const 미정 = C.미정수(사진들);
+  el.hidden = false;
+  el.className = 'share-state' + (공유실패 ? ' bad' : '');
+  el.innerHTML = '👥 <b>팀원 공유 중</b> · ' + n + '장 올림' +
+    (공유남은 ? ' · ⏫ ' + 공유남은 + '장 올리는 중' : '') +
+    (공유실패 ? ' · <span>못 올린 사진이 있어요 (인터넷 확인)</span>' : '') +
+    (미정 ? '<small>구역 미정 ' + 미정 + '장은 구역을 고르면 올라갑니다</small>' : '');
+}
+async function 공유맞추기() {
+  if (!지금방문) return;
+  if (공유도는중) { 공유다시 = true; return; }
+  const 현장ID = 지금방문.현장ID;
+  let info = 공유정보(현장ID);
+  if (!info || info.멈춤 || !info.코드) { 공유상태그리기(); return; }
+  공유도는중 = true; 공유실패 = false;
+  try {
+    const 목록 = await PDB.현장사진(현장ID);
+    const 있음 = {};
+    목록.forEach((p) => { 있음[p.id] = p; });
+    const 올림 = Object.assign({}, info.올림 || {});
+    const 적기 = () => { const cur = 공유정보(현장ID); if (cur && cur.코드 === info.코드) 공유저장(현장ID, Object.assign({}, cur, { 올림: 올림 })); };
+    // 1) 지웠거나 구역·내용이 바뀐 사진은 서버에서 지운다
+    for (const id of Object.keys(올림)) {
+      const p = 있음[id], m = 올림[id];
+      if (p && !C.미정인가(p) && p.구역 === m.z && (p.바뀐때 || 0) === m.t) continue;
+      try {
+        const r = await fetch(SHARE_BASE + 'photo-share-delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: m.rid }) });
+        if (!r.ok && r.status !== 404 && r.status !== 500) throw new Error('HTTP ' + r.status);
+        delete 올림[id]; 적기();
+      } catch (e) { 공유실패 = true; }
+    }
+    // 2) 아직 안 올린 사진 (구역 미정은 기다린다)
+    const 올릴 = 목록.filter((p) => !C.미정인가(p) && !올림[p.id] && p.blob);
+    공유남은 = 올릴.length; 공유상태그리기();
+    for (const p of 올릴) {
+      try {
+        const data = await 공유용사진(p.blob);
+        const 순서 = Date.parse(p.촬영일시 || '') || Date.now();
+        const r = await fetch(SHARE_BASE + 'photo-share-upload', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 코드: info.코드, 현장명: 지금방문.이름 || '', 구역: p.구역, 순서: 순서 % 1e12, 파일명: 'sp_' + p.id + '.jpg', 이미지: data }),
+        });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const d = await r.json();
+        if (!d || !d.id) throw new Error('id 없음');
+        올림[p.id] = { rid: d.id, z: p.구역, t: p.바뀐때 || 0 }; 적기();
+      } catch (e) { 공유실패 = true; }
+      공유남은--; if (지금방문 && 지금방문.현장ID === 현장ID) 공유상태그리기();
+    }
+  } catch (e) {
+    공유실패 = true;
+  } finally {
+    공유도는중 = false; 공유남은 = 0;
+    if (지금방문 && 지금방문.현장ID === 현장ID) 공유상태그리기();
+    if (공유다시) { 공유다시 = false; 공유맞추기(); }
+  }
+}
+window.addEventListener('online', () => { 공유맞추기(); });
 
 /* ---------- 📤 팀원에게 공유 (2026-11-16) ----------
    사진은 이 폰(IndexedDB)에만 있으므로 폰의 공유 창(카톡 등)으로 사진 파일을 그대로 보낸다.

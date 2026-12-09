@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="현장사진">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="/worker/icon-180.png">
-<link rel="stylesheet" href="/site_photos.css?v=20261209b">
+<link rel="stylesheet" href="/site_photos.css?v=20261209c">
 </head>
 <body>
 
@@ -50,6 +50,7 @@
     </select>
     <small>고르면 몰딩·걸레받이 같은 평형별 품목도 나옵니다</small>
   </label>
+  <p id="shareState" class="share-state" hidden></p>
   <p id="todo" class="todo" hidden></p>
   <div id="groups"></div>
   <p id="noPhotos" class="empty" hidden>아직 사진이 없습니다. 위의 촬영을 누르세요.</p>
@@ -138,9 +139,10 @@
 
 <div id="toast" hidden></div>
 
+<script src="/owner-key.js?v=20261119a"></script>
 <script src="/quote_photos.js?v=20261116a"></script>
 <script src="/site_photos_core.js?v=20261021a"></script>
-<script src="/site_photos.js?v=20261209b"></script>
+<script src="/site_photos.js?v=20261209c"></script>
 <script src="/app-switcher.js?v=20261020a" data-app-id="sitephotos"></script>
 </body>
 </html>

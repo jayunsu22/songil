@@ -336,3 +336,13 @@ body.full .aswBtn { display: none !important; }
 /* ✕ 닫고 일정으로 (12/9) — 일정 앱 [현장사진]에서 열린 탭에서만 보인다 */
 .hd-close { background: #1f2937; border-color: #1f2937; color: #fff; font-weight: 800; }
 .hd-close[hidden] { display: none; }
+
+/* 👥 팀원 자동 공유 상태 (12/9) */
+.share-state {
+  margin: 12px 0 0; padding: 10px 12px;
+  border-radius: 12px; background: #ecfdf5; color: #047857;
+  font-size: 14px; line-height: 1.45;
+}
+.share-state small { display: block; color: var(--muted); font-size: 12.5px; }
+.share-state.bad { background: var(--warn-soft); color: var(--warn); }
+.share-state.bad span { font-weight: 700; }
