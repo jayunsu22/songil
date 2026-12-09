@@ -50,6 +50,7 @@ body.pl-open { overflow: hidden; }
 .pl-back { margin-top: 10px; border: 0; background: none; color: var(--muted); font-size: 14px; padding: 6px 0; }
 .pl-cancel { display: block; margin: 8px auto 0; border: 0; background: none; color: var(--muted); font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; padding: 6px; }
 .pl-list { display: grid; gap: 6px; }
+.pl-list.more { overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), rgba(0,0,0,.35)); mask-image: linear-gradient(#000 calc(100% - 22px), rgba(0,0,0,.35)); }
 .pl-ln { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: center; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff; text-align: left; color: var(--text); }
 .pl-ln i { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; font-style: normal; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; }
 .pl-ln b { display: block; font-size: 14.5px; }

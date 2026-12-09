@@ -71,7 +71,7 @@
     if (!d) { 고르기.value = ''; 고르기.click(); return; }
     $('#plImg').src = d;
     판.hidden = false; document.body.classList.add('pl-open');
-    새핀 = null; 고르는 = null; 배율맞추기(1); 그리기();
+    새핀 = null; 고르는 = null; 그리기(); 배율맞추기(1);
   }
   function 닫기() {
     판.hidden = true; document.body.classList.remove('pl-open');
@@ -91,7 +91,7 @@
       if (!도면쓰기(d)) toast('폰 저장 공간이 모자라 도면을 저장하지 못했어요 — 이번에만 보여요');
       $('#plImg').src = d;
       판.hidden = false; document.body.classList.add('pl-open');
-      새핀 = null; 고르는 = null; 배율맞추기(1); 그리기();
+      새핀 = null; 고르는 = null; 그리기(); 배율맞추기(1);
       if (!핀들().length) toast('견적 낼 곳을 눌러 보세요 (창문·문·싱크대 …)');
     } catch (e) { toast(e.message || '도면을 열지 못했어요'); }
   });
@@ -289,6 +289,18 @@
     $('#plSum').textContent = 핀들().length ? '핀 ' + 핀들().length + '개 · ' + 원(합) : '';
     $('#plPanel').innerHTML = 고르는 ? 판고르기() : 판목록(합);
     판연결();
+    /* 목록은 3줄까지만 보이고 나머지는 끌어서 (12/9 사장님: 품목이 많으면 도면이 너무 작아졌다).
+       4번째 줄이 살짝 보이게 남겨 아래에 더 있다는 걸 알린다 */
+    const 목록 = $('#plPanel').querySelector('.pl-list');
+    if (목록) {
+      목록.style.maxHeight = '';
+      const 줄 = 목록.querySelectorAll('.pl-ln');
+      if (줄.length > 3) {
+        const 위 = 목록.getBoundingClientRect().top;
+        목록.style.maxHeight = Math.round(줄[3].getBoundingClientRect().top - 위 + 16) + 'px';
+        목록.classList.add('more');
+      }
+    }
   }
 
   function 판목록(합) {
