@@ -322,6 +322,18 @@ function render() {
 
   // 📐 도면 견적으로 낸 견적이면 번호를 찍은 도면을 맨 위에 (2026-11-30). 품목 줄의 번호와 같다
   const 도면 = (d.사진들 || []).find((p) => p.url && p.파일명 === '__도면.jpg');
+  /* 🎨 도면 번호 색 = 구역 색 (12/9 사장님). 방문견적 도면 견적(plan_quote_view.js 구역색표)과 같은 규칙:
+     핀 번호 순으로 처음 나온 구역부터 차례로 색, '방1드레스룸' 은 '방1' 색.
+     그 전에 발행한 견적서는 도면 그림에 파랑으로 구워져 있어 파랑 그대로 둔다 */
+  const 핀색 = {};
+  if (도면 && String(d.발행일시 || '') >= '2026-12-09T10:25:40Z') {
+    const 판 = ['#2563eb', '#059669', '#7c3aed', '#dc2626', '#0891b2', '#db2777', '#4d7c0f', '#92400e', '#4338ca', '#475569'];
+    const 묶음 = (z) => { const m = /^(방\s*\d+|안방|거실|주방|현관|베란다|발코니|화장실|욕실|복도|드레스룸|다용도실)/.exec(String(z || '').trim()); return m ? m[1].replace(/\s+/g, '') : String(z || ''); };
+    const 쌍 = [];
+    (d.라인들 || []).forEach((l) => (l.도면핀 || []).forEach((n) => 쌍.push([Number(n), 묶음(l.구역)])));
+    const 표 = {}; let k = 0;
+    쌍.sort((a, b) => a[0] - b[0]).forEach(([n, z]) => { if (z && !(z in 표)) 표[z] = 판[k++ % 판.length]; 핀색[n] = 표[z]; });
+  }
   if (도면) {
     H.push('<div class="v-plan"><h3>📐 도면 <small>번호 = 아래 품목 번호</small></h3>' +
       '<a href="' + esc(도면.url) + '" target="_blank" rel="noopener"><img src="' + esc(도면.url) + '" alt="시공 위치 도면"></a>' +
@@ -347,7 +359,7 @@ function render() {
     H.push('<div class="v-item' + (l.고객추가 ? ' added' : '') + '" data-i="' + i + '">');
     H.push('<div class="v-line" data-i="' + i + '">' +
       '<input type="checkbox" class="v-chk" checked data-i="' + i + '">' +
-      '<span class="v-nm">' + (도면 && (l.도면핀 || []).length ? '<span class="v-pins">' + l.도면핀.map((n) => '<i>' + esc(n) + '</i>').join('') + '</span>' : '') +
+      '<span class="v-nm">' + (도면 && (l.도면핀 || []).length ? '<span class="v-pins">' + l.도면핀.map((n) => '<i' + (핀색[Number(n)] ? ' style="background:' + 핀색[Number(n)] + '"' : '') + '>' + esc(n) + '</i>').join('') + '</span>' : '') +
         esc(줄이름(l)) + (l.고객추가 ? '<span class="v-addbadge">추가</span>' : '') +
         (비교 && 비교.키별[QuoteDiff.키(l)] ? '<span class="v-chgtag' + (비교.키별[QuoteDiff.키(l)].종류 === '신규' ? ' new' : '') + '">' +
           비교.키별[QuoteDiff.키(l)].종류 + '</span>' : '') + '</span>' +

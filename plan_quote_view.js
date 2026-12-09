@@ -255,10 +255,10 @@
     const m = /^(방\s*\d+|안방|거실|주방|현관|베란다|발코니|화장실|욕실|복도|드레스룸|다용도실)/.exec(String(z || '').trim());
     return m ? m[1].replace(/\s+/g, '') : String(z || '');
   }
-  function 구역색표() {
+  function 구역색표(목록) {
     const 표 = {};
     let i = 0;
-    핀들().slice().sort((a, b) => a.n - b.n).forEach((p) => {
+    (목록 || 핀들()).slice().sort((a, b) => a.n - b.n).forEach((p) => {
       const z = 색묶음(p.구역);
       if (z && !(z in 표)) 표[z] = 구역색판[i++ % 구역색판.length];
     });
@@ -441,10 +441,11 @@
         const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
         const g = c.getContext('2d'); g.drawImage(img, 0, 0);
         const r = Math.max(14, Math.round(Math.min(c.width, c.height) * 0.028));
+        const 색표 = 구역색표(핀);   // 편집 화면과 같은 구역 색 (견적서 목록과 같게 나가는 핀만으로 센다) (12/9 사장님: 발행한 견적서에도)
         핀.forEach((p) => {
           const x = p.x / 100 * c.width, y = p.y / 100 * c.height;
           g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
-          g.fillStyle = '#2563eb'; g.fill();
+          g.fillStyle = 색표[색묶음(p.구역)] || '#2563eb'; g.fill();
           g.lineWidth = Math.max(3, r * 0.18); g.strokeStyle = '#fff'; g.stroke();
           g.fillStyle = '#fff'; g.font = '800 ' + Math.round(r * 1.1) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
           g.fillText(String(p.n), x, y + r * 0.06);
