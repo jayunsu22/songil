@@ -333,3 +333,6 @@ body.full .aswBtn { display: none !important; }
   background: #fff; color: var(--muted); font-size: 16px; font-weight: 800;
 }
 .zs-type button.on { background: var(--text); border-color: var(--text); color: #fff; }
+/* ✕ 닫고 일정으로 (12/9) — 일정 앱 [현장사진]에서 열린 탭에서만 보인다 */
+.hd-close { background: #1f2937; border-color: #1f2937; color: #fff; font-weight: 800; }
+.hd-close[hidden] { display: none; }

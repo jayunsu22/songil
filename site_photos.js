@@ -277,6 +277,15 @@ function 새방문() {
    현장ID 는 'sn_<id>' 로 고정 — 다시 눌러도 같은 방문이 열린다. 사진은 방문견적서와 같은 저장소라
    [견적서로 보내기] 하면 그 사진이 견적서 구역마다 붙는다 (견적 낼 때 따로 안 찍어도 된다).
    주소의 site 는 바로 지운다 - 새로고침할 때마다 다시 들어오면 안 된다 */
+const 일정복귀KEY = 'site_photos_from_schedule';   // 이 탭이 일정 앱에서 열렸다 → ✕ 로 돌아간다
+const 일정URL = 'https://jayunsu22.github.io/sitenote/index.html#site/';
+function 일정복귀ID() { try { return sessionStorage.getItem(일정복귀KEY) || ''; } catch (e) { return ''; } }
+// ✕ — 일정 앱이 새 탭으로 열어 준 것이라 탭을 닫으면 원래 현장 화면이 그대로 있다. 못 닫는 브라우저면 그 현장으로 간다
+function 일정으로닫기() {
+  const sid = (지금방문 && 지금방문.일정ID) || 일정복귀ID();
+  try { window.close(); } catch (e) { /* 못 닫음 */ }
+  setTimeout(() => { location.href = 일정URL + encodeURIComponent(sid); }, 300);
+}
 function 일정진입() {
   const q = new URLSearchParams(location.search);
   const sid = (q.get('site') || '').trim().replace(/[^\w-]/g, '');
@@ -284,6 +293,7 @@ function 일정진입() {
   const 이름 = (q.get('name') || '').trim();
   try { history.replaceState(null, '', location.pathname); } catch (e) { /* 무시 */ }
   const id = 'sn_' + sid;
+  try { sessionStorage.setItem(일정복귀KEY, sid); } catch (e) { /* 무시 */ }
   if (!방문들().some((v) => v.현장ID === id)) {
     방문저장(C.방문넣기(방문들(), { 현장ID: id, 이름: 이름 || C.기본이름(), 만든때: new Date().toISOString(), 일정ID: sid }));
     toast('📷 ' + (이름 || '새 현장') + ' — 구역을 골라 찍으세요');
@@ -299,6 +309,7 @@ async function 방문열기(현장ID) {
   $('#listView').hidden = true;
   $('#visitView').hidden = false;
   $('#visitName').textContent = 지금방문.이름;
+  $('#closeToSchedule').hidden = !(지금방문.일정ID && 지금방문.일정ID === 일정복귀ID());
   $('#sizeSelect').value = 지금방문.평형 || '확인안됨';
   구역설정버튼글();
   촬영구역 = C.미정;     // 앞 현장에서 고른 구역이 남아 있으면 엉뚱한 구역으로 찍힌다
@@ -818,6 +829,7 @@ $('#shootBtn').addEventListener('click', 카메라열기);
 $('#albumBtn').addEventListener('click', () => $('#pickFile').click());
 $('#camClose').addEventListener('click', 카메라닫기);
 $('#vwClose').addEventListener('click', 보기닫기);
+$('#closeToSchedule').addEventListener('click', 일정으로닫기);
 $('#vwDel').addEventListener('click', 보기삭제);
 $('#vwPrev').addEventListener('click', () => { if (보는중 > 0) { 보는중--; 보기그리기(); } });
 $('#vwNext').addEventListener('click', () => { if (보는중 < 사진들.length - 1) { 보는중++; 보기그리기(); } });
