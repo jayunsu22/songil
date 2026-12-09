@@ -307,6 +307,7 @@ function 일정진입() {
 /* ---------- 현장 한 곳 ---------- */
 async function 방문열기(현장ID) {
   지금방문 = 방문들().find((v) => v.현장ID === 현장ID) || null;
+  if (공유준비) { 공유준비 = null; 공유버튼글(); }
   if (!지금방문) { 목록보기(); return; }
   $('#listView').hidden = true;
   $('#visitView').hidden = false;
@@ -877,22 +878,79 @@ window.addEventListener('online', () => { 공유맞추기(); });
 
 /* ---------- 📤 팀원에게 공유 (2026-11-16) ----------
    사진은 이 폰(IndexedDB)에만 있으므로 폰의 공유 창(카톡 등)으로 사진 파일을 그대로 보낸다.
-   구역 순서대로, 파일 이름에 구역을 넣어 받는 사람이 어디 사진인지 알게 한다 */
+   12/9 사장님: 카톡에서 사진과 글이 따로 가서 어디 사진인지 모르겠다 → 사진 안에 구역 글자를 그려 넣는다.
+   카톡 묶음 사진은 가운데 네모로 잘려 보이므로 글자는 그 네모 안 왼쪽 위에 둔다 */
+const 글자캐시 = new Map();   // '사진id|구역|바뀐때|번호' → File (두 번째 공유는 바로)
+async function 구역글자사진(ph, 구역, 번호, 이름) {
+  const 열쇠 = [ph.id, 구역, ph.바뀐때 || 0, 번호, 이름].join('|');
+  if (글자캐시.has(열쇠)) return 글자캐시.get(열쇠);
+  const img = await createImageBitmap(ph.blob);
+  let out;
+  try {
+    const M = 2000, r = Math.min(1, M / Math.max(img.width, img.height));
+    const w = Math.round(img.width * r), h = Math.round(img.height * r);
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d');
+    g.drawImage(img, 0, 0, w, h);
+    const 짧은 = Math.min(w, h), x0 = (w - 짧은) / 2, y0 = (h - 짧은) / 2;
+    const 큰 = Math.max(26, Math.round(짧은 * 0.11)), 작은 = Math.round(큰 * 0.42), 여백 = Math.round(큰 * 0.4);
+    const 글꼴 = '-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
+    const 위 = 구역 + (번호 ? ' ' + 번호 : '');
+    g.font = '800 ' + 큰 + 'px ' + 글꼴; const 위폭 = g.measureText(위).width;
+    g.font = '600 ' + 작은 + 'px ' + 글꼴; const 아래 = 이름.length > 24 ? 이름.slice(0, 23) + '…' : 이름; const 아래폭 = 아래 ? g.measureText(아래).width : 0;
+    const 상자폭 = Math.min(짧은 - 여백 * 2, Math.max(위폭, 아래폭) + 여백 * 2);
+    const 상자높이 = 큰 * 1.25 + (아래 ? 작은 * 1.45 : 0) + 여백;
+    const bx = x0 + 여백, by = y0 + 여백;
+    g.fillStyle = 'rgba(17,24,39,.72)';
+    g.beginPath();
+    if (g.roundRect) g.roundRect(bx, by, 상자폭, 상자높이, 여백 * 0.8); else g.rect(bx, by, 상자폭, 상자높이);
+    g.fill();
+    g.textBaseline = 'top'; g.fillStyle = '#fff';
+    g.font = '800 ' + 큰 + 'px ' + 글꼴; g.fillText(위, bx + 여백, by + 여백 * 0.55, 상자폭 - 여백 * 2);
+    if (아래) { g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '600 ' + 작은 + 'px ' + 글꼴; g.fillText(아래, bx + 여백, by + 여백 * 0.55 + 큰 * 1.2, 상자폭 - 여백 * 2); }
+    out = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.9));
+  } finally { if (img.close) img.close(); }
+  if (!out) throw new Error('사진을 만들지 못했습니다');
+  const 안전 = (x) => String(x || '').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 30);
+  const f = new File([out], 안전(이름) + '_' + 안전(구역) + (번호 ? '_' + 번호.split('/')[0] : '') + '.jpg', { type: 'image/jpeg' });
+  글자캐시.set(열쇠, f);
+  return f;
+}
+let 공유준비 = null;   // 글자 넣는 데 오래 걸리면 (폰이 '사용자가 누른 직후' 가 아니라며 공유 창을 막는다) 한 번 더 누르게
+function 공유버튼글(t) { $('#shareBtn').textContent = t || '📤 팀원에게 공유하기'; }
 async function 팀원공유() {
   if (!지금방문) return;
+  if (공유준비 && 공유준비.현장ID === 지금방문.현장ID) { const r = 공유준비; 공유준비 = null; 공유버튼글(); return 공유창(r.files, r.글); }
   await 사진읽기();
   if (!사진들.length) { toast('공유할 사진이 없습니다'); return; }
   const 묶음 = C.구역별묶기(사진들, 구역들);
-  const 안전 = (x) => String(x || '').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 30);
+  const 시작 = Date.now();
   const files = [];
-  묶음.forEach((g) => g.사진들.forEach((ph, i) => {
-    const 구역 = g.구역 === C.미정 ? '구역미정' : g.구역;
-    const 타입 = (ph.blob && ph.blob.type) || 'image/jpeg';
-    const 확장 = /png/.test(타입) ? 'png' : /webp/.test(타입) ? 'webp' : 'jpg';
-    if (ph.blob) files.push(new File([ph.blob], 안전(지금방문.이름) + '_' + 안전(구역) + '_' + (i + 1) + '.' + 확장, { type: 타입 }));
-  }));
+  공유버튼글('⏳ 사진에 구역 글자 넣는 중…');
+  try {
+    for (const g of 묶음) {
+      const 구역 = g.구역 === C.미정 ? '구역 미정' : g.구역;
+      for (let i = 0; i < g.사진들.length; i++) {
+        const ph = g.사진들[i];
+        if (!ph.blob) continue;
+        files.push(await 구역글자사진(ph, 구역, g.사진들.length > 1 ? (i + 1) + '/' + g.사진들.length : '', 지금방문.이름 || ''));
+      }
+    }
+  } catch (e) {
+    console.warn(e); 공유버튼글(); toast('사진을 준비하지 못했습니다'); return;
+  }
   const 글 = '📷 ' + 지금방문.이름 + ' 현장사진 ' + files.length + '장\n' +
     묶음.map((g) => (g.구역 === C.미정 ? '구역 미정' : g.구역) + ' ' + g.사진들.length + '장').join(' · ');
+  if (Date.now() - 시작 > 3500) {
+    공유준비 = { 현장ID: 지금방문.현장ID, files, 글 };
+    공유버튼글('📤 준비 끝 — 눌러서 보내기');
+    toast('사진 ' + files.length + '장 준비했습니다 — 한 번 더 누르세요');
+    return;
+  }
+  공유버튼글();
+  return 공유창(files, 글);
+}
+async function 공유창(files, 글) {
   if (!navigator.canShare || !navigator.canShare({ files })) {
     toast('이 브라우저에서는 사진 공유가 안 됩니다 — 크롬으로 열어 주세요');
     return;
@@ -901,6 +959,9 @@ async function 팀원공유() {
     await navigator.share({ files, title: 지금방문.이름 + ' 현장사진', text: 글 });
   } catch (e) {
     if (e && e.name === 'AbortError') return;   // 공유 창을 닫음
+    if (e && e.name === 'NotAllowedError' && 지금방문) {   // 준비가 길어 폰이 막았다 → 한 번 더 누르면 바로
+      공유준비 = { 현장ID: 지금방문.현장ID, files, 글 }; 공유버튼글('📤 준비 끝 — 눌러서 보내기'); toast('한 번 더 누르면 보냅니다'); return;
+    }
     console.warn(e);
     toast('공유하지 못했습니다' + (files.length > 30 ? ' — 사진이 많으면 나눠 보내 주세요' : ''));
   }
