@@ -32,7 +32,7 @@
   판.innerHTML =
     '<div class="pl-head"><b>📐 도면 견적</b><span id="plSum"></span><button type="button" class="pl-x">닫기</button></div>' +
     '<div class="pl-view" id="plView"><div class="pl-paper" id="plPaper"><img id="plImg" alt="도면"><div id="plPins"></div></div></div>' +
-    '<div class="pl-zoom"><button type="button" data-z="-1" aria-label="작게">－</button><span id="plZ">100%</span><button type="button" data-z="1" aria-label="크게">＋</button><button type="button" id="plNew" class="pl-new">도면 바꾸기</button></div>' +
+    '<div class="pl-zoom"><button type="button" data-z="-1" aria-label="작게">－</button><span id="plZ">100%</span><button type="button" data-z="1" aria-label="크게">＋</button><button type="button" id="plRot" class="pl-tf" aria-label="오른쪽으로 돌리기" title="돌리기">↻</button><button type="button" id="plFlip" class="pl-tf" aria-label="좌우 뒤집기" title="뒤집기">⇋</button><button type="button" id="plNew" class="pl-new">도면 바꾸기</button></div>' +
     '<div class="pl-panel" id="plPanel"></div>';
   document.body.appendChild(판);
 
@@ -109,6 +109,37 @@
       v.scrollLeft = cx * v.scrollWidth - v.clientWidth / 2; v.scrollTop = cy * v.scrollHeight - v.clientHeight / 2;
     };
   });
+
+  /* ↻ 돌리기 · ⇋ 뒤집기 (2026-12-09 사장님: 카톡으로 받은 도면이 옆으로 누워 있다).
+     도면 그림 자체를 돌려서 저장한다 → 견적서에 나가는 도면도 돌린 대로. 찍어 둔 핀도 같이 옮긴다 (x·y 는 % 자리) */
+  function 변형(종류) {
+    const d = $('#plImg').src;
+    if (!d) return;
+    const img = new Image();
+    img.onload = () => {
+      const w = img.naturalWidth, h = img.naturalHeight, c = document.createElement('canvas');
+      const g = c.getContext('2d');
+      if (종류 === 'rot') { c.width = h; c.height = w; g.translate(h, 0); g.rotate(Math.PI / 2); }
+      else { c.width = w; c.height = h; g.translate(w, 0); g.scale(-1, 1); }
+      g.drawImage(img, 0, 0);
+      const nd = c.toDataURL('image/jpeg', 0.9);
+      핀들().forEach((p) => {
+        if (종류 === 'rot') { const x = p.x; p.x = Math.round((100 - p.y) * 10) / 10; p.y = x; }
+        else p.x = Math.round((100 - p.x) * 10) / 10;
+      });
+      if (새핀 && !핀들().includes(새핀)) {
+        if (종류 === 'rot') { const x = 새핀.x; 새핀.x = Math.round((100 - 새핀.y) * 10) / 10; 새핀.y = x; }
+        else 새핀.x = Math.round((100 - 새핀.x) * 10) / 10;
+      }
+      if (!도면쓰기(nd)) toast('폰 저장 공간이 모자라 돌린 도면을 저장하지 못했어요 — 이번에만 보여요');
+      $('#plImg').src = nd;
+      if (핀들().length) persist();
+      그리기();
+    };
+    img.src = d;
+  }
+  $('#plRot').onclick = () => 변형('rot');
+  $('#plFlip').onclick = () => 변형('flip');
 
   // 도면을 누르면 그 자리에 새 핀 → 구역 고르기
   $('#plPaper').addEventListener('click', (e) => {
