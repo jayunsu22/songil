@@ -250,16 +250,21 @@
   /* 🎨 구역마다 핀 색 (12/9 사장님: 거실·주방·방1… 구역별로 숫자 색을 다르게, 색은 알아서).
      핀 번호 순으로 처음 나온 구역부터 차례로 색을 준다. 주황은 '새 핀' 색이라 뺀다 */
   const 구역색판 = ['#2563eb', '#059669', '#7c3aed', '#dc2626', '#0891b2', '#db2777', '#4d7c0f', '#92400e', '#4338ca', '#475569'];
+  // 방1드레스룸·방1베란다는 방1 색 (12/9 사장님) — 앞의 '방N·거실·주방…' 이 같으면 같은 색
+  function 색묶음(z) {
+    const m = /^(방\s*\d+|안방|거실|주방|현관|베란다|발코니|화장실|욕실|복도|드레스룸|다용도실)/.exec(String(z || '').trim());
+    return m ? m[1].replace(/\s+/g, '') : String(z || '');
+  }
   function 구역색표() {
     const 표 = {};
     let i = 0;
     핀들().slice().sort((a, b) => a.n - b.n).forEach((p) => {
-      const z = p.구역 || '';
+      const z = 색묶음(p.구역);
       if (z && !(z in 표)) 표[z] = 구역색판[i++ % 구역색판.length];
     });
     return 표;
   }
-  function 색(표, p) { return p && p.구역 && 표[p.구역] ? 'background:' + 표[p.구역] + ';' : ''; }
+  function 색(표, p) { const z = p && 색묶음(p.구역); return z && 표[z] ? 'background:' + 표[z] + ';' : ''; }
 
   function 그리기() {
     // 핀

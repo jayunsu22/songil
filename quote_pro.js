@@ -1640,6 +1640,19 @@ document.querySelectorAll('#kindRow [data-kind]').forEach((b) => b.addEventListe
   종류칸그리기();
 }));
 
+/* 🕒 발행할 때마다 현장명 끝에 (발행 시각) — 12/9 사장님. 같은 현장을 고쳐서 여러 번 발행하면 어느 게 마지막인지 보이게.
+   앞에 붙인 시각·'(시각)'·끝의 ' 14:31' 은 떼고 새로 붙인다 */
+function 발행시각이름(이름, 때) {
+  const d = 때 || new Date(), p2 = (n) => String(n).padStart(2, '0');
+  const 뗀 = String(이름 || '').replace(/\s*\((?:\d{1,2}\/\d{1,2}\s+\d{1,2}:\d{2}|시각|발행시각)\)\s*$/, '').replace(/\s+\d{1,2}:\d{2}\s*$/, '').trim();
+  return (뗀 ? 뗀 : '견적') + '(' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ')';
+}
+function 발행시각붙이기() {
+  state.현장명 = 발행시각이름(state.현장명);
+  ['#siteName', '#reqSite'].forEach((id) => { const el = $(id); if (el) el.value = state.현장명; });
+  persist();
+}
+
 $('#doPublish').addEventListener('click', async () => {
   let q = window.__quote;
   if (!q || !q.items.length) { toast('선택한 품목이 없습니다.'); return; }
@@ -1664,6 +1677,7 @@ $('#doPublish').addEventListener('click', async () => {
   const btn = $('#doPublish');
   btn.disabled = true;
   btn.textContent = '발행 중…';
+  발행시각붙이기();
 
   try {
     const res = await fetch(CONFIG.publishUrl, {
