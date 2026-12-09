@@ -1642,9 +1642,12 @@ document.querySelectorAll('#kindRow [data-kind]').forEach((b) => b.addEventListe
 
 /* 🕒 발행할 때마다 현장명 끝에 (발행 시각) — 12/9 사장님. 같은 현장을 고쳐서 여러 번 발행하면 어느 게 마지막인지 보이게.
    앞에 붙인 시각·'(시각)'·끝의 ' 14:31' 은 떼고 새로 붙인다 */
+function 발행시각떼기(이름) {
+  return String(이름 || '').replace(/\s*\((?:\d{1,2}\/\d{1,2}\s+\d{1,2}:\d{2}|시각|발행시각)\)\s*$/, '').replace(/\s+\d{1,2}:\d{2}\s*$/, '').trim();
+}
 function 발행시각이름(이름, 때) {
   const d = 때 || new Date(), p2 = (n) => String(n).padStart(2, '0');
-  const 뗀 = String(이름 || '').replace(/\s*\((?:\d{1,2}\/\d{1,2}\s+\d{1,2}:\d{2}|시각|발행시각)\)\s*$/, '').replace(/\s+\d{1,2}:\d{2}\s*$/, '').trim();
+  const 뗀 = 발행시각떼기(이름);
   return (뗀 ? 뗀 : '견적') + '(' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ')';
 }
 function 발행시각붙이기() {
@@ -2039,7 +2042,8 @@ function 요청제목만들기() {
   const 초안 = state.요청초안 || {};
   // 견적초안이 읽은 위치가 없으면 사장님이 적은 현장명을 쓴다 (2026-11-30: '김포현장 가견적' 을 적었는데 제목이 '가견적 11월30일…' 만 나왔다).
   // 현장명 끝의 '가견적'·'견적' 은 떼고 붙인다 — 제목에 '가견적' 이 두 번 나오지 않게
-  const 적은현장 = String(state.현장명 || '').replace(/\s*(가견적|견적서?|실제견적)\s*$/, '').trim();
+  // 발행 때 붙인 '(12/9 19:32)' 도 뗀다 (12/9 사장님: 제목이 '…가견적(12/9 19:32) 가견적 12월9일…' 로 두 번 나왔다)
+  const 적은현장 = 발행시각떼기(state.현장명).replace(/\s*(가견적|견적서?|실제견적)\s*$/, '').trim();
   const 위치 = [(초안.공통 && 초안.공통.위치) || 적은현장, 초안.요약 || ''].filter(Boolean).join(' ');
   return RequestDraft.요청제목(state.요청, (state.업체 && state.업체.이름) || 요청거래처명(state.요청), 위치);
 }
