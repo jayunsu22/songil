@@ -97,11 +97,27 @@
   });
 
   // 확대: 손가락 두 개 확대는 화면 전체가 커져서 버튼이 밀려난다 → ＋／－ 로 도면만 키우고 밀어서 본다
+  /* 100% = 도면이 보는 칸을 꽉 채우는 크기 (12/9 사장님: 돌려서 가로 도면이 되면 아래가 비었다).
+     세로 도면은 폭에 맞추고 위아래로, 가로 도면은 높이에 맞추고 옆으로 밀어서 본다 */
+  function 기본폭() {
+    const v = $('#plView'), img = $('#plImg');
+    const vw = v.clientWidth || window.innerWidth, vh = v.clientHeight;
+    if (!img.naturalWidth || !img.naturalHeight || !vh) return vw;
+    return Math.max(vw, vh * img.naturalWidth / img.naturalHeight);
+  }
   function 배율맞추기(v) {
     배율 = Math.max(1, Math.min(4, v));
-    $('#plPaper').style.width = (배율 * 100) + '%';
+    $('#plPaper').style.width = Math.round(기본폭() * 배율) + 'px';
     $('#plZ').textContent = Math.round(배율 * 100) + '%';
   }
+  // 도면이 바뀌거나 돌아가면(그림을 다시 읽으면) 크기를 다시 맞추고 가운데를 보여 준다
+  $('#plImg').addEventListener('load', () => {
+    if (판.hidden) return;
+    배율맞추기(배율);
+    const v = $('#plView');
+    v.scrollLeft = (v.scrollWidth - v.clientWidth) / 2; v.scrollTop = 0;
+  });
+  window.addEventListener('resize', () => { if (!판.hidden) 배율맞추기(배율); });
   판.querySelectorAll('.pl-zoom [data-z]').forEach((b) => {
     b.onclick = () => {
       const v = $('#plView'), cx = (v.scrollLeft + v.clientWidth / 2) / v.scrollWidth, cy = (v.scrollTop + v.clientHeight / 2) / v.scrollHeight;
