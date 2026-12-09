@@ -272,6 +272,26 @@ function 새방문() {
   방문열기(v.현장ID);
 }
 
+/* ---------- 📷 일정 앱 [현장사진]에서 들어올 때 (12/9 사장님) ----------
+   site_photos.html?site=<일정 현장 id>&name=<현장명>. 시공 전에 구역별로 현장을 찍는다.
+   현장ID 는 'sn_<id>' 로 고정 — 다시 눌러도 같은 방문이 열린다. 사진은 방문견적서와 같은 저장소라
+   [견적서로 보내기] 하면 그 사진이 견적서 구역마다 붙는다 (견적 낼 때 따로 안 찍어도 된다).
+   주소의 site 는 바로 지운다 - 새로고침할 때마다 다시 들어오면 안 된다 */
+function 일정진입() {
+  const q = new URLSearchParams(location.search);
+  const sid = (q.get('site') || '').trim().replace(/[^\w-]/g, '');
+  if (!sid) return false;
+  const 이름 = (q.get('name') || '').trim();
+  try { history.replaceState(null, '', location.pathname); } catch (e) { /* 무시 */ }
+  const id = 'sn_' + sid;
+  if (!방문들().some((v) => v.현장ID === id)) {
+    방문저장(C.방문넣기(방문들(), { 현장ID: id, 이름: 이름 || C.기본이름(), 만든때: new Date().toISOString(), 일정ID: sid }));
+    toast('📷 ' + (이름 || '새 현장') + ' — 구역을 골라 찍으세요');
+  }
+  방문열기(id);
+  return true;
+}
+
 /* ---------- 현장 한 곳 ---------- */
 async function 방문열기(현장ID) {
   지금방문 = 방문들().find((v) => v.현장ID === 현장ID) || null;
@@ -837,5 +857,5 @@ history.pushState(null, '');
 
 // 견적을 내고 몇 달 뒤 시공하기도 해서, 폰 저장공간이 부족해도 크롬이 사진을 지우지 않게 한다
 PDB.영구요청();
-목록그리기();
+if (!일정진입()) 목록그리기();
 구역받기().then(() => { if (지금방문 && $('#viewer').hidden && $('#camSheet').hidden) 사진그리기(); });
