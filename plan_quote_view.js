@@ -158,7 +158,32 @@
   $('#plFlip').onclick = () => 변형('flip');
 
   // 도면을 누르면 그 자리에 새 핀 → 구역 고르기
+  /* 손가락으로 끌어서 옆·아래까지 보기 (12/9 사장님: 돌린 도면 옆이 잘려서 안 보였다).
+     폰 브라우저 기본 스크롤에 맡기지 않고 직접 옮긴다 — 도면 그림이 끌려가거나 화면 전체가 밀리는 폰이 있다.
+     조금만 움직이고 떼면 '누름' (그 자리에 핀), 많이 움직였으면 핀을 찍지 않는다 */
+  let 끌기 = null, 끌었음 = false;
+  const 보기칸 = $('#plView');
+  보기칸.addEventListener('pointerdown', (e) => {
+    if (e.button && e.button !== 0) return;
+    끌기 = { id: e.pointerId, x: e.clientX, y: e.clientY, sl: 보기칸.scrollLeft, st: 보기칸.scrollTop, 움직임: 0 };
+    끌었음 = false;
+  });
+  보기칸.addEventListener('pointermove', (e) => {
+    if (!끌기 || e.pointerId !== 끌기.id) return;
+    const dx = e.clientX - 끌기.x, dy = e.clientY - 끌기.y;
+    끌기.움직임 = Math.max(끌기.움직임, Math.abs(dx) + Math.abs(dy));
+    if (끌기.움직임 < 8) return;
+    if (!끌었음) { 끌었음 = true; try { 보기칸.setPointerCapture(e.pointerId); } catch (x) { /* 무시 */ } }
+    보기칸.scrollLeft = 끌기.sl - dx; 보기칸.scrollTop = 끌기.st - dy;
+    e.preventDefault();
+  });
+  const 끌기끝 = (e) => { if (끌기 && e.pointerId === 끌기.id) 끌기 = null; };
+  보기칸.addEventListener('pointerup', 끌기끝);
+  보기칸.addEventListener('pointercancel', 끌기끝);
+  $('#plImg').draggable = false;
+
   $('#plPaper').addEventListener('click', (e) => {
+    if (끌었음) { 끌었음 = false; return; }   // 끌어서 본 것 — 핀 아님
     if (e.target.closest('.pl-pin')) return;
     const r = $('#plImg').getBoundingClientRect();
     if (!r.width) return;

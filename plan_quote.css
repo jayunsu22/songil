@@ -8,9 +8,9 @@ body.pl-open { overflow: hidden; }
 .pl-head b { font-size: 17px; }
 .pl-head #plSum { flex: 1; text-align: right; font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pl-x { min-height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 15px; font-weight: 700; color: var(--text); }
-.pl-view { flex: 1 1 auto; min-height: 160px; overflow: auto; background: #1f2937; -webkit-overflow-scrolling: touch; }
+.pl-view { flex: 1 1 auto; min-height: 160px; overflow: auto; background: #1f2937; touch-action: none; overscroll-behavior: contain; }
 .pl-paper { position: relative; width: 100%; }
-.pl-paper img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; }
+.pl-paper img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; pointer-events: none; }
 .pl-pin { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 0; border-radius: 50%; border: 2.5px solid #fff;
   background: var(--accent); color: #fff; font-size: 14px; font-weight: 800; box-shadow: 0 2px 6px rgba(0, 0, 0, .45); font-variant-numeric: tabular-nums; }
 .pl-pin.new { background: #d97706; }
