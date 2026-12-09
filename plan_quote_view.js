@@ -247,11 +247,26 @@
   function 샤시인가(item) { try { return !!item && 샤시품목인가(item.__기준 || item); } catch (e) { return false; } }
   function 반창글(item, 반창) { return 반창 && 샤시인가(item) ? ' · 반창' : ''; }
 
+  /* 🎨 구역마다 핀 색 (12/9 사장님: 거실·주방·방1… 구역별로 숫자 색을 다르게, 색은 알아서).
+     핀 번호 순으로 처음 나온 구역부터 차례로 색을 준다. 주황은 '새 핀' 색이라 뺀다 */
+  const 구역색판 = ['#2563eb', '#059669', '#7c3aed', '#dc2626', '#0891b2', '#db2777', '#4d7c0f', '#92400e', '#4338ca', '#475569'];
+  function 구역색표() {
+    const 표 = {};
+    let i = 0;
+    핀들().slice().sort((a, b) => a.n - b.n).forEach((p) => {
+      const z = p.구역 || '';
+      if (z && !(z in 표)) 표[z] = 구역색판[i++ % 구역색판.length];
+    });
+    return 표;
+  }
+  function 색(표, p) { return p && p.구역 && 표[p.구역] ? 'background:' + 표[p.구역] + ';' : ''; }
+
   function 그리기() {
     // 핀
     const 지금 = 고르는 && 고르는.핀;
+    const 색표 = 구역색표();
     $('#plPins').innerHTML = 핀들().concat(새핀 && !핀들().includes(새핀) ? [새핀] : []).map((p) =>
-      '<button type="button" class="pl-pin' + (p === 지금 ? ' now' : '') + (p.id ? '' : ' new') + '" style="left:' + p.x + '%;top:' + p.y + '%" data-n="' + p.n + '" aria-label="' + p.n + '번">' + p.n + '</button>').join('');
+      '<button type="button" class="pl-pin' + (p === 지금 ? ' now' : '') + (p.id ? '' : ' new') + '" style="' + (p.id ? 색(색표, p) : '') + 'left:' + p.x + '%;top:' + p.y + '%" data-n="' + p.n + '" aria-label="' + p.n + '번">' + p.n + '</button>').join('');
     $('#plPins').querySelectorAll('.pl-pin').forEach((b) => {
       b.onclick = (e) => {
         e.stopPropagation();
@@ -273,10 +288,11 @@
 
   function 판목록(합) {
     if (!핀들().length) return '<p class="pl-hint">도면에서 <b>견적 낼 곳</b>(창문·문·싱크대 …)을 누르세요. 누른 자리에 번호가 꽂히고, 구역 → 품목 → 길이·수량을 고르면 방문견적에 바로 들어가요.</p>';
+    const 색표 = 구역색표();
     return '<div class="pl-list">' + 핀들().map((p) => {
       const f = 품목찾기(p.id);
       const 이름 = f ? f.item.표시_품목명 + (종류이름(f.item, p.옵션) ? ' · ' + 종류이름(f.item, p.옵션) : '') + 반창글(f.item, p.반창) : '(없는 품목)';
-      return '<button type="button" class="pl-ln" data-n="' + p.n + '"><i>' + p.n + '</i><span><b>' + esc(표시구역명(p.구역)) + ' · ' + esc(이름) + '</b><small>' + p.수량 + esc(f ? 단위(f.item, p.옵션) : '') + '</small></span><em>' + (f ? 원(금액(f.item, f.구역, p.옵션, p.수량, p.반창)) : '') + '</em></button>';
+      return '<button type="button" class="pl-ln" data-n="' + p.n + '"><i style="' + 색(색표, p) + '">' + p.n + '</i><span><b>' + esc(표시구역명(p.구역)) + ' · ' + esc(이름) + '</b><small>' + p.수량 + esc(f ? 단위(f.item, p.옵션) : '') + '</small></span><em>' + (f ? 원(금액(f.item, f.구역, p.옵션, p.수량, p.반창)) : '') + '</em></button>';
     }).join('') + '</div>' +
       '<div class="pl-tot"><span>도면 핀 합계 <small>(난이도·조정 전)</small></span><b>' + 원(합) + '</b></div>' +
       '<button type="button" class="pl-go" id="plDone">방문견적으로 돌아가기</button>';
