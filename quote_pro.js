@@ -3346,6 +3346,7 @@ async function 견적서사진들여오기(코드) {
   for (const 사진 of 사진들) {
     const id = String(사진.파일명 || '').replace(/(__\d+)?\.jpg$/i, '');
     if (!사진.url || !id) continue;
+    if (id.indexOf('__도면') === 0) continue;   // 번호를 구운 도면 그림 — 품목 사진이 아니다
     const 구역 = (MASTER.zones.find((z) => z.items.some((it) => it.체크_ID === id)) || {}).구역 ||
       ((state.직접품목 || []).find((c) => c.id === id) || {}).구역 || '전체공통';
     try {
@@ -4518,7 +4519,8 @@ async function 표시사진올리기(견적코드) {
   if (window.PlanQuoteView) {
     try {
       const 도면 = await window.PlanQuoteView.도면구운것(견적에있음);
-      if (도면) 올릴것.unshift({ 체크_ID: '__도면', 파일명: '__도면.jpg', 사진: { blob: 도면 }, 사각들: [] });
+      // '__도면_색.jpg' = 번호를 구역 색으로 구운 도면 (12/9~). 견적서가 이 이름을 보고 품목 번호도 같은 색으로 칠한다
+      if (도면) 올릴것.unshift({ 체크_ID: '__도면', 파일명: '__도면_색.jpg', 사진: { blob: 도면 }, 사각들: [] });
     } catch (e) { console.warn('도면 굽기 실패', e); }
   }
 
