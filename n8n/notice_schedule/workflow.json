@@ -1,0 +1,205 @@
+{
+  "name": "공지_예약",
+  "nodes": [
+    {
+      "id": "w",
+      "name": "예약요청",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "5b8e3c2d-7a1f-4e9b-9c6d-1a2b3c4d5e6f",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "notice-schedule",
+        "responseMode": "responseNode",
+        "authentication": "headerAuth",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Tm4pgTszEk1zUiQ8",
+          "name": "사장님 열쇠"
+        }
+      }
+    },
+    {
+      "id": "st",
+      "name": "예약함",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 공지_예약 › 예약함: 앱 📢 공지 문자 [⏰ 예약] (사장님 12/11) — POST notice-schedule (사장님 열쇠).\n// add { siteId, title, text, at(ms), scope, to:[{name, phone}] } → 저장 / list { siteId } → 그 현장 예약(기다림·보냄 14일) / cancel { id }\n// 정한 시각이 되면 '1분마다' 쪽이 film-order(sendTo) 로 사장님 폰 문자를 한 명씩 보낸다.\nconst body = $input.first().json.body || {};\nconst sd = $getWorkflowStaticData('global');\nconst now = Date.now();\nconst s = (v, n) => String(v == null ? '' : v).trim().slice(0, n);\nsd.items = (sd.items || []).filter((x) => x.state === 'wait' || x.state === 'sending' || now - (x.doneAt || x.at) < 14 * 864e5).slice(-300);\nconst view = (x) => ({ id: x.id, siteId: x.siteId, at: x.at, scope: x.scope, text: x.text, state: x.state, names: x.to.map((t) => t.name), res: x.res || [], doneAt: x.doneAt || 0 });\nconst act = s(body.action, 10);\nif (act === 'add') {\n  const at = Number(body.at);\n  const to = (Array.isArray(body.to) ? body.to : []).map((t) => ({ name: s(t && t.name, 20), phone: s(t && t.phone, 20).replace(/[^0-9+]/g, '') }))\n    .filter((t) => t.name && t.phone.length >= 9).slice(0, 30);\n  const siteId = s(body.siteId, 40), text = s(body.text, 1500);\n  if (!siteId || !text || !to.length) return [{ json: { ok: false, error: '현장·문구·받는 사람이 필요해요' } }];\n  if (!(at > now - 60e3) || at > now + 60 * 864e5) return [{ json: { ok: false, error: '예약 시각이 지났거나 너무 멀어요' } }];\n  const x = { id: 'ns' + now.toString(36) + Math.random().toString(36).slice(2, 5), siteId, title: s(body.title, 100), text, at, scope: s(body.scope, 30), to, state: 'wait', created: now };\n  sd.items.push(x);\n  return [{ json: { ok: true, item: view(x) } }];\n}\nif (act === 'cancel') {\n  const x = sd.items.find((i) => i.id === s(body.id, 40));\n  if (!x) return [{ json: { ok: false, error: '없는 예약' } }];\n  if (x.state !== 'wait') return [{ json: { ok: false, error: '이미 보내는 중이거나 보냄' } }];\n  x.state = 'cancel'; x.doneAt = now;\n  return [{ json: { ok: true, item: view(x) } }];\n}\nconst siteId = s(body.siteId, 40);\nreturn [{ json: { ok: true, now, items: sd.items.filter((x) => !siteId || x.siteId === siteId).sort((a, b) => a.at - b.at).map(view) } }];\n"
+      }
+    },
+    {
+      "id": "rp",
+      "name": "응답",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "t",
+      "name": "1분마다",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "du",
+      "name": "때됨",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 공지_예약 › 때됨: 1분마다 — 시각이 된 예약을 '보내는 중' 으로 바꾸고 받는 사람마다 한 줄 (다음 노드가 film-order sendTo 로 문자)\nconst sd = $getWorkflowStaticData('global');\nconst now = Date.now();\nsd.items = sd.items || [];\n// 보내는 중에 멈춘 것 (10분) — 다시 보내지 않고 실패로 적는다 (두 번 가는 것보다 낫다)\nsd.items.forEach((x) => { if (x.state === 'sending' && now - (x.sendAt || 0) > 10 * 60e3) { x.state = 'done'; x.doneAt = now; x.res = x.to.map((t) => ({ name: t.name, ok: false, why: '보내다 멈춤 — 직접 확인해 주세요' })); } });\nconst out = [];\nsd.items.filter((x) => x.state === 'wait' && x.at <= now).slice(0, 5).forEach((x) => {\n  x.state = 'sending'; x.sendAt = now;\n  x.to.forEach((t) => out.push({ json: { rid: x.id, who: t.name, siteId: x.siteId, name: x.title, text: x.text, sendTo: { label: t.name, phone: t.phone } } }));\n});\nreturn out;\n"
+      }
+    },
+    {
+      "id": "sm",
+      "name": "문자보내기",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "continueOnFail": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Tm4pgTszEk1zUiQ8",
+          "name": "사장님 열쇠"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "https://primary-production-a6fa.up.railway.app/webhook/film-order",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ siteId: $json.siteId, name: $json.name, text: $json.text, sendTo: $json.sendTo }) }}",
+        "options": {
+          "timeout": 60000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1500
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "dn",
+      "name": "결과적기",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 공지_예약 › 결과적기: film-order 답을 예약에 적는다 (받는 사람마다 ok/why) → 보냄\nconst sd = $getWorkflowStaticData('global');\nconst now = Date.now();\nconst asked = $('때됨').all();\nconst got = $input.all();\nconst byId = {};\nasked.forEach((a, i) => {\n  const r = (got[i] && got[i].json) || {};\n  const ok = !!r.ok;\n  (byId[a.json.rid] = byId[a.json.rid] || []).push({ name: a.json.who, ok, why: ok ? '' : String((typeof r.error === 'string' ? r.error : r.error && r.error.message) || '못 보냄').slice(0, 80) });\n});\n(sd.items || []).forEach((x) => { if (byId[x.id]) { x.res = byId[x.id]; x.state = 'done'; x.doneAt = now; } });\nreturn [{ json: { ok: true, n: Object.keys(byId).length } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "예약요청": {
+      "main": [
+        [
+          {
+            "node": "예약함",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "예약함": {
+      "main": [
+        [
+          {
+            "node": "응답",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1분마다": {
+      "main": [
+        [
+          {
+            "node": "때됨",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "때됨": {
+      "main": [
+        [
+          {
+            "node": "문자보내기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "문자보내기": {
+      "main": [
+        [
+          {
+            "node": "결과적기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "timezone": "Asia/Seoul"
+  }
+}
