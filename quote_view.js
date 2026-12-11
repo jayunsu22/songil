@@ -3,6 +3,8 @@
 
 const VIEW = {
   quoteUrl:   'https://primary-production-a6fa.up.railway.app/webhook/pro-quote',
+  // 견적 메모 '나만' (2026-12-11, n8n 현장견적_메모) — 사장님 열쇠 전용
+  memoUrl:    'https://primary-production-a6fa.up.railway.app/webhook/pro-quote-memo',
   // 1분견적 (12/03, n8n 1분견적_조회): 견적요청 표에 고객이 고른 그대로. 방문견적과 같은 꼴로 온다
   quickUrl:   'https://primary-production-a6fa.up.railway.app/webhook/quick-quote',
   inquiryUrl: 'https://primary-production-a6fa.up.railway.app/webhook/pro-inquiry',
@@ -218,6 +220,23 @@ function 견적주소(code) {
   return '/q/' + encodeURIComponent(code) + (q ? '?' + q : '');
 }
 
+/* 견적 메모 '나만' (2026-12-11): 거래처관리 견적서 창에서 🔒 나만 으로 적은 메모는 공개 조회(pro-quote)에서 빠진다.
+   사장님 폰(이 주소에 사장님 열쇠가 등록된 기기)에서만 열쇠 전용 pro-quote-memo 로 받아 '내 메모' 로 보여 준다 */
+let 내메모 = '';
+async function 내메모받기() {
+  if (!DATA || !DATA.메모_나만 || 일분) return;
+  let key = '';
+  try { key = localStorage.getItem('ownerKey') || ''; } catch (e) { /* 없음 */ }
+  if (!key) return;
+  try {
+    const res = await fetch(VIEW.memoUrl, { method: 'POST', cache: 'no-store',
+      headers: { 'content-type': 'application/json', 'x-owner-key': key },
+      body: JSON.stringify({ code: DATA.견적코드 || 코드 }) });
+    const j = await res.json().catch(() => null);
+    if (res.ok && j && j.메모 && j.나만 !== false) { 내메모 = String(j.메모); render(); }
+  } catch (e) { /* 못 받으면 안 보여 줄 뿐 */ }
+}
+
 async function load() {
   if (!코드) {
     status('견적서 주소가 올바르지 않습니다.', true);
@@ -233,6 +252,7 @@ async function load() {
     render();
     status('');
     $v('#vDoc').hidden = false;
+    내메모받기();
   } catch (e) {
     status('견적서를 불러오지 못했습니다. 통신 상태를 확인해 주세요.', true);
   }
@@ -424,6 +444,9 @@ function render() {
   // 내용은 업자도 알아야 하므로 설명 토글로 감추면 안 된다.
   if (d.메모) {
     H.push('<div class="v-memo"><b>메모</b>' + esc(d.메모) + '</div>');
+  }
+  else if (d.메모_나만 && 내메모) {
+    H.push('<div class="v-memo v-memo-me"><b>🔒 내 메모 · 사장님만 보임</b>' + esc(내메모) + '</div>');
   }
 
   // 소비자 전달사항도 ?d=1 여부와 무관하게 항상 보여준다.
