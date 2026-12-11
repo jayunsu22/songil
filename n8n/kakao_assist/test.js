@@ -101,4 +101,21 @@ assert.ok(ap.prompt.includes('[평소]') && ap.prompt.includes('[AS 때]') && ap
 assert.strictEqual(attach(null).prompt, p.prompt);
 assert.strictEqual(attach({}).prompt, p.prompt);
 assert.ok(wf.nodes.find((n) => n.name === '말투가져오기').continueOnFail);
+// 🔑 공동현관·세대 헷갈림 (12/12 송도 에듀포레 4102호): 호수로 시작하는 비번은 공동현관, 이름표가 AI 보다 먼저, 구분 없는 두 개는 안 넣음
+const pHo = Object.assign({}, p, { sites: p.sites.concat([{ id: 'h1', name: '에듀포레 204동 4102호', date: '2026-12-10', dates: [], known: { pwLobby: '', pwUnit: '', toilet: '', films: [] }, payDone: false }]) });
+const resHo = (said, items) => run('결과정리', { 프롬프트: Object.assign({}, pHo, { said }), $input: gem({ items, reply: { type: 'ack', text: '네~ 비번 받았어요👍' } }) });
+const pw = (r) => r.fills.filter((f) => f.kind === 'field').map((f) => [f.field, f.value, f.label]);
+r = resHo('비번 4102# 0411#  210331*', [{ kind: 'field', field: 'pwUnit', value: '4102# 0411#', siteId: 'h1', sure: true }, { kind: 'field', field: 'pwLobby', value: '210331*', siteId: 'h1', sure: true }]);
+assert.deepStrictEqual(pw(r), [['pwLobby', '4102# 0411#', '공동현관 비번'], ['pwUnit', '210331*', '세대 비번']]);
+r = resHo('공동현관 1234# 세대 5678*', [{ kind: 'field', field: 'pwUnit', value: '1234#', siteId: 'h1', sure: true }, { kind: 'field', field: 'pwLobby', value: '5678*', siteId: 'h1', sure: true }]);
+assert.deepStrictEqual(pw(r), [['pwLobby', '1234#', '공동현관 비번'], ['pwUnit', '5678*', '세대 비번']]);
+r = resHo('공동현관 1234# 이고 5678*', [{ kind: 'field', field: 'pwLobby', value: '1234#', siteId: 'h1', sure: true }, { kind: 'field', field: 'pwLobby', value: '5678*', siteId: 'h1', sure: true }]);
+assert.deepStrictEqual(pw(r), [['pwLobby', '1234#', '공동현관 비번'], ['pwUnit', '5678*', '세대 비번']]);
+r = resHo('비번 1234# 5678*', [{ kind: 'field', field: 'pwLobby', value: '1234#', siteId: 'h1', sure: true }, { kind: 'field', field: 'pwUnit', value: '5678*', siteId: 'h1', sure: true }]);
+assert.deepStrictEqual(pw(r), []);
+assert.ok(r.infos.some((i) => i.value.includes('1234# / 5678*') && i.value.includes('안 넣었어요')));
+assert.strictEqual(r.reply.auto, false);
+r = resHo('비번 5678*', [{ kind: 'field', field: 'pwUnit', value: '5678*', siteId: 'h1', sure: true }]);
+assert.deepStrictEqual(pw(r), [['pwUnit', '5678*', '세대 비번']]);
+assert.ok(p.prompt.includes("그 현장 호수로 시작하는 비번"));
 console.log('kakao_assist ok');

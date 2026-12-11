@@ -16,6 +16,25 @@ const squash = (v) => String(v || '').replace(/\s+/g, '').toLowerCase();
 const fills = [], picks = [], pays = [], infos = [], missed = [], tasks = [], filmVendors = [], proposals = [];
 const isoDates = (v) => [...new Set((Array.isArray(v) ? v : []).map((d) => s(d, 10)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort().slice(0, 20);
 let noCode = false;
+// 🔑 공동현관·세대 비번 헷갈림 막기 (12/12 사장님: 송도 에듀포레 204동 4102호 '4102# 0411#'(공동현관)이 세대 칸에, 세대 비번이 공동현관 칸에 들어감)
+// ① 비번 바로 앞에 붙은 말이 정한다 ('공동현관 1234#' · '세대 5678*') — AI 가 고른 칸보다 우선
+// ② 그 현장 호수로 시작하는 비번 ('4102#…' = 호수 누르고 호출) 은 공동현관
+// ③ 이름표 없는 비번 두 개가 한 현장에 같이 오면 짐작해서 넣지 않고 사장님께 알린다
+const said0 = String(pre.said || '');
+const LABEL_RE = /(공동\s*현관|공현|1\s*층|로비|호출|경비)|(세대|현관|도어|집)/g;
+const labelOf = (value) => {
+  const v = String(value || '').trim();
+  if (!v) return '';
+  const at = said0.indexOf(v);
+  if (at < 0) return '';
+  const before = said0.slice(Math.max(0, at - 14), at).split(/[0-9#*]{3,}/).pop();   // 앞 비번의 이름표는 빼고
+  let m, last = '';
+  LABEL_RE.lastIndex = 0;
+  while ((m = LABEL_RE.exec(before))) last = m[1] ? 'pwLobby' : 'pwUnit';
+  return last;
+};
+const hoOf = (site) => { const m = String((site && site.name) || '').match(/(\d{3,4})\s*호/g); return m ? m[m.length - 1].replace(/\D/g, '') : ''; };
+const hoCall = (site, value) => { const ho = hoOf(site); return !!ho && new RegExp('^' + ho + '\\s*[#*]').test(String(value || '').trim()); };
 for (const it of (Array.isArray(ai.items) ? ai.items : []).slice(0, 20)) {
   if (!it || typeof it !== 'object') continue;
   const kind = s(it.kind, 10);
@@ -25,11 +44,17 @@ for (const it of (Array.isArray(ai.items) ? ai.items : []).slice(0, 20)) {
   const quote = s(it.quote, 120);
   let f = null;
   if (kind === 'field') {
-    const field = FIELDS.includes(it.field) ? it.field : '';
+    let field = FIELDS.includes(it.field) ? it.field : '';
     const value = s(it.value, 100);
     if (!field || !value) continue;
+    let pwBy = '';
+    if (field !== 'toilet') {
+      const lab = labelOf(value);
+      if (lab) { field = lab; pwBy = 'label'; }
+      else if (sid && hoCall(byId[sid], value)) { field = 'pwLobby'; pwBy = 'ho'; }
+    }
     if (sure && squash(byId[sid].known[field]) === squash(value)) continue;   // 이미 같은 값
-    f = { kind: 'field', field, value, label: LABEL[field] };
+    f = { kind: 'field', field, value, label: LABEL[field], pwBy };
   } else if (kind === 'films') {
     const films = (Array.isArray(it.films) ? it.films : []).map((x) => ({ place: s(x && x.place, 40), code: s(x && x.code, 30) })).filter((x) => x.code).slice(0, 20);
     if (!films.length) continue;
@@ -82,6 +107,27 @@ for (const it of (Array.isArray(ai.items) ? ai.items : []).slice(0, 20)) {
     if (!list.length && pre.boss) missed.push(Object.assign({ quote }, f));
     if (list.length) picks.push(Object.assign({ quote, cands: list.map((c) => ({ id: c, name: byId[c].name, date: byId[c].date })) }, f));
   }
+}
+// ③ 이름표 없는 비번: 같은 현장에 비번 둘 이상이 이름표 없이 오면 — 호수로 공동현관을 알면 나머지는 세대, 아니면 안 넣고 알림
+{
+  const bySite = {};
+  fills.forEach((f) => { if (f.kind === 'field' && f.field !== 'toilet') (bySite[f.siteId] = bySite[f.siteId] || []).push(f); });
+  Object.values(bySite).forEach((list) => {
+    if (list.length < 2) return;
+    const loose = list.filter((f) => !f.pwBy);
+    // 호수로 공동현관을 알고 이름표 없는 것이 하나 남으면 그것은 세대
+    if (list.length === 2 && list.some((f) => f.pwBy === 'ho') && loose.length === 1) loose[0].field = 'pwUnit';
+    else if (loose.length === 1 && list.length === 2) loose[0].field = list.find((f) => f !== loose[0]).field === 'pwLobby' ? 'pwUnit' : 'pwLobby';
+    const dup = list.some((f, i) => list.some((g, j) => j > i && g.field === f.field));
+    if (loose.length >= 2 || dup) {
+      list.forEach((f) => fills.splice(fills.indexOf(f), 1));
+      infos.push({ kind: 'other', value: '비번 ' + list.map((f) => f.value).join(' / ') + ' 받음 — 공동현관·세대 구분이 확실하지 않아 안 넣었어요. 앱에서 직접 넣어 주세요', site: list[0].name, quote: list[0].quote });
+    }
+  });
+  fills.forEach((f) => { if (f.kind === 'field') { f.label = LABEL[f.field]; const k = byId[f.siteId]; if (k) f.update = !!k.known[f.field]; delete f.pwBy; } });
+  picks.forEach((f) => { if (f.kind === 'field') { f.label = LABEL[f.field]; delete f.pwBy; } });
+  // 칸이 바뀌어 이미 적힌 값과 같아진 것은 뺀다
+  for (let i = fills.length - 1; i >= 0; i--) { const f = fills[i]; if (f.kind === 'field' && byId[f.siteId] && squash(byId[f.siteId].known[f.field]) === squash(f.value)) fills.splice(i, 1); }
 }
 // 답장: ack(받았다)·ask(되묻기)만 자동 — 그래도 시간·금액·약속·거절 말이 섞이면 초안으로 (사장님 확인)
 const rp = ai.reply && typeof ai.reply === 'object' ? ai.reply : {};
