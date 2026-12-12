@@ -1743,7 +1743,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (!response.ok) throw new Error("서버 제출 오류");
 
                 showToast(뒷정리 ? '🧹 뒷정리 완료!' : `${stage} 완료 보고 완료!`);
-                
+
+                // 사장님 12/12: 완료보고를 누르면 그 카드는 저절로 닫는다 (다시 그릴 때도 닫힌 채로)
+                expandedCardIds.delete(`${recordId}-${stage}`);
+                const doneBody = document.getElementById(`task-body-${recordId}-${stage}`);
+                if (doneBody) doneBody.style.display = 'none';
+
                 // 데이터 리로드 및 렌더링
                 await loadProjectData(projectRecordId);
 
