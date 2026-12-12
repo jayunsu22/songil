@@ -482,3 +482,23 @@ body.view { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); backg
 .v-pins { display: inline-flex; gap: 3px; margin-right: 6px; vertical-align: 1px; }
 .v-pins i { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px;
   background: #2563eb; color: #fff; font-style: normal; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* 🚪 문 모양 (민자/판넬문/세로홈, 2026-12-13): 탭은 종류 탭(.v-seg)과 같고, 근거 글·사진 보내기는 그 아래 */
+.v-shapeb {
+  flex: 1 1 0; min-width: 0;
+  padding: 9px 4px 7px;
+  border: 0; border-radius: 9px; background: transparent;
+  color: #7a6a55; font-size: 14px; font-weight: 700; font-family: inherit;
+  cursor: pointer; transition: background .15s, box-shadow .15s;
+}
+.v-shapeb small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 600; color: #a3937c; font-variant-numeric: tabular-nums; }
+.v-shapeb.on { background: #fff; color: #4a3416; box-shadow: 0 1px 3px rgba(60, 40, 15, .15); }
+.v-shapeb.on small { color: #9c6f2e; }
+.v-shapewhy { margin-top: 10px; padding: 10px 12px; background: #fbf6ee; border-radius: 10px; font-size: 13.5px; line-height: 1.5; color: #4a3416; }
+.v-shapewhy b { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 6px; background: #f3e6d1; color: #7a5a2f; font-size: 11.5px; }
+.v-shapewhy small { display: block; margin-top: 2px; color: #7a6a55; font-size: 12px; }
+.v-shapeask {
+  display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 10px;
+  border: 1px solid #c9b18d; border-radius: 10px; background: #fff;
+  color: #5c4220; font-size: 14px; font-weight: 700; text-decoration: none;
+}

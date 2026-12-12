@@ -57,7 +57,9 @@ function 줄다시그리기(i) {
   const 수량칸 = 줄.querySelector('.v-qty');
   if (수량칸) 수량칸.textContent = String(l.수량 == null ? '' : l.수량) + String(l.단위 || '');
   줄.querySelector('.v-amt').innerHTML = 금액칸(l);
-  줄.classList.toggle('kind-changed', 종류선택[i] != null);
+  줄.classList.toggle('kind-changed', 종류선택[i] != null || 모양선택[i] != null);
+  const 근거 = document.querySelector('.v-shapewhy[data-i="' + i + '"] span');
+  if (근거) 근거.textContent = 모양근거(i);
   const 쪼갬 = document.querySelector('.v-split[data-i="' + i + '"]');
   if (쪼갬) { 쪼갬.innerHTML = 쪼갬글(l); 쪼갬.hidden = !쪼갬.innerHTML; }
   const 설명 = document.querySelector('.v-desc[data-i="' + i + '"]');
@@ -95,13 +97,34 @@ const 해제 = new Set();   // 소비자가 체크 해제한 품목 (?d=1 에서
    종류들: [{ 품목명, 표시금액, 인건비표시금액, 품목설명 }] 과 고른 순번(종류)이 같이 실려 온다.
    그 전에 발행한 견적서에는 없다 - 그때는 종류 고르기 칸을 안 띄운다. */
 const 종류선택 = {};
+/* 🚪 고객이 바꾼 문 모양 { 줄 순번: '민자' } (2026-12-13). 발행 때 문 줄에 모양·모양들(이름·배율)이 실려 온다.
+   고르면 그 줄 금액이 배율 비만큼 이 화면에서만 바뀐다 - 보낸 견적은 그대로고, 문의하면 사장님께 간다 */
+const 모양선택 = {};
+// 고객이 고른 모양 비를 곱한 줄 (고르지 않았으면 그대로)
+function 모양곱(l, i, 모양) {
+  const m = 모양 !== undefined ? 모양 : 모양선택[i];
+  return QuoteShapes.비곱한줄(l, QuoteShapes.금액비(DATA.라인들[i], m));
+}
 
 // 고객이 종류를 바꿨으면 그 종류의 이름·금액·설명을 덮어쓴 줄
 function 실제줄(i) {
   const l = DATA.라인들[i];
   const k = 종류선택[i];
-  if (k == null || !Array.isArray(l.종류들) || !l.종류들[k]) return l;
-  return Object.assign({}, l, l.종류들[k]);
+  const 종류줄 = k == null || !Array.isArray(l.종류들) || !l.종류들[k] ? l : Object.assign({}, l, l.종류들[k]);
+  return 모양곱(종류줄, i);
+}
+// 모양만 빼고 종류까지 바꾼 줄 - 모양 탭마다 금액을 따로 낸다
+function 종류만줄(i) {
+  const l = DATA.라인들[i];
+  const k = 종류선택[i];
+  return k == null || !Array.isArray(l.종류들) || !l.종류들[k] ? l : Object.assign({}, l, l.종류들[k]);
+}
+// 문 모양 근거 글: 고객이 바꾼 모양이면 그 모양의 기본 배율로
+function 모양근거(i) {
+  const l = DATA.라인들[i];
+  const m = 모양선택[i] || l.모양;
+  const 새 = (l.모양들 || []).find((x) => x.이름 === m);
+  return QuoteShapes.근거글(m, 모양선택[i] && 새 ? 새.배율 : l.난이도);
 }
 
 // '샤시1 (샤시(2중창))' → '샤시(2중창)'. 문의 알림에 쓴다
@@ -174,6 +197,7 @@ async function 받기() {
   // 줄 순번이 바뀌므로 고객이 빼거나 바꾼 표시는 새로 시작한다
   해제.clear();
   Object.keys(종류선택).forEach((k) => delete 종류선택[k]);
+  Object.keys(모양선택).forEach((k) => delete 모양선택[k]);
   return true;
 }
 
@@ -411,14 +435,22 @@ function render() {
     if (l.부품칸) {
       H.push('<div class="v-parts" data-i="' + i + '">' +
         ['문짝', '문틀'].map((p, pi) => '<label class="v-part"><input type="checkbox" class="v-partc"' + (부품켬(i, p) ? ' checked' : '') + ' data-i="' + i +
-          '" data-p="' + p + '"><span>' + p + '</span><small>' + won(줄금액(Object.assign({}, l, l.종류들[pi + 1]))) +
+          '" data-p="' + p + '"><span>' + p + '</span><small>' + won(줄금액(모양곱(Object.assign({}, l, l.종류들[pi + 1]), i))) +
           '</small></label>').join('') +
         '</div>');
     } else if (Array.isArray(l.종류들) && l.종류들.length > 1) {
       H.push('<div class="v-seg" data-i="' + i + '">' +
         l.종류들.map((k, ki) => '<button type="button" class="v-segb' + (ki === (l.종류 || 0) ? ' on' : '') +
           '" data-i="' + i + '" data-k="' + ki + '">' + esc(탭이름(k.품목명)) +
-          '<small>' + won(줄금액(Object.assign({}, l, k))) + '</small></button>').join('') +
+          '<small>' + won(줄금액(모양곱(Object.assign({}, l, k), i))) + '</small></button>').join('') +
+        '</div>');
+    }
+    // 🚪 문 모양 탭 (민자/판넬문/세로홈). 누르면 이 화면에서 그 모양 금액으로 바뀐다
+    if (l.모양 && Array.isArray(l.모양들) && l.모양들.length > 1) {
+      H.push('<div class="v-seg v-shapes" data-i="' + i + '">' +
+        l.모양들.map((m) => '<button type="button" class="v-shapeb' + (m.이름 === l.모양 ? ' on' : '') +
+          '" data-i="' + i + '" data-m="' + esc(m.이름) + '">' + esc(m.이름) +
+          '<small>' + won(줄금액(모양곱(l, i, m.이름))) + '</small></button>').join('') +
         '</div>');
     }
     if (설명포함 && (l.품목설명 || l.종류들)) {
@@ -427,12 +459,29 @@ function render() {
     // 이 품목을 짚어주는 사진. 네모를 쳤으면 이미 사진에 박혀 있다.
     // 파일명이 체크_ID.jpg 라서 라인과 이어진다. 같은 품목 사진이 여럿이면
     // 체크_ID__2.jpg, __3.jpg 로 온다 - 전부 보여준다.
-    const 사진들 = (d.사진들 || []).filter((p) =>
-      p.url && (p.파일명 === l.체크_ID + '.jpg' || String(p.파일명 || '').indexOf(l.체크_ID + '__') === 0));
+    const 품목사진 = (id) => (d.사진들 || []).filter((p) =>
+      p.url && (p.파일명 === id + '.jpg' || String(p.파일명 || '').indexOf(id + '__') === 0));
+    const 사진들 = 품목사진(l.체크_ID);
+    // 🚪 문 모양 근거 (2026-12-13): 근거 글 + (자기 사진이 없으면) 같은 모양 문 사진 + [모양이 달라요 · 사진 보내기]
+    if (l.모양) {
+      const 근거줄 = !사진들.length && l.근거사진 ? d.라인들.find((x) => x.체크_ID === l.근거사진) : null;
+      const 근거사진들 = 근거줄 ? 품목사진(근거줄.체크_ID).slice(0, 1) : [];
+      H.push('<div class="v-shapewhy" data-i="' + i + '"><b>근거</b><span>' + esc(모양근거(i)) + '</span>' +
+        (근거사진들.length ? '<small>' + '같은 모양 사진 · ' + esc(줄이름(근거줄)) + '</small>' : '') + '</div>');
+      근거사진들.forEach((사진) => {
+        H.push('<div class="v-shot v-shot-ref"><img src="' + esc(사진.url) +
+          '" alt="' + esc(l.모양) + ' 문 근거 사진" loading="lazy"></div>');
+      });
+    }
     사진들.forEach((사진) => {
       H.push('<div class="v-shot"><img src="' + esc(사진.url) +
         '" alt="' + esc(l.품목명) + ' 위치" loading="lazy"></div>');
     });
+    if (l.모양 && d.연락처 && !일분) {
+      const 글 = '[견적서 ' + (d.견적코드 || 코드) + '] ' + l.구역 + ' ' + 줄이름(l) + ' 모양이 달라요. 사진 보냅니다.';
+      H.push('<a class="v-shapeask" href="sms:' + esc(String(d.연락처).replace(/[^0-9+]/g, '')) + '?&body=' + encodeURIComponent(글) +
+        '">모양이 달라요 · 사진 보내기</a>');
+    }
     // 고객이 추가한 품목은 고객이 직접 뺄 수 있다
     if (l.고객추가) {
       H.push('<button type="button" class="v-adddel" data-id="' + esc(l.체크_ID) + '" data-nm="' + esc(l.품목명) + '">이 추가 품목 빼기</button>');
@@ -513,6 +562,17 @@ function render() {
       renderSum();
     });
   });
+  document.querySelectorAll('.v-shapeb').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const i = +btn.dataset.i;
+      const m = btn.dataset.m;
+      if (m === DATA.라인들[i].모양) delete 모양선택[i]; else 모양선택[i] = m;
+      document.querySelectorAll('.v-shapeb[data-i="' + i + '"]').forEach((b) => b.classList.toggle('on', b === btn));
+      줄다시그리기(i);
+      금액다시쓰기();
+      renderSum();
+    });
+  });
   // 문짝·문틀 체크: 둘 다 = 세트, 하나만 = 그 부품만, 둘 다 뺌 = 그 줄을 뺀 것과 같다
   document.querySelectorAll('.v-partc').forEach((cb) => {
     cb.addEventListener('change', () => {
@@ -581,7 +641,7 @@ function renderSum() {
   const d = DATA;
   const 품목합 = 현재총액();
   const 총 = 표시총액();
-  const 조정됨 = 해제.size > 0 || Object.keys(종류선택).length > 0 || 몫바뀜();
+  const 조정됨 = 해제.size > 0 || Object.keys(종류선택).length > 0 || Object.keys(모양선택).length > 0 || 몫바뀜();
   const R = [];
 
   if (나눔) R.push(구성칸());
@@ -687,11 +747,15 @@ function 금액다시쓰기() {
   DATA.라인들.forEach((x, i) => 줄다시그리기(i));
   document.querySelectorAll('.v-segb').forEach((b) => {
     const l = DATA.라인들[+b.dataset.i];
-    b.querySelector('small').textContent = won(줄금액(Object.assign({}, l, l.종류들[+b.dataset.k])));
+    b.querySelector('small').textContent = won(줄금액(모양곱(Object.assign({}, l, l.종류들[+b.dataset.k]), +b.dataset.i)));
+  });
+  document.querySelectorAll('.v-shapeb').forEach((b) => {
+    const i = +b.dataset.i;
+    b.querySelector('small').textContent = won(줄금액(QuoteShapes.비곱한줄(종류만줄(i), QuoteShapes.금액비(DATA.라인들[i], b.dataset.m))));
   });
   document.querySelectorAll('.v-part').forEach((lab) => {
     const c = lab.querySelector('.v-partc'), l = DATA.라인들[+c.dataset.i];
-    lab.querySelector('small').textContent = won(줄금액(Object.assign({}, l, l.종류들[c.dataset.p === '문짝' ? 1 : 2])));
+    lab.querySelector('small').textContent = won(줄금액(모양곱(Object.assign({}, l, l.종류들[c.dataset.p === '문짝' ? 1 : 2]), +c.dataset.i)));
   });
 }
 
@@ -706,7 +770,7 @@ function renderBar(총, 조정됨) {
     document.body.appendChild(bar);
   }
   const 뺀수 = 해제.size;
-  const 바꾼수 = Object.keys(종류선택).length;
+  const 바꾼수 = Object.keys(종류선택).length + Object.keys(모양선택).length;
   // 깎아 준 금액을 아래 고정 합계에도 (총액에서 조정하는 견적서)
   const 깎음 = 총액조정(DATA) ? 조정줄들(DATA, 현재총액()).reduce((s, a) => s + (a.조정금액 < 0 ? a.조정금액 : 0), 0) : 0;
   bar.innerHTML =
@@ -764,7 +828,11 @@ async function 문의보내기() {
           const l = DATA.라인들[i];
           return l.구역 + ' ' + String(l.품목명).split(' (')[0] + ': ' +
             종류이름(l.품목명) + ' → ' + 종류이름(실제줄(+i).품목명);
-        }),
+        }).concat(Object.keys(모양선택).filter((i) => !해제.has(+i)).map((i) => {
+          // 🚪 '현관 방문: 모양 세로홈 → 민자'
+          const l = DATA.라인들[i];
+          return l.구역 + ' ' + 줄이름(l) + ': 모양 ' + l.모양 + ' → ' + 모양선택[i];
+        })),
         남은품목: DATA.라인들.map((l, i) => ({ l: 실제줄(i), i: i })).filter((x) => !해제.has(x.i))
           .map(({ l }) => ({ 구역: l.구역, 품목명: l.품목명, 수량: l.수량, 단위: l.단위, 금액: l.표시금액 })),
         // 고객이 자재비·인건비 중 하나만 고른 경우 '인건비만' / '자재비만'

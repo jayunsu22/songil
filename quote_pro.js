@@ -35,7 +35,8 @@ const VENDOR_KEY_LS   = 'quote_pro_vendor_key_v1';   // 현장관리 앱 백업�
 const VENDOR_CACHE_LS = 'quote_pro_vendors_v1';      // 받아둔 업체 목록 { 받은시각, 목록 }
 // 앱을 열 때 이만큼 지났으면 화면에 아무 표시 없이 최신 업체 정보로 맞춰둔다
 const 업체조용히_MS = 10 * 60 * 1000;
-const 난이도목록  = [1.0, 1.1, 1.2, 1.3, 1.5];
+// 1.4·1.6~2.0 은 모양별 난이도(quote_shapes.js, 2026-12-13)와 같이 더했다 - 세로홈 같은 손 많이 가는 문을 견적마다 조정
+const 난이도목록  = QuoteShapes.배율목록;
 // 전체조정 비율. 5% 단위는 너무 굵어서 1% 단위로 고를 수 있게 했다 (-15% ~ +15%).
 // 정수 퍼센트에서 나눠서 만든다. 0.01 을 더해 가며 만들면 부동소수점 오차로
 // -0.15000000000000002 같은 값이 나오고, 저장된 견적을 다시 열 때
@@ -424,6 +425,17 @@ function buildItem(item, 구역) {
     o.textContent = '난이도 ' + d.toFixed(1);
     diff.appendChild(o);
   });
+  // 🚪 모양 (2026-12-13 사장님): 문 품목은 민자/판넬문/세로홈을 고르면 그 모양 배율이 난이도로 들어간다.
+  // 난이도를 손으로 바꾸면 모양은 그대로 두고 배율만 이 견적에서 바뀐다
+  let 모양칸 = null;
+  const 모양분류 = QuoteShapes.분류(item.표시_품목명);
+  if (모양분류) {
+    모양칸 = document.createElement('select');
+    모양칸.className = 'shape';
+    모양칸.innerHTML = '<option value="">모양 고르기</option>' + QuoteShapes.모양들(모양분류).map((m) =>
+      '<option value="' + esc(m.이름) + '">' + esc(m.이름) + ' ×' + QuoteShapes.배율글(m.배율) + '</option>').join('');
+    body.appendChild(모양칸);
+  }
   body.appendChild(diff);
 
   // 기본 설명이 이번 건과 안 맞을 때가 있다(방화문 '보이는면만' 같은 것).
@@ -448,7 +460,7 @@ function buildItem(item, 구역) {
 
   box.appendChild(body);
 
-  const row = { item: item, box: box, head: head, body: body, diff: diff, kind: 종류, half: 반창칸 && 반창칸.querySelector('input'),
+  const row = { item: item, box: box, head: head, body: body, diff: diff, shape: 모양칸, kind: 종류, half: 반창칸 && 반창칸.querySelector('input'),
                 cb: head.querySelector('input'), amt: head.querySelector('.i-amt'),
                 num: body.querySelector('.qnum'), descBtn: 설명버튼, photoHead: 머리사진버튼,
                 req: head.querySelector('.i-req') };
@@ -491,6 +503,28 @@ function buildItem(item, 구역) {
     refresh();
     persist();
   });
+
+  if (모양칸) {
+    모양칸.addEventListener('change', () => {
+      const s = state.선택[item.체크_ID];
+      if (!s) return;
+      고정풀기(s);
+      if (모양칸.value) {
+        s.모양 = 모양칸.value;
+        s.난이도 = QuoteShapes.기본배율(모양분류, s.모양);
+      } else {
+        delete s.모양;
+        s.난이도 = 1;
+      }
+      syncRow(row);
+      // 처음 고른 문 모양을 아직 모양을 안 고른 다른 문 품목에도 기본으로 깐다
+      const 따라 = QuoteShapes.같은분류에깔기(state.선택, (id) => (ROWS.get(id) ? ROWS.get(id).item.표시_품목명 : ''), item.체크_ID, s.모양);
+      따라.forEach((id) => syncRow(ROWS.get(id)));
+      if (따라.length) toast('다른 문 ' + 따라.length + '개에도 ' + s.모양 + ' 모양을 넣었어요');
+      refresh();
+      persist();
+    });
+  }
 
   if (row.half) {
     row.half.addEventListener('change', () => {
@@ -690,6 +724,7 @@ function syncRow(row) {
   if (s) {
     if (row.num) row.num.value = s.수량;
     row.diff.value = String(s.난이도 || 1);
+    if (row.shape) row.shape.value = s.모양 || '';
     if (row.kind) row.kind.value = String(s.옵션 || 0);
     if (row.half) { row.half.checked = !!s.반창; row.half.parentNode.classList.toggle('on', !!s.반창); }
   }
@@ -843,7 +878,14 @@ function 품목줄(item, 구역, s) {
     품목설명: (state.설명 && state.설명[item.체크_ID]) || o.품목설명,
     견적기준: o.견적기준,
     공통설명: o.공통설명,
-  }, 고정 ? { 직접금액: 고정.금액, 인건비: 고정.인건비, 자재비: 고정.자재비 } : {});
+  }, 모양줄(item, s), 고정 ? { 직접금액: 고정.금액, 인건비: 고정.인건비, 자재비: 고정.자재비 } : {});
+}
+
+/* 🚪 고른 모양과 모양별 기본 배율 (견적서에서 업체가 모양 탭으로 금액을 비교한다, 2026-12-13) */
+function 모양줄(item, s) {
+  const 분 = QuoteShapes.분류(item.표시_품목명);
+  if (!분 || !s || !s.모양) return {};
+  return { 모양: s.모양, 모양들: QuoteShapes.모양들(분).map((m) => ({ 이름: m.이름, 배율: m.배율 })) };
 }
 
 /* 견적서에서 고객이 종류를 바꿔 볼 수 있게(샤시 단창/2중창/시스템), 발행할 때 종류가 여럿인 줄에
@@ -1621,7 +1663,12 @@ function 발행내용(q, 종류, 비교코드) {
     라인들: (() => {
       const 종류 = 종류후보(q.result.조정_합계율);
       const 부품 = 부품후보(q.result.조정_합계율);
-      return q.result.라인들.map((l) => Object.assign({}, l, 종류[l.체크_ID] || {}, 부품[l.체크_ID] || {}));
+      // 🚪 사진이 없는 문 줄은 같은 모양 문 사진을 근거 사진으로 (사진 한 장을 여러 번 올리지 않는다)
+      const 사진있음 = (id) => 품목썸네일.has(id);
+      return q.result.라인들.map((l) => {
+        const 근거 = QuoteShapes.근거사진ID(q.result.라인들, l, 사진있음);
+        return Object.assign({}, l, 종류[l.체크_ID] || {}, 부품[l.체크_ID] || {}, 근거 && 근거 !== l.체크_ID ? { 근거사진: 근거 } : {});
+      });
     })(),
     소계: q.result.소계,
     조정_합계율: q.result.조정_합계율,
