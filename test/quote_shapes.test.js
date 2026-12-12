@@ -4,7 +4,32 @@ const S = require('../quote_shapes.js');
 
 test('문 품목만 문 분류', () => {
   ['방문', '방1문+틀', '화장실문', '현관문', '중문', '세탁실문', '실외기실문', '방화문', '문+틀'].forEach((n) => assert.strictEqual(S.분류(n), '문', n));
-  ['신발장문짝', '중문틀', '샤시1', '싱크대', '붙박이장', '문틀만 시공'].forEach((n) => assert.strictEqual(S.분류(n), '', n));
+  ['중문틀', '문틀', '문틀만 시공', '붙박이장틀', '신발장틀', '냉장고장틀', '세면대장', '침대 프레임'].forEach((n) => assert.strictEqual(S.분류(n), '기타', n));
+  ['몰딩', '크라운몰딩', '걸레받이', '몰딩 (실측)'].forEach((n) => assert.strictEqual(S.분류(n), '몰딩', n));
+  ['아트월', '가벽', '웨인스코팅', '중간알판', '등박스', '아치'].forEach((n) => assert.strictEqual(S.분류(n), '벽', n));
+  assert.strictEqual(S.분류('터닝도어'), '문');
+  assert.strictEqual(S.분류(''), '');
+  assert.strictEqual(S.분류('방문+틀 (문짝만 시공)'), '문');
+});
+
+test('가구·싱크대·화장대·샤시 분류', () => {
+  ['붙박이장', '신발장', '신발장문짝', '수납장', '냉장고장문짝', '붙박이장문짝'].forEach((n) => assert.strictEqual(S.분류(n), '가구', n));
+  ['싱크대', '싱크대 상부장', '싱크대 하부장'].forEach((n) => assert.strictEqual(S.분류(n), '싱크대', n));
+  assert.strictEqual(S.분류('화장대'), '화장대');
+  ['샤시1 (샤시(단창))', '시스템샤시', '상가샤시(한쪽시공)', '샤시(2중창)'].forEach((n) => assert.strictEqual(S.분류(n), '샤시', n));
+  assert.strictEqual(S.기본배율('싱크대', '손잡이홈'), 1.2);
+  assert.strictEqual(S.기본배율('샤시', '격자창'), 1.5);
+  assert.strictEqual(S.근거글('세로홈', 1.5, '싱크대', '민자'), '세로홈 싱크대 기준 · 민자보다 시공 시간 1.5배');
+  assert.strictEqual(S.근거글('격자창', 1.5, '샤시', '일반'), '격자창 샤시 기준 · 일반보다 시공 시간 1.5배');
+});
+
+test('깔기는 같은 분류끼리만', () => {
+  const 이름 = { a: '싱크대 상부장', b: '싱크대 하부장', c: '방문', d: '붙박이장' };
+  const 선택 = { a: { 난이도: 1 }, b: { 난이도: 1 }, c: { 난이도: 1 }, d: { 난이도: 1 } };
+  선택.a.모양 = '판넬'; 선택.a.난이도 = 1.3;
+  assert.deepStrictEqual(S.같은분류에깔기(선택, (id) => 이름[id], 'a', '판넬'), ['b']);
+  assert.strictEqual(선택.c.모양, undefined);
+  assert.strictEqual(선택.d.모양, undefined);
 });
 
 test('기본 배율과 근거 글', () => {
@@ -15,7 +40,7 @@ test('기본 배율과 근거 글', () => {
 });
 
 test('처음 고른 문 모양을 모양 없는 다른 문에 깐다 (고정 금액·다른 분류·이미 고른 것은 그대로)', () => {
-  const 이름 = { a: '방문', b: '화장실문', c: '현관문', d: '싱크대', e: '중문' };
+  const 이름 = { a: '방문', b: '화장실문', c: '현관문', d: '싱크대', e: '중문' };  // d 는 싱크대라 안 깔린다
   const 선택 = { a: { 모양: '세로홈', 난이도: 1.5 }, b: { 난이도: 1 }, c: { 난이도: 1, 고정: { 금액: 1 } }, d: { 난이도: 1 }, e: { 모양: '민자', 난이도: 1 } };
   const 바뀐 = S.같은분류에깔기(선택, (id) => 이름[id], 'a', '세로홈');
   assert.deepStrictEqual(바뀐, ['b']);

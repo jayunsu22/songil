@@ -124,7 +124,8 @@ function 모양근거(i) {
   const l = DATA.라인들[i];
   const m = 모양선택[i] || l.모양;
   const 새 = (l.모양들 || []).find((x) => x.이름 === m);
-  return QuoteShapes.근거글(m, 모양선택[i] && 새 ? 새.배율 : l.난이도);
+  // 모양분류가 없는 줄은 12/13 처음 낸 문 견적서다
+  return QuoteShapes.근거글(m, 모양선택[i] && 새 ? 새.배율 : l.난이도, l.모양분류 || '문', ((l.모양들 || [])[0] || {}).이름);
 }
 
 // '샤시1 (샤시(2중창))' → '샤시(2중창)'. 문의 알림에 쓴다
@@ -470,7 +471,7 @@ function render() {
         (근거사진들.length ? '<small>' + '같은 모양 사진 · ' + esc(줄이름(근거줄)) + '</small>' : '') + '</div>');
       근거사진들.forEach((사진) => {
         H.push('<div class="v-shot v-shot-ref"><img src="' + esc(사진.url) +
-          '" alt="' + esc(l.모양) + ' 문 근거 사진" loading="lazy"></div>');
+          '" alt="' + esc(l.모양) + ' ' + esc(QuoteShapes.분류글(l.모양분류)) + ' 근거 사진" loading="lazy"></div>');
       });
     }
     사진들.forEach((사진) => {
