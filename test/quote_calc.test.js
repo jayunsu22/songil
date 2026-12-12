@@ -360,3 +360,19 @@ test('조정계산·총액조정: 기준 금액에 % 는 반올림해 곱하고 
   assert.strictEqual(QC.총액조정([{ 항목명: '업자단가', 비율: -0.1 }]), false);   // 예전 견적서 (품목에 이미 들어 있다)
   assert.strictEqual(QC.총액조정(undefined), false);
 });
+
+// 🪟 방문견적 시스템 2중창 종류 (12/12 사장님) = 시스템샤시 + 단창. 한 줄로 합쳐도 따로 계산해 더한 값과 같아야 한다
+test('시스템2중창옵션: 시스템샤시 + 단창 금액·인건비와 같다', () => {
+  const C = require('../quote_calc.js');
+  const 시스템 = { 품목명: '시스템샤시', 인건비단가: 90000, 자재비단가: 9000, 자재소모량: 1, 품목설명: '시스템' };
+  const 단창 = { 품목명: '샤시(단창)', 인건비단가: 58000, 자재비단가: 9000, 자재소모량: 1 };
+  const o = C.시스템2중창옵션(시스템, 단창);
+  assert.strictEqual(o.품목명, '시스템 2중창');
+  const 줄 = (x) => Object.assign({}, x, { 수량: 3, 난이도: 1.2 });
+  assert.strictEqual(C.lineAmount(줄(o)), C.lineAmount(줄(시스템)) + C.lineAmount(줄(단창)));
+  assert.strictEqual(C.lineWage(줄(o)), C.lineWage(줄(시스템)) + C.lineWage(줄(단창)));
+  // 소모량이 다른 경우(예: 단창 1.7)도 합이 같다
+  const 단창2 = Object.assign({}, 단창, { 자재소모량: 1.7 });
+  const o2 = C.시스템2중창옵션(시스템, 단창2);
+  assert.strictEqual(C.lineAmount(줄(o2)), C.lineAmount(줄(시스템)) + C.lineAmount(줄(단창2)));
+});
