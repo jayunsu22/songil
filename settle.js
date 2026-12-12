@@ -30,8 +30,7 @@ const 수량선택지 = Array.from({ length: 70 }, (_, i) => (i + 1) / 10);
 const CUSTOM_QTY = '__customqty';
 // 문+틀 시공 범위. 기본은 양쪽면이고, 일부만 한 현장은 줄에서 골라 견적서에 그대로 적힌다.
 // 표시만 바뀐다 - 소모량(m)은 사장님이 그 범위에 맞게 따로 고른다.
-const 시공범위들 = ['문+틀 양쪽면 시공', '문+틀 한쪽면 시공', '문틀만 시공', '문짝만 시공', '문짝 앞면만 시공', '문짝 뒷면만 시공', '문선만 시공'];
-const 기본시공범위 = 시공범위들[0];
+const { 시공범위들, 기본시공범위 } = SettleRows;
 // 부가항목 금액 선택지. 항목명으로 종류를 고른다 - 부자재비 1~10만(1만), 식대 인건비포함/1~20만(1만), 퀵비·택배비 1~10만(5천).
 // 그 밖에 설정에서 새로 만든 항목은 부자재비와 같은 선택지. 직접 추가한 줄은 숫자칸.
 const 만 = 10000;
@@ -48,13 +47,8 @@ const 만원표시 = (v) => (v % 만 === 0 ? (v / 만) + '만원' : (Math.floor(
 const $ = (s) => document.querySelector(s);
 const won = (n) => Math.round(Number(n) || 0).toLocaleString('ko-KR') + '원';
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const 방순서 = ['방1', '방2', '방3', '방4', '방5', '거실', '거실베란다', '주방', '주방베란다', '현관', '기타'];
-/* 🏠 거실베란다 구역 (2026-12-02 사장님) — 시공품목 표는 거실베란다문·거실베란다샤시를 '거실' 구역에 두지만
-   정산견적에서는 '거실베란다' 로 따로 묶어 보여준다 (표는 현장관리 앱도 같이 써서 건드리지 않는다) */
-const 표시구역 = (품목명, 구역) => {
-  const m = String(품목명 || '').match(/^(거실|주방)\s*베란다/);   // 주방베란다도 따로 (2026-12-02 사장님)
-  return m ? m[1] + '베란다' : (구역 || '기타');
-};
+// 구역 묶기·줄 정렬·샤시 종류는 settle_rows.js (SettleRows) — 테스트 test/settle_rows.test.js
+const { 구역정렬키, is문, is샤시, is이중창, 시공범위값, 샤시이름, 샤시종류목록, 샤시종류값 } = SettleRows;
 
 const 현장ID = new URLSearchParams(location.search).get('site') || '';
 const STORAGE_KEY = 'settle_state_' + 현장ID;
@@ -209,22 +203,11 @@ async function 필름불러오기() {
 }
 const 부가목록 = () => (MASTER.단가표 || []).filter((r) => r.구분 === '부가항목' && r.사용여부);
 
-function 구역정렬키(구역) {
-  const m = String(구역 || '').match(/^(\d+)층\s+(.*)$/);
-  const floor = m ? parseInt(m[1], 10) : 1;
-  const room = m ? m[2] : (구역 || '기타');
-  let i = 방순서.indexOf(room);
-  if (i < 0) i = 방순서.length;
-  return floor * 100 + i;
-}
-
 /* 작업목록 × 시공품목 마스터 → 줄. 저장된 상태가 있으면 사용자가 고친 값(체크·수량·길이·직접소모량·자재)을
    품목명 기준으로 이어받는다. 작업목록에 새로 생긴 품목은 줄로 추가되고, 사용자가 '+ 품목 추가'로
    넣은 줄은 그대로 남는다. */
 function mergeSaved() {
   const saved = loadSaved();
-  const 마스터맵 = {};
-  (MASTER.시공품목 || []).forEach((m) => { 마스터맵[m.품목명] = m; });
   const 기본자재 = (마스터자재()[0] || {}).id || '';   // 필름 번호는 선택지일 뿐 기본값이 아니다
 
   // 추가작업(재시공·AS·추가요청)은 필름 소모량 줄이 아니라 금액이 정해진 '추가 작업' 칸으로 따로 간다 (2026-10-26)
@@ -234,56 +217,8 @@ function mergeSaved() {
     메모: t.추가메모 || '', 금액: Math.round(Number(t.추가금액) || 0), 수량: t.추가수량, 일자: t.추가일자 || '',
     포함: 포함저장[t.id] !== false,
   }));
-  const fresh = (MASTER.작업목록 || []).filter((t) => !t.추가구분).map((t) => {
-    const m = 마스터맵[t.시공품목] || {};
-    return {
-      key: 'k' + (keySeq++),
-      품목명: t.시공품목,
-      구역: 표시구역(t.시공품목, m.구역),
-      우선순위: m.우선순위 ?? 999,
-      출처: '작업목록',
-      카테고리: m.카테고리 || '',
-      체크: true,
-      길이입력: !!m.길이입력,
-      마스터소모량: (typeof m.자재소모량 === 'number') ? m.자재소모량 : 0,
-      소모량없음: typeof m.자재소모량 !== 'number',
-      수량: 1, 길이: null, 직접소모량: null,
-      자재ID: 기본자재,
-    };
-  });
-
-  if (saved && Array.isArray(saved.줄들)) {
-    const byName = {};
-    saved.줄들.forEach((l) => { if (l.출처 === '작업목록') byName[l.품목명] = l; });
-    fresh.forEach((l) => {
-      const s = byName[l.품목명];
-      if (!s) return;
-      l.체크 = !!s.체크;
-      l.수량 = s.수량 ?? 1;
-      l.수량직접 = !!s.수량직접;
-      l.길이 = s.길이 ?? null;
-      l.길이직접 = !!s.길이직접;
-      l.직접소모량 = s.직접소모량 ?? null;
-      l.이중창 = !!s.이중창;
-      if (시공범위들.includes(s.시공범위)) l.시공범위 = s.시공범위;
-      if (s.자재ID) l.자재ID = s.자재ID;
-      if (s.품목 && typeof s.품목 === 'object') l.품목 = s.품목;   // 품목 견적 개수·난이도·고친 금액
-    });
-    saved.줄들.filter((l) => l.출처 === '추가').forEach((l) => {
-      // 종류가 없는 예전 줄은 필름 소모량 줄로 만든 것이라 그대로 필름으로 둔다
-      fresh.push(Object.assign({ 종류: '필름' }, l, { key: 'k' + (keySeq++) }));
-    });
-  }
-  // 자재가 설정에서 사라졌으면 기본 자재로 되돌리지 않는다 - 조용히 다른 단가로 계산되면 사고.
-  // 화면에 '자재 없음'으로 보이게 두고 사장님이 고르게 한다.
-
-  fresh.sort((a, b) => {
-    if (a.출처 !== b.출처) return a.출처 === '작업목록' ? -1 : 1;
-    const za = 구역정렬키(a.구역), zb = 구역정렬키(b.구역);
-    if (za !== zb) return za - zb;
-    if (a.우선순위 !== b.우선순위) return a.우선순위 - b.우선순위;
-    return String(a.품목명).localeCompare(String(b.품목명));
-  });
+  // 작업목록 → 줄 (저장해 둔 체크·수량·샤시종류 등 이어받기, 직접 추가 줄 유지, 구역 순 정렬)
+  const fresh = SettleRows.줄들만들기(MASTER.작업목록, MASTER.시공품목, saved && saved.줄들, 기본자재, () => 'k' + (keySeq++));
 
   // 부가 항목: 단가표 줄 + 사용자가 추가한 줄
   const 부가 = 부가목록().map((r) => ({ key: 'e' + (keySeq++), 단가ID: r.id, 항목명: r.항목명, 금액: r.단가 || '', 출처: '단가표' }));
@@ -440,20 +375,6 @@ function renderLines() {
   bindLineEvents();
 }
 
-/* 2중창 표시: 샤시 줄에만 체크박스를 둔다. 계산은 바꾸지 않고 견적서에 '2중창' 이라고만 적힌다 -
-   업자가 보고 '샤시 자재가 왜 이렇게 많이 들었지' 를 바로 알 수 있게. 소모량(길이)은 사장님이 늘려 잡는다. */
-function is샤시(l) { return String(l.품목명 || '').includes('샤시'); }
-function is이중창(l) { return is샤시(l) && !!l.이중창; }
-
-/* 문+틀 줄: 시공품목 카테고리가 '문+틀' 인 것 중 문짝이 있는 것. 프레임·아치문틀·파티션·'…문틀' 은
-   문짝이 없어 범위를 고를 게 없다. 카테고리를 못 받았으면(예전 응답) 이름에 '문'이 들어간 것으로 본다. */
-function is문(l) {
-  if (l.출처 !== '작업목록') return false;
-  const n = String(l.품목명 || '');
-  if (/프레임|아치|파티션|문틀$/.test(n.trim())) return false;
-  return l.카테고리 ? l.카테고리 === '문+틀' : n.includes('문');
-}
-const 시공범위값 = (l) => (시공범위들.includes(l.시공범위) ? l.시공범위 : 기본시공범위);
 const is금액줄 = (l) => SettleCalc.is금액줄(l);
 function 금액값(l) { return Math.round(SettleCalc.수(l.금액)); }
 
@@ -511,12 +432,7 @@ function 시공범위HTML(l) {
     `<select data-f="시공범위" aria-label="시공 범위">${시공범위들.map((o) => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>🚪 ${esc(o)}</option>`).join('')}</select></div>`;
 }
 
-/* 🪟 샤시 종류 (2026-12-01 사장님: 1분견적처럼 단창·2중창·시스템창 구분) — 품목 견적에서 종류마다 단가표 줄이 달라 금액도 바뀐다.
-   안 고른 줄은 2중창 (지금까지 그렇게 계산했다). 견적서에 종류가 나간다 */
-const 샤시이름 = { 단창: '단창', '2중창': '2중창', 시스템: '시스템창', '시스템 2중창': '시스템 2중창', '상가 양쪽': '상가샤시 양쪽', '상가 한쪽': '상가샤시 한쪽' };
-// 시스템 2중창 (12/1): 시스템샤시 + 앞에 일반샤시 추가 시공. 금액은 시스템샤시 + 단창 (12/12, RequestPrice.줄계산)
-const 샤시종류목록 = () => { const l = RequestPrice.샤시종류들.slice(); l.splice(l.indexOf('시스템') + 1, 0, '시스템 2중창'); return l; };
-function 샤시종류값(l) { return l.샤시종류 || (l.이중창 ? '2중창' : '2중창'); }
+/* 🪟 샤시 종류 고르기 (종류 목록·기본값·견적서 글자는 SettleRows) */
 function 샤시종류HTML(l) {
   const v = 샤시종류값(l);
   return `<div class="scope sash"><select data-f="샤시종류" aria-label="샤시 종류">${샤시종류목록().map((o) => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>🪟 ${esc(샤시이름[o] || o)}</option>`).join('')}</select>` +
@@ -569,14 +485,12 @@ function bindLineEvents() {
       else if (f === '이중창') el.addEventListener('change', () => { l.이중창 = el.checked; save(); 줄다시그리기(l); });
       // 시공범위는 품수·품목 견적이 같이 쓴다. 품목 견적에선 금액이 바뀌므로 고친 금액·문선만 m 는 푼다
       else if (f === '반창') el.addEventListener('change', () => {
-        l.반창 = el.checked;
-        if (l.품목) delete l.품목.고침;
+        SettleRows.반창바꾸기(l, el.checked);
         save(); 줄다시그리기(l); renderTotals();
       });
       else if (f === '샤시종류') el.addEventListener('change', () => {
         // 종류가 바뀌면 단가표 줄이 달라진다 — 고친 금액은 풀고 새 종류로 다시 계산
-        l.샤시종류 = el.value; l.이중창 = el.value === '2중창' || el.value === '시스템 2중창';
-        if (l.품목) delete l.품목.고침;
+        SettleRows.샤시종류바꾸기(l, el.value);
         save(); 줄다시그리기(l); renderTotals();
         if (el.value === '시스템 2중창') toast('시스템 2중창 — 시스템샤시 + 단창 금액으로 나와요');
       });
@@ -859,7 +773,7 @@ function 스냅샷만들기() {
     // 자재명: 품목마다 고른 자재 (11/16 — 기사 앱 품목 옆 필름 번호가 이걸 읽는다)
     return Object.assign({ 구역: l.구역, 품목명: l.품목명, 개수: Number(p.개수) || 1, 금액: k.금액, 인건비: k.인건비, 자재비: k.자재비,
       자재명: 자재표[l.자재ID] ? 자재표[l.자재ID].항목명 : '' },
-      is문(l) ? { 시공범위: 시공범위값(l) } : {}, is샤시(l) ? { 샤시종류: (샤시이름[샤시종류값(l)] || 샤시종류값(l)) + (l.반창 ? ' · 반창' : '') } : {}, (Number(p.난이도) || 1) !== 1 ? { 난이도: Number(p.난이도) } : {},
+      is문(l) ? { 시공범위: 시공범위값(l) } : {}, is샤시(l) ? { 샤시종류: SettleRows.샤시표시(l) } : {}, (Number(p.난이도) || 1) !== 1 ? { 난이도: Number(p.난이도) } : {},
       k.단위 === 'm' && k.길이 ? { 길이: k.길이 } : {}, k.고침 ? { 고침: true } : {});
   });
   return Object.assign(기본, {

@@ -153,111 +153,19 @@ function setStatus(msg, isErr) {
   el.className = isErr ? 'err' : '';
 }
 
-/* ---------- 구역별 몰딩·걸레받이 (파생 품목) ----------
-   전체공통의 평형별 몰딩·크라운몰딩·걸레받이는 집 전체 길이(30평 110m)다.
-   "안방만 걸레받이" 처럼 방 하나만 요구하는 경우가 있어 거실·방1~방5 에
-   같은 품목을 나눠 넣는다. 거실이 전체의 50%, 나머지 50% 를 방 개수로 나눈다.
-
-   에어테이블에 72개 행을 더 만드는 대신 여기서 만든다. 단가는 전체공통 것을
-   그대로 쓰므로 에어테이블에서 단가를 바꾸면 같이 바뀌고, 나누는 비율만 코드다.
+/* ---------- 구역별 몰딩·걸레받이 · 도면 품목 · 시스템 2중창 · 반창 ----------
+   계산은 quote_zones.js (QuoteZones) — 테스트 test/quote_zones.test.js.
    MASTER 에 붙이되 저장(캐시)하지는 않는다 - 다시 만들면 되고, 저장하면
    방 개수를 바꿨을 때 옛 길이가 남는다. */
-const 파생구역 = ['거실', '방1', '방2', '방3', '방4', '방5'];
-const 파생대상 = ['몰딩', '크라운몰딩', '걸레받이'];
-
-function 방개수() {
-  const n = parseInt(state.방수, 10);
-  return (n >= 1 && n <= 5) ? n : 3;
-}
-
-/* 📐 도면 견적에서 그 구역에 없던 품목을 넣은 것 (2026-11-30 사장님: 방1드레스룸에도 샤시가 있다 — 구역마다 모든 품목).
-   state.도면품목 = [{ id, 구역, 기준(다른 구역의 같은 품목 체크_ID), 이름 }]. 기준 품목의 단가·종류를 그대로 쓰는 줄을 그 구역에 붙인다.
-   에어테이블은 건드리지 않고 이 견적에서만 (파생품목처럼 MASTER 에 붙이되 캐시는 안 한다) */
-function 도면품목붙이기() {
-  MASTER.zones.forEach((z) => { z.items = z.items.filter((it) => !it.도면추가); });
-  const 찾기 = {};
-  MASTER.zones.forEach((z) => z.items.forEach((it) => { 찾기[it.체크_ID] = it; }));
-  (state.도면품목 || []).forEach((d) => {
-    const z = MASTER.zones.find((x) => x.구역 === d.구역), base = 찾기[d.기준];
-    if (!z || !base) return;
-    z.items.push(Object.assign({}, base, { 체크_ID: d.id, 표시_품목명: d.이름, 품목_순서: 950, 적용평형: '공통', 도면추가: true, 파생: false, 파생기준: undefined }));
-  });
-}
-
-/* 🪟 시스템 2중창 (2026-12-01 사장님: 시스템샤시가 추워 앞에 일반샤시를 더 시공) — 방문견적에서만 (1분견적은 소비자가 보는 금액이 커져 안 넣는다).
-   샤시 종류에 '시스템 2중창' 을 더한다. 금액은 시스템샤시 + 단창 (12/12 사장님, QuoteCalc.시스템2중창옵션).
-   단창 종류가 없는 품목은 시스템샤시 단가 그대로 — 사장님이 금액을 눌러 고친다 */
-function 시스템2중창붙이기() {
-  MASTER.zones.forEach((z) => z.items.forEach((it) => {
-    const l = it.옵션들 || [];
-    const k = l.findIndex((o) => o.품목명 === '시스템샤시');
-    if (k < 0 || l.some((o) => o.품목명 === '시스템 2중창')) return;
-    const 단창 = l.find((o) => o.품목명 === '샤시(단창)');
-    l.splice(k + 1, 0, 단창 ? QuoteCalc.시스템2중창옵션(l[k], 단창)
-      : Object.assign({}, l[k], { 품목명: '시스템 2중창', 단창없음: true, 품목설명: (l[k].품목설명 || '') + '\n시스템샤시 앞에 일반샤시를 더 시공합니다 (2중창)' }));
-  }));
-}
-// 🪟 반창 샤시 (높이 1.2m 정도) — 같은 샤시 금액의 60% (12/1, 정산·방문·1분견적 모두)
-const 반창비율 = 0.6;
-function 샤시품목인가(item) { return (item.옵션들 || [item]).some((o) => /샤시/.test(o.품목명 || '')) || /샤시/.test(item.표시_품목명 || ''); }
-
+const { 샤시품목인가 } = QuoteZones;
+function 방개수() { return QuoteZones.방개수(state.방수); }
 function 파생품목붙이기() {
   if (!MASTER || !MASTER.zones) return;
-  시스템2중창붙이기();
-  도면품목붙이기();
-  const 전체 = MASTER.zones.find((z) => z.구역 === '전체공통');
-  if (!전체) return;
-  const n = 방개수();
-  // 기준: 전체공통의 평형별 몰딩/크라운몰딩/걸레받이
-  const 기준들 = 전체.items.filter((it) =>
-    it.적용평형 !== '공통' && 파생대상.some((name) => it.표시_품목명.indexOf(name + ' (') === 0));
-
-  MASTER.zones.forEach((z) => {
-    // 먼저 지난번에 붙인 것을 뗀다 (방 개수를 바꾸면 길이가 달라진다)
-    z.items = z.items.filter((it) => !it.파생);
-    if (파생구역.indexOf(z.구역) < 0) return;
-    const zid = z.items.length ? z.items[0].체크_ID.split('_')[0] : 'z00';
-    const 거실인가 = z.구역 === '거실';
-    기준들.forEach((base) => {
-      const o = (base.옵션들 && base.옵션들[0]) || base;
-      const 전체길이 = base.평형별_설정길이 || 0;
-      const 길이 = Math.round((거실인가 ? 전체길이 * 0.5 : 전체길이 * 0.5 / n) * 10) / 10;
-      const 이유 = 거실인가
-        ? '거실 몫 ' + 길이 + 'm (전체 ' + 전체길이 + 'm 의 50%)'
-        : '방 몫 ' + 길이 + 'm (전체 ' + 전체길이 + 'm 의 50% 를 방 ' + n + '개로 나눔)';
-      const 옵션 = Object.assign({}, o, {
-        평형별_설정길이: 길이,
-        품목설명: (o.품목설명 || '') + '\n' + 이유,
-        견적기준: (거실인가 ? '거실 ' : '방 하나 ') + 길이 + 'm 기준입니다',
-      });
-      z.items.push(Object.assign({}, base, 옵션, {
-        체크_ID: zid + '_' + z.구역 + '_' + base.표시_품목명 + '_' + base.적용평형,
-        품목_순서: 900 + 파생대상.indexOf(base.표시_품목명.split(' (')[0]),
-        옵션들: [옵션],
-        파생: true,
-        파생기준: base.체크_ID,
-      }));
-    });
-  });
-
-  // 이미 체크해 둔 파생 품목은 새 길이로 맞춘다. 안 그러면 방 개수를 바꿔도
-  // 견적 금액이 옛 길이로 남는다.
-  MASTER.zones.forEach((z) => z.items.forEach((it) => {
-    if (it.파생 && state.선택[it.체크_ID]) state.선택[it.체크_ID].수량 = it.평형별_설정길이;
-  }));
+  QuoteZones.파생품목붙이기(MASTER.zones, state.방수, state.도면품목, state.선택);
 }
-
-/* 전체공통 몰딩과 구역별 몰딩을 같이 체크하면 이중 계산이다. 막지는 않고 알려준다 -
-   전체를 하고 안방만 크라운으로 올리는 식의 조합도 있을 수 있다. */
 function 이중계산경고(item) {
+  const 겹침 = QuoteZones.이중계산찾기(MASTER.zones, item, state.선택);
   const 이름 = item.표시_품목명;
-  if (!파생대상.some((name) => 이름.indexOf(name + ' (') === 0)) return;
-  let 겹침 = null;
-  MASTER.zones.forEach((z) => z.items.forEach((it) => {
-    if (it.체크_ID === item.체크_ID || !state.선택[it.체크_ID]) return;
-    if (it.표시_품목명 !== 이름) return;
-    if (item.파생 ? it.체크_ID === item.파생기준 : it.파생기준 === item.체크_ID) 겹침 = it;
-  }));
   if (겹침) toast('전체공통 ' + 이름 + ' 과 구역별 ' + 이름 + ' 이 같이 체크돼 있습니다. 이중 계산이 아닌지 확인하세요.');
 }
 
@@ -930,7 +838,7 @@ function 품목줄(item, 구역, s) {
     인건비단가: o.인건비단가,
     // 필름 자재비는 견적 단위로 정한다. 품목에 저장된 값을 덮어쓴다.
     자재비단가: 적용자재비(),
-    자재소모량: 반창 ? Math.round((o.자재소모량 || 0) * 반창비율 * 1000) / 1000 : o.자재소모량,
+    자재소모량: QuoteZones.반창소모량(o.자재소모량, 반창),
     // 이 견적에서만 고친 설명이 있으면 그것을 쓴다
     품목설명: (state.설명 && state.설명[item.체크_ID]) || o.품목설명,
     견적기준: o.견적기준,
