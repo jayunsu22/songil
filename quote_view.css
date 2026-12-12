@@ -418,6 +418,8 @@ body.view { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); backg
 .v-next { display: flex; gap: 10px; align-items: center; margin: 12px 12px 0; padding: 13px 14px; border-radius: 14px; background: #1e3a5f; color: #fff; }
 .v-next > div { flex: 1; }
 .v-next b { display: block; font-size: 14.5px; }
+.v-new { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #16a34a; color: #fff; font-size: 11.5px; font-weight: 800; vertical-align: 1px; }
+.v-new::before { content: '✨ '; }
 .v-next .v-next-t { font-weight: 600; font-size: 12.5px; color: #cbd5e1; }
 .v-next small { font-size: 12.5px; color: #cbd5e1; }
 .v-next a { flex: 0 0 auto; background: #fff; color: #1e3a5f; font-weight: 800; font-size: 13.5px; padding: 9px 12px; border-radius: 10px; text-decoration: none; }
