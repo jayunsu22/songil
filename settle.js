@@ -492,7 +492,7 @@ function bindLineEvents() {
         // 종류가 바뀌면 단가표 줄이 달라진다 — 고친 금액은 풀고 새 종류로 다시 계산
         SettleRows.샤시종류바꾸기(l, el.value);
         save(); 줄다시그리기(l); renderTotals();
-        if (el.value === '시스템 2중창') toast('시스템 2중창 — 금액은 시스템 단가로 나와요. 초록 금액을 눌러 고쳐 주세요');
+        if (el.value === '시스템 2중창') toast('시스템 2중창 — 시스템샤시 + 단창 금액으로 나와요');
       });
       else if (f === '시공범위') el.addEventListener('change', () => {
         l.시공범위 = el.value;

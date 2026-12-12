@@ -7,9 +7,9 @@
 //   · 샤시 종류 '시스템 2중창'
 // MASTER.zones = [{ 구역, items: [{ 체크_ID, 표시_품목명, 적용평형, 옵션들: [...], ... }] }] 를 그 자리에서 고친다.
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./request_price.js'));
-  else root.QuoteZones = factory(root.RequestPrice);
-})(typeof self !== 'undefined' ? self : this, function (RP) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./request_price.js'), require('./quote_calc.js'));
+  else root.QuoteZones = factory(root.RequestPrice, root.QuoteCalc);
+})(typeof self !== 'undefined' ? self : this, function (RP, QC) {
   'use strict';
 
   /* ---------- 샤시 ---------- */
@@ -24,14 +24,17 @@
   }
 
   /* 🪟 시스템 2중창 (2026-12-01 사장님: 시스템샤시가 추워 앞에 일반샤시를 더 시공) — 방문견적에서만 (1분견적은 소비자가 보는 금액이 커져 안 넣는다).
-     샤시 종류에 '시스템 2중창' 을 시스템샤시 바로 뒤에 더한다. 금액은 시스템샤시 단가 그대로 — 사장님이 금액을 눌러 고친다.
+     샤시 종류에 '시스템 2중창' 을 시스템샤시 바로 뒤에 더한다. 금액은 시스템샤시 + 단창 (12/12 사장님, QuoteCalc.시스템2중창옵션).
+     단창 종류가 없는 품목만 시스템샤시 단가 그대로(단창없음) — 사장님이 금액을 눌러 고친다.
      이미 있으면 다시 넣지 않는다 (여러 번 불러도 한 번) */
   function 시스템2중창붙이기(zones) {
     (zones || []).forEach((z) => z.items.forEach((it) => {
       const l = it.옵션들 || [];
       const k = l.findIndex((o) => o.품목명 === '시스템샤시');
       if (k < 0 || l.some((o) => o.품목명 === '시스템 2중창')) return;
-      l.splice(k + 1, 0, Object.assign({}, l[k], { 품목명: '시스템 2중창', 품목설명: (l[k].품목설명 || '') + '\n시스템샤시 앞에 일반샤시를 더 시공합니다 (2중창)' }));
+      const 단창 = l.find((o) => o.품목명 === '샤시(단창)');
+      l.splice(k + 1, 0, 단창 ? QC.시스템2중창옵션(l[k], 단창)
+        : Object.assign({}, l[k], { 품목명: '시스템 2중창', 단창없음: true, 품목설명: (l[k].품목설명 || '') + '\n시스템샤시 앞에 일반샤시를 더 시공합니다 (2중창)' }));
     }));
   }
 
