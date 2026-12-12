@@ -213,6 +213,12 @@ function 할인줄(이름, 작은글, 금액) {
 const 부호 = (n) => (n > 0 ? '+' : n < 0 ? '-' : '') + Math.abs(Math.round(n)).toLocaleString('ko-KR');
 
 // 다른 견적서 주소. 품목설명(d=1)·인건비(w=1) 표시는 그대로 넘긴다
+// '12/9 19:48' (발행일시 ISO → 폰 시각)
+function 짧은때(iso) {
+  const t = new Date(iso || '');
+  if (!iso || isNaN(t)) return '';
+  return (t.getMonth() + 1) + '/' + t.getDate() + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+}
 function 견적주소(code) {
   const p = new URLSearchParams(location.search);
   p.delete('id');
@@ -300,11 +306,18 @@ function render() {
       '<span class="v-ico">1분견적</span><span>' + esc(짧게(d.홍보주소)) + '</span></a>');
   }
 
-  // 이 가견적을 대신하는 실제견적이 나왔으면 맨 위에 알린다 - 옛 금액을 믿지 않게
+  // 이 견적서를 대신하는 견적이 나왔으면 맨 위에 알린다 - 옛 금액을 믿지 않게.
+  //  가견적 → 실제견적: 현장을 보고 고친 견적 (2026-10-21)
+  //  그 밖: 업체 요청이 바뀌었거나 계산을 고쳐 다시 낸 견적 (2026-12-13, 발행 때 앞견적코드를 남긴다)
   if (d.다음견적코드) {
-    H.push('<div class="v-next"><div><b>현장 확인 후 실제견적으로 바뀌었어요</b>' +
-      '<small>이 견적서 금액은 더 이상 유효하지 않습니다</small></div>' +
-      '<a href="' + esc(견적주소(d.다음견적코드)) + '">실제견적 보기 ›</a></div>');
+    const 실제로 = d.견적종류 !== '실제견적' && (d.다음견적종류 === undefined || d.다음견적종류 === '실제견적');
+    const 때 = 짧은때(d.다음견적일시);
+    H.push('<div class="v-next"><div>' + (실제로
+      ? '<b>현장 확인 후 실제견적으로 바뀌었어요</b><small>이 견적서 금액은 더 이상 유효하지 않습니다</small></div>' +
+        '<a href="' + esc(견적주소(d.다음견적코드)) + '">실제견적 보기 ›</a></div>'
+      : '<b>고친 견적이 있어요' + (때 ? ' <span class="v-next-t">(' + esc(때) + ')</span>' : '') + '</b>' +
+        '<small>이 견적서는 예전 것이에요. 금액은 새 견적서로 봐 주세요</small></div>' +
+        '<a href="' + esc(견적주소(d.다음견적코드)) + '">새 견적 보기 ›</a></div>'));
   }
   const 실제 = d.견적종류 === '실제견적';
   H.push('<div class="v-head' + (d.다음견적코드 ? ' stale' : '') + '">' +
