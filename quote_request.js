@@ -743,9 +743,32 @@ function 요청줄카드(줄) {
 
   const row2 = document.createElement('div');
   row2.className = 'req-two';
+  // 🪟 모양 (민자/세로홈 …, 2026-12-13 사장님) - 방문견적과 같은 모양표(quote_shapes.js). 고르면 그 모양 배율이 난이도로,
+  // 같은 종류 줄 중 모양을 안 고른 줄에도 같은 모양이 깔린다. [방문견적에 넣기] 때 그대로 따라가 견적서에 모양 탭·근거 글이 나온다
+  const 분 = QuoteShapes.분류(줄.품목명);
+  if (분) {
+    const ms = document.createElement('select');
+    ms.className = 'req-shape';
+    ms.innerHTML = '<option value="">모양 고르기</option>' + QuoteShapes.모양들(분).map((m) =>
+      '<option value="' + esc(m.이름) + '"' + (m.이름 === 줄.모양 ? ' selected' : '') + '>' + esc(m.이름) + ' ×' + QuoteShapes.배율글(m.배율) + '</option>').join('');
+    ms.addEventListener('change', () => {
+      if (!ms.value) { 바꿈({ 모양: undefined, 난이도: 1 }); return; }
+      const 배율 = QuoteShapes.기본배율(분, ms.value);
+      let n = 0;
+      if (분 !== '기타') {
+        요청줄들().forEach((x) => {
+          if (x === 줄 || x.직접 || x.모양 || QuoteShapes.분류(x.품목명) !== 분) return;
+          x.모양 = ms.value; x.난이도 = 배율; n++;
+        });
+      }
+      if (n) toast('다른 ' + QuoteShapes.분류글(분) + ' ' + n + '줄에도 ' + ms.value + ' 모양을 넣었어요');
+      바꿈({ 모양: ms.value, 난이도: 배율 });
+    });
+    row2.appendChild(ms);
+  }
   const ds = document.createElement('select');
   ds.className = 'req-diff';
-  ds.innerHTML = 요청선택지(RequestPrice.난이도들, 줄.난이도 || 1, (v) => '난이도 ' + Number(v).toFixed(1));
+  ds.innerHTML = 요청선택지(QuoteShapes.배율목록, 줄.난이도 || 1, (v) => '난이도 ' + Number(v).toFixed(1));
   ds.addEventListener('change', () => 바꿈({ 난이도: Number(ds.value) }));
   row2.appendChild(ds);
   if (k) row2.appendChild(Object.assign(document.createElement('span'), {
@@ -1021,6 +1044,8 @@ async function 요청넣기() {
         난이도: Number(줄.난이도) || 1,
         옵션: QuoteToSite.옵션번호(it, RequestPrice.표줄이름(Object.assign({ 품목명: 줄.품목명 }, p), 줄)),
         요청줄: 줄.id,
+        // 🪟 모양은 방문견적 품목이 같은 종류일 때만 옮긴다 (견적서 모양 탭은 이 난이도를 기준으로 금액 비를 낸다)
+        모양: 줄.모양 && QuoteShapes.분류(it.표시_품목명) === QuoteShapes.분류(줄.품목명) ? 줄.모양 : undefined,
         고정: {
           금액: r.합, 인건비: r.인건비, 자재비: r.자재비,
           범위: (줄.시공범위 && 줄.시공범위 !== RequestPrice.시공범위들[0]) ? 줄.시공범위 : '',
@@ -1035,6 +1060,8 @@ async function 요청넣기() {
     if (줄.샤시종류) 덧.push(줄.샤시종류);
     새.push({
       id: 줄.id,
+      // 🪟 모양 - 직접 품목 줄로 들어가도 견적서에 모양 탭·근거 글이 나오게 (금액은 고정이라 난이도는 비 계산에만 쓴다)
+      모양: 줄.모양 || undefined, 모양분류: 줄.모양 ? QuoteShapes.분류(줄.품목명) : undefined, 난이도: 줄.모양 ? (Number(줄.난이도) || 1) : undefined,
       구역: 요청방문구역(줄.미정 ? '' : p.구역),
       품목명: 줄.품목명 + (줄.미정 ? ' (구역 미정)' : '') + (덧.length ? ' (' + 덧.join(' · ') + ')' : ''),
       인건비: r.인건비, 자재비: r.자재비, 금액: r.합,
