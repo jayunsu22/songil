@@ -1375,9 +1375,53 @@ function openPublish() {
   // 늘 가견적이 기본 (사장님 2026-10-29). 다시 낼 때 실제견적이 먼저 골라져 있으면
   // 현장을 안 본 견적에 '현장 확인 후 고친 견적' 표가 나간다. 실제견적은 직접 고를 때만.
   견적종류 = '가견적';
+  발행기억보이기();
   종류칸그리기();
   $('#pubBack').hidden = false;
   $('#pubSheet').hidden = false;
+}
+
+/* 🔁 발행 창을 다시 열 때 (2026-12-13 사장님: 카톡 보다 오면 창이 처음 화면이라 같은 견적을 또 발행했다)
+   - 앞 발행과 내용이 같으면 그 링크를 그대로 보여 준다 → 다시 발행할 일이 없다
+   - 고친 게 있으면 무엇이 바뀌었는지 알려 주고 [발행하기] 를 기다린다 (새 링크가 생기고, 앞 링크엔 '고친 견적' 띠) */
+function 발행기억보이기() {
+  const 마지막 = state.마지막발행;
+  $('#pubChanged').hidden = true;
+  const q = window.__quote;
+  if (!q || !q.items.length) return;
+  // 앞에 낸 그대로 비교한다 - 종류·부가세 표기는 그때 고른 것으로 되돌려 놓는다
+  if (마지막 && 마지막.내용) {
+    if (마지막.내용.견적종류 === '실제견적' && 비교할가견적()) 견적종류 = '실제견적';
+    $('#optVat').checked = !!마지막.내용.부가세_별도표기;
+  }
+  const 종류 = 견적종류;
+  const 판 = PublishMemo.판단(마지막, state.현장코드, 발행내용(q, 종류, 종류 === '실제견적' ? 비교할가견적() : ''));
+  if (판.상태 === '그대로') {
+    발행결과 = { 견적코드: 판.코드, 현장명: 마지막.현장명 };
+    링크표시();
+    $('#photoUp').textContent = '앞에 발행한 견적서와 내용이 같아요. 이 링크를 그대로 보내면 됩니다.';
+    $('#pubBefore').hidden = true;
+    $('#pubAfter').hidden = false;
+    return;
+  }
+  // 앞에 낸 견적서가 있으면 (이 화면에서 냈거나, 저장함·'이 견적 수정하기' 로 불러온 것) 고쳐 내는 것인지 묻는다
+  if (state.현장코드) 앞견적안내(판.바뀐점);
+}
+
+/* 다시 발행할 때 앞 견적서 링크에 '고친 견적이 있어요' 띠를 띄울지 (앞견적코드를 같이 보낸다).
+   같은 화면에서 '새 견적' 없이 다음 현장을 이어 쓰면 앞 현장 코드가 남아 있다 - 그때 남의 현장 링크에 띠가 뜨면 안 되니
+   현장명이 앞 발행과 다르면 체크를 꺼 둔다. 사장님이 보고 고를 수 있다. */
+function 앞견적안내(바뀐점) {
+  const 코드 = state.현장코드;
+  const 앞이름 = state.마지막발행 && state.마지막발행.견적코드 === 코드 ? state.마지막발행.현장명 : '';
+  const 같은현장 = !앞이름 || PublishMemo.시각떼기(앞이름) === PublishMemo.시각떼기(state.현장명);
+  const 안내 = $('#pubChanged');
+  안내.innerHTML = '<b>앞에 낸 견적서(/q/' + esc(코드) + ')가 있어요</b>' +
+    ((바뀐점 || []).length ? '<span>고친 것: ' + esc(바뀐점.join(' · ')) + '</span>' : '') +
+    '<label><input type="checkbox" id="pubReplace"' + (같은현장 ? ' checked' : '') + '> 그 견적서를 고친 거예요' +
+    '<em>다시 발행하면 새 링크가 생기고, 앞 링크를 열면 맨 위에 ‘고친 견적이 있어요’ 가 떠요</em></label>' +
+    (같은현장 ? '' : '<small>현장명이 앞 견적서(' + esc(PublishMemo.시각떼기(앞이름)) + ')와 달라서 꺼 두었어요. 다른 현장이면 끈 채로 발행하세요.</small>');
+  안내.hidden = false;
 }
 
 function closePublish() {
@@ -1568,6 +1612,41 @@ function 발행시각붙이기() {
   persist();
 }
 
+/* 발행 웹훅에 보내는 내용. 발행 창을 열 때도 같은 걸 만들어 '앞 발행과 같은가' 를 본다 (PublishMemo) */
+function 발행내용(q, 종류, 비교코드) {
+  return {
+    현장명: state.현장명,
+    평형: state.평형,
+    // 종류가 여럿인 줄에는 종류별 금액을 같이 싣는다 - 견적서에서 고객이 종류를 바꿔 볼 수 있다
+    라인들: (() => {
+      const 종류 = 종류후보(q.result.조정_합계율);
+      const 부품 = 부품후보(q.result.조정_합계율);
+      return q.result.라인들.map((l) => Object.assign({}, l, 종류[l.체크_ID] || {}, 부품[l.체크_ID] || {}));
+    })(),
+    소계: q.result.소계,
+    조정_합계율: q.result.조정_합계율,
+    총액: q.result.총액,         // 만원 미만 절삭한 합계 (quote_calc 절삭)
+    절삭단위: QuoteCalc.절삭단위,
+    // 금액 조정은 비율을 채워 싣는다 (견적서·다시 담기가 비율로 계산한다). 금액도 같이 실린다
+    조정_내역: q.result.조정들,
+    // 조정은 총액에서 거는 것이라 견적서에 늘 소계·조정 줄을 보여준다 (예전 '조정내역 표시' 선택은 뺐다)
+    조정내역_표시: true,
+    부가세_별도표기: $('#optVat').checked,
+    메모: state.메모,
+    소비자_전달사항: state.전달사항,
+    안내문구_수정: state.안내문구,
+    // 현장관리 앱의 현장·거래처와 묶는 열쇠. 나중에 그 현장의 견적을 찾아오는 데 쓴다.
+    // 이름이 아니라 id 로 보낸다 - 두 앱에 손으로 친 이름은 한 글자씩 갈린다.
+    현장관리_현장ID: (state.현장연결 && state.현장연결.id) || '',
+    현장관리_거래처ID: (state.업체 && state.업체.id) || '',
+    // '업체명' 이 아니라 '거래처명' 이다 - 이 표의 업체명은 조회 때
+    // 가맹점(섬세한손길)을 뜻해서 같은 이름을 쓰면 반드시 헷갈린다
+    현장관리_거래처명: (state.업체 && state.업체.이름) || '',
+    견적종류: 종류,
+    비교견적코드: 비교코드,
+  };
+}
+
 $('#doPublish').addEventListener('click', async () => {
   let q = window.__quote;
   if (!q || !q.items.length) { toast('선택한 품목이 없습니다.'); return; }
@@ -1595,40 +1674,14 @@ $('#doPublish').addEventListener('click', async () => {
   발행시각붙이기();
 
   try {
+    const 내용 = 발행내용(q, 종류, 비교코드);
+    // 고쳐서 다시 내는 것이면 앞 견적코드를 같이 보낸다 - 앞 견적서 링크에 '고친 견적이 있어요' 띠를 띄우는 데 쓴다
+    const 고침칸 = $('#pubReplace');
+    const 앞코드 = (state.현장코드 && !$('#pubChanged').hidden && 고침칸 && 고침칸.checked) ? state.현장코드 : '';
     const res = await fetch(CONFIG.publishUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        현장명: state.현장명,
-        평형: state.평형,
-        // 종류가 여럿인 줄에는 종류별 금액을 같이 싣는다 - 견적서에서 고객이 종류를 바꿔 볼 수 있다
-        라인들: (() => {
-          const 종류 = 종류후보(q.result.조정_합계율);
-          const 부품 = 부품후보(q.result.조정_합계율);
-          return q.result.라인들.map((l) => Object.assign({}, l, 종류[l.체크_ID] || {}, 부품[l.체크_ID] || {}));
-        })(),
-        소계: q.result.소계,
-        조정_합계율: q.result.조정_합계율,
-        총액: q.result.총액,         // 만원 미만 절삭한 합계 (quote_calc 절삭)
-        절삭단위: QuoteCalc.절삭단위,
-        // 금액 조정은 비율을 채워 싣는다 (견적서·다시 담기가 비율로 계산한다). 금액도 같이 실린다
-        조정_내역: q.result.조정들,
-        // 조정은 총액에서 거는 것이라 견적서에 늘 소계·조정 줄을 보여준다 (예전 '조정내역 표시' 선택은 뺐다)
-        조정내역_표시: true,
-        부가세_별도표기: $('#optVat').checked,
-        메모: state.메모,
-        소비자_전달사항: state.전달사항,
-        안내문구_수정: state.안내문구,
-        // 현장관리 앱의 현장·거래처와 묶는 열쇠. 나중에 그 현장의 견적을 찾아오는 데 쓴다.
-        // 이름이 아니라 id 로 보낸다 - 두 앱에 손으로 친 이름은 한 글자씩 갈린다.
-        현장관리_현장ID: (state.현장연결 && state.현장연결.id) || '',
-        현장관리_거래처ID: (state.업체 && state.업체.id) || '',
-        // '업체명' 이 아니라 '거래처명' 이다 - 이 표의 업체명은 조회 때
-        // 가맹점(섬세한손길)을 뜻해서 같은 이름을 쓰면 반드시 헷갈린다
-        현장관리_거래처명: (state.업체 && state.업체.이름) || '',
-        견적종류: 종류,
-        비교견적코드: 비교코드,
-      }),
+      body: JSON.stringify(Object.assign({}, 내용, 앞코드 ? { 앞견적코드: 앞코드 } : {})),
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const j = await res.json();
@@ -1644,6 +1697,8 @@ $('#doPublish').addEventListener('click', async () => {
       state.이전견적코드 = (state.이전견적코드 || []).filter((c) => c !== state.현장코드).concat(state.현장코드);
     }
     state.현장코드 = j.견적코드;
+    // 발행 창을 다시 열 때 '그대로면 이 링크' 를 보여 주려고 보낸 내용을 기억한다 (publish_memo.js)
+    state.마지막발행 = PublishMemo.기억(j.견적코드, state.현장명, 내용);
     // 가견적으로 냈으면 이것이 앞으로 비교할 가견적, 실제견적이면 비교한 가견적을 그대로 둔다
     state.가견적코드 = 종류 === '실제견적' ? 비교코드 : j.견적코드;
     save(STORAGE_KEY, state);
@@ -1654,12 +1709,14 @@ $('#doPublish').addEventListener('click', async () => {
       if (state.이전견적코드) 목록[k].이전견적코드 = state.이전견적코드.slice();
       if (목록[k].상태) {
         목록[k].상태.현장코드 = j.견적코드;
+        목록[k].상태.마지막발행 = state.마지막발행;
         목록[k].상태.가견적코드 = state.가견적코드;
         if (state.이전견적코드) 목록[k].상태.이전견적코드 = state.이전견적코드.slice();
       }
       저장함쓰기(목록);
     }
     링크표시();
+    $('#pubChanged').hidden = true;
     $('#pubBefore').hidden = true;
     $('#pubAfter').hidden = false;
     // 링크는 이미 완성됐다. 사진은 뒤에서 하나씩 올린다 -
@@ -1742,6 +1799,7 @@ $('#rePublish').addEventListener('click', () => {
   $('#pubBefore').hidden = false;
   $('#doPublish').disabled = false;
   $('#doPublish').textContent = '발행하기';
+  if (state.현장코드) 앞견적안내([]);
   $('#pubSheet').scrollTop = 0;
   toast('내용을 고친 뒤 발행하기를 누르세요');
 });

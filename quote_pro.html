@@ -7,7 +7,7 @@
 <script src="/pin-lock.js?v=20261006c" data-key="settleUnlocked"></script>
 <script src="/owner-key.js?v=20261211a"></script>
 <title>현장견적 - 섬세한손길</title>
-<link rel="stylesheet" href="quote_style.css?v=20261201a">
+<link rel="stylesheet" href="quote_style.css?v=20261213a">
 <link rel="stylesheet" href="quote_photos.css">
 <link rel="stylesheet" href="quote_request.css?v=20261118b">
 <link rel="stylesheet" href="plan_quote.css?v=20261209f">
@@ -165,6 +165,9 @@
     </div>
     <p class="hint" id="kindHint"></p>
   </div>
+
+  <!-- 앞에 발행한 뒤로 고친 게 있을 때만 뜬다 (publish_memo.js, 2026-12-13) -->
+  <div id="pubChanged" hidden></div>
 
   <div id="pubBefore">
     <p class="hint">발행하면 견적서 링크가 만들어집니다. 발행 시점의 금액이 그대로 저장되어,
@@ -525,7 +528,8 @@
 <script src="quote_box.js"></script>
 <script src="request_price.js?v=20261212b"></script>
 <script src="quote_zones.js?v=20261212b"></script>
-<script src="quote_pro.js?v=20261212b"></script>
+<script src="publish_memo.js?v=20261213a"></script>
+<script src="quote_pro.js?v=20261213a"></script>
 <script src="quote_request.js?v=20261204a"></script>
 <script src="request_draft.js?v=20261102c"></script>
 <script src="quote_draft_view.js?v=20261102c"></script>
