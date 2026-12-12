@@ -520,7 +520,7 @@ function buildItem(item, 구역) {
       // 처음 고른 문 모양을 아직 모양을 안 고른 다른 문 품목에도 기본으로 깐다
       const 따라 = QuoteShapes.같은분류에깔기(state.선택, (id) => (ROWS.get(id) ? ROWS.get(id).item.표시_품목명 : ''), item.체크_ID, s.모양);
       따라.forEach((id) => syncRow(ROWS.get(id)));
-      if (따라.length) toast('다른 문 ' + 따라.length + '개에도 ' + s.모양 + ' 모양을 넣었어요');
+      if (따라.length) toast('다른 ' + QuoteShapes.분류글(모양분류) + ' ' + 따라.length + '개에도 ' + s.모양 + ' 모양을 넣었어요');
       refresh();
       persist();
     });
@@ -885,7 +885,7 @@ function 품목줄(item, 구역, s) {
 function 모양줄(item, s) {
   const 분 = QuoteShapes.분류(item.표시_품목명);
   if (!분 || !s || !s.모양) return {};
-  return { 모양: s.모양, 모양들: QuoteShapes.모양들(분).map((m) => ({ 이름: m.이름, 배율: m.배율 })) };
+  return { 모양: s.모양, 모양분류: 분, 모양들: QuoteShapes.모양들(분).map((m) => ({ 이름: m.이름, 배율: m.배율 })) };
 }
 
 /* 견적서에서 고객이 종류를 바꿔 볼 수 있게(샤시 단창/2중창/시스템), 발행할 때 종류가 여럿인 줄에

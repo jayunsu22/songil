@@ -4,7 +4,28 @@ const S = require('../quote_shapes.js');
 
 test('문 품목만 문 분류', () => {
   ['방문', '방1문+틀', '화장실문', '현관문', '중문', '세탁실문', '실외기실문', '방화문', '문+틀'].forEach((n) => assert.strictEqual(S.분류(n), '문', n));
-  ['신발장문짝', '중문틀', '샤시1', '싱크대', '붙박이장', '문틀만 시공'].forEach((n) => assert.strictEqual(S.분류(n), '', n));
+  ['중문틀', '문틀', '문틀만 시공', '붙박이장틀', '신발장틀', '냉장고장틀', '몰딩', '아트월', '걸레받이'].forEach((n) => assert.strictEqual(S.분류(n), '', n));
+  assert.strictEqual(S.분류('방문+틀 (문짝만 시공)'), '문');
+});
+
+test('가구·싱크대·화장대·샤시 분류', () => {
+  ['붙박이장', '신발장', '신발장문짝', '수납장', '냉장고장문짝', '붙박이장문짝'].forEach((n) => assert.strictEqual(S.분류(n), '가구', n));
+  ['싱크대', '싱크대 상부장', '싱크대 하부장'].forEach((n) => assert.strictEqual(S.분류(n), '싱크대', n));
+  assert.strictEqual(S.분류('화장대'), '화장대');
+  ['샤시1 (샤시(단창))', '시스템샤시', '상가샤시(한쪽시공)', '샤시(2중창)'].forEach((n) => assert.strictEqual(S.분류(n), '샤시', n));
+  assert.strictEqual(S.기본배율('싱크대', '손잡이홈'), 1.2);
+  assert.strictEqual(S.기본배율('샤시', '격자창'), 1.5);
+  assert.strictEqual(S.근거글('세로홈', 1.5, '싱크대', '민자'), '세로홈 싱크대 기준 · 민자보다 시공 시간 1.5배');
+  assert.strictEqual(S.근거글('격자창', 1.5, '샤시', '일반'), '격자창 샤시 기준 · 일반보다 시공 시간 1.5배');
+});
+
+test('깔기는 같은 분류끼리만', () => {
+  const 이름 = { a: '싱크대 상부장', b: '싱크대 하부장', c: '방문', d: '붙박이장' };
+  const 선택 = { a: { 난이도: 1 }, b: { 난이도: 1 }, c: { 난이도: 1 }, d: { 난이도: 1 } };
+  선택.a.모양 = '판넬'; 선택.a.난이도 = 1.3;
+  assert.deepStrictEqual(S.같은분류에깔기(선택, (id) => 이름[id], 'a', '판넬'), ['b']);
+  assert.strictEqual(선택.c.모양, undefined);
+  assert.strictEqual(선택.d.모양, undefined);
 });
 
 test('기본 배율과 근거 글', () => {
