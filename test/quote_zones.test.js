@@ -1,0 +1,99 @@
+// 방문견적 MASTER 구역 손질 (quote_zones.js): 구역별 몰딩·걸레받이, 도면 품목, 시스템 2중창, 반창
+const test = require('node:test');
+const assert = require('node:assert');
+const Z = require('../quote_zones.js');
+const RP = require('../request_price.js');
+
+/* 30평 전체공통 몰딩 110m · 걸레받이 100m, 공통 품목 하나, 거실·방1~방3·주방 */
+function 마스터() {
+  const 품 = (id, 이름, 덧) => Object.assign({ 체크_ID: id, 표시_품목명: 이름, 적용평형: '공통', 옵션들: [{ 품목명: 이름, 인건비단가: 10000 }] }, 덧 || {});
+  return [
+    { 구역: '전체공통', items: [
+      품('z01_전체공통_몰딩 (30평)', '몰딩 (30평)', { 적용평형: '30평', 평형별_설정길이: 110, 옵션들: [{ 품목명: '몰딩', 품목설명: '천장 몰딩' }] }),
+      품('z01_전체공통_걸레받이 (30평)', '걸레받이 (30평)', { 적용평형: '30평', 평형별_설정길이: 100 }),
+      품('z01_전체공통_도배', '도배'),
+    ] },
+    { 구역: '거실', items: [품('z02_거실_샤시', '거실샤시', { 옵션들: [{ 품목명: '샤시(2중창)' }, { 품목명: '샤시(단창)' }, { 품목명: '시스템샤시', 품목설명: '시스템' }] })] },
+    { 구역: '방1', items: [품('z03_방1_문', '방1문')] },
+    { 구역: '방2', items: [] },
+    { 구역: '방3', items: [품('z05_방3_문', '방3문')] },
+    { 구역: '주방', items: [품('z06_주방_싱크대', '싱크대')] },
+  ];
+}
+const 구역 = (zones, 이름) => zones.find((z) => z.구역 === 이름);
+const 파생들 = (zones, 이름) => 구역(zones, 이름).items.filter((it) => it.파생);
+
+test('방개수: 1~5 그대로, 그 밖은 3', () => {
+  assert.deepStrictEqual([1, 5, '2', 0, 6, '', undefined].map(Z.방개수), [1, 5, 2, 3, 3, 3, 3]);
+});
+
+test('나눈길이: 30평 110m 에 방 3개면 거실 55m, 방마다 18.3m', () => {
+  assert.strictEqual(Z.나눈길이(110, true, 3), 55);
+  assert.strictEqual(Z.나눈길이(110, false, 3), 18.3);
+  assert.strictEqual(Z.나눈길이(110, false, 2), 27.5);
+});
+
+test('파생품목붙이기: 거실·방1~방3 에 몰딩·걸레받이가 붙고 주방·전체공통엔 안 붙는다', () => {
+  const zones = 마스터();
+  Z.파생품목붙이기(zones, 3, [], {});
+  assert.deepStrictEqual(파생들(zones, '거실').map((it) => [it.표시_품목명, it.평형별_설정길이]), [['몰딩 (30평)', 55], ['걸레받이 (30평)', 50]]);
+  assert.deepStrictEqual(파생들(zones, '방1').map((it) => it.평형별_설정길이), [18.3, 16.7]);
+  assert.strictEqual(파생들(zones, '방2').length, 2);   // 품목이 없던 방도 붙는다 (z00)
+  assert.strictEqual(파생들(zones, '방2')[0].체크_ID, 'z00_방2_몰딩 (30평)_30평');
+  assert.strictEqual(파생들(zones, '주방').length, 0);
+  assert.strictEqual(파생들(zones, '전체공통').length, 0);
+  const m = 파생들(zones, '방1')[0];
+  assert.strictEqual(m.체크_ID, 'z03_방1_몰딩 (30평)_30평');
+  assert.strictEqual(m.파생기준, 'z01_전체공통_몰딩 (30평)');
+  assert.strictEqual(m.품목_순서, 900);
+  assert.strictEqual(m.견적기준, '방 하나 18.3m 기준입니다');
+  assert.strictEqual(m.옵션들[0].품목설명, '천장 몰딩\n방 몫 18.3m (전체 110m 의 50% 를 방 3개로 나눔)');
+});
+
+test('파생품목붙이기: 방 개수를 바꾸면 옛 줄은 떼고, 체크해 둔 파생 품목 수량도 새 길이로', () => {
+  const zones = 마스터();
+  const 선택 = {};
+  Z.파생품목붙이기(zones, 3, [], 선택);
+  선택['z03_방1_몰딩 (30평)_30평'] = { 수량: 18.3 };
+  Z.파생품목붙이기(zones, 2, [], 선택);
+  assert.strictEqual(파생들(zones, '방1').length, 2);
+  assert.strictEqual(선택['z03_방1_몰딩 (30평)_30평'].수량, 27.5);
+});
+
+test('시스템2중창붙이기: 시스템샤시 바로 뒤에 한 번만', () => {
+  const zones = 마스터();
+  Z.시스템2중창붙이기(zones);
+  Z.시스템2중창붙이기(zones);
+  const 옵션 = 구역(zones, '거실').items[0].옵션들;
+  assert.deepStrictEqual(옵션.map((o) => o.품목명), ['샤시(2중창)', '샤시(단창)', '시스템샤시', '시스템 2중창']);
+  assert.strictEqual(옵션[3].품목설명, '시스템\n시스템샤시 앞에 일반샤시를 더 시공합니다 (2중창)');
+});
+
+test('도면품목붙이기: 기준 품목을 그 구역에 붙이고, 다시 부르면 옛 것을 뗀다', () => {
+  const zones = 마스터();
+  const 도면 = [{ id: 'd1', 구역: '방1', 기준: 'z02_거실_샤시', 이름: '방1샤시' }, { id: 'd2', 구역: '없는방', 기준: 'z02_거실_샤시', 이름: 'x' }];
+  Z.파생품목붙이기(zones, 3, 도면, {});
+  const d = 구역(zones, '방1').items.find((it) => it.도면추가);
+  assert.deepStrictEqual([d.체크_ID, d.표시_품목명, d.품목_순서, d.적용평형, d.옵션들.length], ['d1', '방1샤시', 950, '공통', 4]);
+  Z.도면품목붙이기(zones, []);
+  assert.strictEqual(구역(zones, '방1').items.some((it) => it.도면추가), false);
+});
+
+test('이중계산찾기: 전체공통 몰딩과 방1 몰딩을 같이 체크하면 겹침', () => {
+  const zones = 마스터();
+  Z.파생품목붙이기(zones, 3, [], {});
+  const 전체 = 구역(zones, '전체공통').items[0], 방1 = 파생들(zones, '방1')[0];
+  assert.strictEqual(Z.이중계산찾기(zones, 방1, {}), null);
+  assert.strictEqual(Z.이중계산찾기(zones, 방1, { [전체.체크_ID]: {} }), 전체);
+  assert.strictEqual(Z.이중계산찾기(zones, 전체, { [방1.체크_ID]: {} }), 방1);
+  assert.strictEqual(Z.이중계산찾기(zones, 구역(zones, '방1').items[0], { [전체.체크_ID]: {} }), null);   // 몰딩이 아닌 품목
+});
+
+test('반창: 60% (request_price.js 한 곳), 샤시 품목만', () => {
+  assert.strictEqual(RP.반창비율, 0.6);
+  assert.strictEqual(Z.반창소모량(5.1, true), 3.06);
+  assert.strictEqual(Z.반창소모량(5.1, false), 5.1);
+  assert.strictEqual(Z.샤시품목인가({ 표시_품목명: '거실창', 옵션들: [{ 품목명: '시스템샤시' }] }), true);
+  assert.strictEqual(Z.샤시품목인가({ 표시_품목명: '거실샤시1' }), true);
+  assert.strictEqual(Z.샤시품목인가({ 표시_품목명: '방1문', 옵션들: [{ 품목명: '방문' }] }), false);
+});
