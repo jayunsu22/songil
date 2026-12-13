@@ -17,6 +17,7 @@
 .spk-top{display:flex;justify-content:space-between;align-items:center}
 .spk-top b{font-size:16px}
 .spk-x{min-width:44px;min-height:44px;border:0;background:none;font-size:22px;cursor:pointer}
+.spk-group{font-size:13px;font-weight:700;color:#374151;margin:4px 2px -4px}
 .spk-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .spk-it{border:1px solid #e3e5e9;border-radius:12px;background:#fff;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer;font:inherit;min-height:138px}
 .spk-it.on{border:2px solid #2563eb}
@@ -60,6 +61,18 @@
     return '<div class="spk-steps">' + 칸(g[0], '① 지금 문') + '<i>→</i>' + 칸(g[1], '② MDF로 막기') + '<i>→</i>' + 칸(g[2], '③ 필름 마감') + '</div>';
   }
 
+  // 유리 없는 문 / 작은 유리 / 넓거나 많은 유리 (12/13 사장님) - 줄마다 제목
+  function 묶음들() {
+    const out = [];
+    Q.모양들('문').forEach((m) => {
+      const 이름 = m.묶음 || '';
+      let g = out.find((x) => x.이름 === 이름);
+      if (!g) out.push(g = { 이름: 이름, 모양: [] });
+      g.모양.push(m);
+    });
+    return out;
+  }
+
   function 열기(o) {
     스타일();
     let 모양 = Q.지금이름('문', o.모양 || '');
@@ -68,9 +81,9 @@
     dim.className = 'spk-dim';
     dim.innerHTML = '<div class="spk-sheet" role="dialog" aria-label="문 모양 고르기">' +
       '<div class="spk-top"><b>문 모양 고르기</b><button type="button" class="spk-x" aria-label="닫기">×</button></div>' +
-      '<div class="spk-grid">' + Q.모양들('문').map((m) =>
+      묶음들().map((g) => '<div class="spk-group">' + esc(g.이름) + '</div><div class="spk-grid">' + g.모양.map((m) =>
         '<button type="button" class="spk-it" data-m="' + esc(m.이름) + '">' + Q.문그림(m.이름, { w: 44, h: 80 }) +
-        '<b>' + esc(m.이름) + '</b><span>' + esc(m.설명) + '</span><small>×' + Q.배율글(m.배율) + '</small></button>').join('') + '</div>' +
+        '<b>' + esc(m.이름) + '</b><span>' + esc(m.설명) + '</span><small>×' + Q.배율글(m.배율) + '</small></button>').join('') + '</div>').join('') +
       '<div class="spk-mdf" hidden><b style="font-size:13px">판넬 작업 방법</b>' +
         '<div class="spk-two"><button type="button" data-mdf="0">판넬 그대로<small>홈마다 필름</small></button>' +
         '<button type="button" data-mdf="1">MDF로 막고 시공<small>자재+작업 포함 · 같은 금액</small></button></div>' +
