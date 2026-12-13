@@ -85,7 +85,7 @@ test('업체가 모양 탭을 누르면 금액이 배율 비로 바뀐다 (손 �
 test('문 모양 12가지 그림 · 판넬문 MDF 막기 (12/13)', () => {
   const Q = require('../quote_shapes.js');
   const 문 = Q.모양들('문');
-  assert.strictEqual(문.length, 12);
+  assert.strictEqual(문.length, 13);
   assert.strictEqual(문[0].이름, '민자');
   문.forEach((m) => assert.ok(Q.문그림(m.이름).indexOf('<svg') === 0, m.이름 + ' 그림'));
   assert.strictEqual(Q.기본배율('문', '사각 몰딩 판넬'), 2.0);
