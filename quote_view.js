@@ -60,6 +60,11 @@ function 줄다시그리기(i) {
   줄.classList.toggle('kind-changed', 종류선택[i] != null || 모양선택[i] != null);
   const 근거 = document.querySelector('.v-shapewhy[data-i="' + i + '"] span');
   if (근거) 근거.textContent = 모양근거(i);
+  const 근거그림 = document.querySelector('.v-shapewhy[data-i="' + i + '"] .v-shapepic');
+  if (근거그림) 근거그림.innerHTML = 모양그림(i);
+  // 업체가 다른 모양 탭을 누르면 판넬 MDF 그림은 숨긴다
+  const MDF칸 = document.querySelector('.v-mdf[data-i="' + i + '"]');
+  if (MDF칸) MDF칸.hidden = !!모양선택[i];
   const 쪼갬 = document.querySelector('.v-split[data-i="' + i + '"]');
   if (쪼갬) { 쪼갬.innerHTML = 쪼갬글(l); 쪼갬.hidden = !쪼갬.innerHTML; }
   const 설명 = document.querySelector('.v-desc[data-i="' + i + '"]');
@@ -125,7 +130,21 @@ function 모양근거(i) {
   const m = 모양선택[i] || l.모양;
   const 새 = (l.모양들 || []).find((x) => x.이름 === m);
   // 모양분류가 없는 줄은 12/13 처음 낸 문 견적서다
-  return QuoteShapes.근거글(m, 모양선택[i] && 새 ? 새.배율 : l.난이도, l.모양분류 || '문', ((l.모양들 || [])[0] || {}).이름);
+  return QuoteShapes.근거글(m, 모양선택[i] && 새 ? 새.배율 : l.난이도, l.모양분류 || '문', ((l.모양들 || [])[0] || {}).이름,
+    l.MDF && !모양선택[i]);
+}
+// 🚪 문 모양 그림 (12/13 그림 고르기). 문이 아니거나 그림이 없는 모양은 ''
+function 모양그림(i) {
+  const l = DATA.라인들[i];
+  if ((l.모양분류 || '문') !== '문') return '';
+  return QuoteShapes.문그림(모양선택[i] || l.모양, { w: 40, h: 72, mdf: !!l.MDF && !모양선택[i] });
+}
+// 판넬문 → MDF 막기 → 필름 마감 3단계 그림
+function MDF단계(모양) {
+  const g = QuoteShapes.MDF단계그림(QuoteShapes.지금이름('문', 모양), 40, 72);
+  if (!g.length) return '';
+  const 칸 = (svg, t) => '<div>' + svg + '<span>' + t + '</span></div>';
+  return '<div class="v-mdfsteps">' + 칸(g[0], '① 지금 문') + '<i>→</i>' + 칸(g[1], '② MDF로 막기') + '<i>→</i>' + 칸(g[2], '③ 필름 마감') + '</div>';
 }
 
 // '샤시1 (샤시(2중창))' → '샤시(2중창)'. 문의 알림에 쓴다
@@ -448,8 +467,10 @@ function render() {
     }
     // 🚪 문 모양 탭 (민자/판넬문/세로홈). 누르면 이 화면에서 그 모양 금액으로 바뀐다
     if (l.모양 && Array.isArray(l.모양들) && l.모양들.length > 1) {
-      H.push('<div class="v-seg v-shapes" data-i="' + i + '">' +
-        l.모양들.map((m) => '<button type="button" class="v-shapeb' + (m.이름 === l.모양 ? ' on' : '') +
+      // 문 모양이 12가지라 탭엔 고른 모양과 민자만 (다른 모양이면 [모양이 달라요 · 사진 보내기])
+      const 탭모양 = l.모양들.length > 4 ? l.모양들.filter((m, k) => m.이름 === l.모양 || k === 0) : l.모양들;
+      if (탭모양.length > 1) H.push('<div class="v-seg v-shapes" data-i="' + i + '">' +
+        탭모양.map((m) => '<button type="button" class="v-shapeb' + (m.이름 === l.모양 ? ' on' : '') +
           '" data-i="' + i + '" data-m="' + esc(m.이름) + '">' + esc(m.이름) +
           '<small>' + won(줄금액(모양곱(l, i, m.이름))) + '</small></button>').join('') +
         '</div>');
@@ -467,8 +488,16 @@ function render() {
     if (l.모양) {
       const 근거줄 = !사진들.length && l.근거사진 ? d.라인들.find((x) => x.체크_ID === l.근거사진) : null;
       const 근거사진들 = 근거줄 ? 품목사진(근거줄.체크_ID).slice(0, 1) : [];
-      H.push('<div class="v-shapewhy" data-i="' + i + '"><b>근거</b><span>' + esc(모양근거(i)) + '</span>' +
-        (근거사진들.length ? '<small>' + '같은 모양 사진 · ' + esc(줄이름(근거줄)) + '</small>' : '') + '</div>');
+      const 그림 = 모양그림(i);
+      H.push('<div class="v-shapewhy' + (그림 ? ' pic' : '') + '" data-i="' + i + '">' + (그림 ? '<div class="v-shapepic">' + 그림 + '</div>' : '') +
+        '<div><b>근거</b><span>' + esc(모양근거(i)) + '</span>' +
+        (근거사진들.length ? '<small>' + '같은 모양 사진 · ' + esc(줄이름(근거줄)) + '</small>' : '') + '</div></div>');
+      // 🚪 판넬문: MDF 로 막고 시공하는 모습 (12/13 사장님 - 금액은 같고 마감이 깔끔). 고른 줄은 펼쳐서, 아니면 접어서
+      if (QuoteShapes.MDF가능('문', QuoteShapes.지금이름('문', l.모양)) && (l.모양분류 || '문') === '문') {
+        H.push(l.MDF
+          ? '<div class="v-mdf" data-i="' + i + '"><b>이렇게 작업해요</b>' + MDF단계(l.모양) + '</div>'
+          : '<details class="v-mdf" data-i="' + i + '"><summary>MDF로 막고 시공하면? (같은 금액)</summary>' + MDF단계(l.모양) + '<p>' + esc(QuoteShapes.MDF글) + '</p></details>');
+      }
       근거사진들.forEach((사진) => {
         H.push('<div class="v-shot v-shot-ref"><img src="' + esc(사진.url) +
           '" alt="' + esc(l.모양) + ' ' + esc(QuoteShapes.분류글(l.모양분류)) + ' 근거 사진" loading="lazy"></div>');

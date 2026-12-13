@@ -81,3 +81,26 @@ test('업체가 모양 탭을 누르면 금액이 배율 비로 바뀐다 (손 �
   const 손 = Object.assign({}, 줄, { 난이도: 1.7, 표시금액: 850000 });
   assert.strictEqual(S.비곱한줄(손, S.금액비(손, '민자')).표시금액, 500000);
 });
+
+test('문 모양 12가지 그림 · 판넬문 MDF 막기 (12/13)', () => {
+  const Q = require('../quote_shapes.js');
+  const 문 = Q.모양들('문');
+  assert.strictEqual(문.length, 12);
+  assert.strictEqual(문[0].이름, '민자');
+  문.forEach((m) => assert.ok(Q.문그림(m.이름).indexOf('<svg') === 0, m.이름 + ' 그림'));
+  assert.strictEqual(Q.기본배율('문', '사각 몰딩 판넬'), 2.0);
+  assert.strictEqual(Q.기본배율('문', '6판 판넬'), 2.0);
+  // 옛 견적의 '판넬문' 은 사각 몰딩 판넬로
+  assert.strictEqual(Q.기본배율('문', '판넬문'), 2.0);
+  assert.ok(Q.MDF가능('문', '6판 판넬'));
+  assert.ok(!Q.MDF가능('문', '세로홈'));
+  assert.ok(!Q.MDF가능('가구', '판넬'));
+  assert.strictEqual(Q.MDF단계그림('사각 몰딩 판넬').length, 3);
+  assert.strictEqual(Q.MDF단계그림('민자').length, 0);
+  assert.ok(Q.근거글('6판 판넬', 2, '문', '민자', true).indexOf('MDF') > 0);
+  assert.strictEqual(Q.근거글('세로홈', 1.5, '문', '민자', true), '세로홈 문 기준 · 민자보다 시공 시간 1.5배');
+  // MDF 막기도 같은 문에 같이 깔린다
+  const 선택 = { a: { 난이도: 2, 모양: '6판 판넬', MDF: true }, b: { 난이도: 1 } };
+  Q.같은분류에깔기(선택, (id) => ({ a: '방1문', b: '욕실문' }[id]), 'a', '6판 판넬', true);
+  assert.deepStrictEqual(선택.b, { 난이도: 2, 모양: '6판 판넬', MDF: true });
+});

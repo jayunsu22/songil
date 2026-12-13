@@ -765,6 +765,22 @@ function 요청줄카드(줄) {
       바꿈({ 모양: ms.value, 난이도: 배율 });
     });
     row2.appendChild(ms);
+    // 🚪 문은 그림 12가지에서 고른다 (12/13). 고르면 숨긴 ms 를 바꿔 위 change 가 그대로 돈다 (판넬문은 MDF 막기도)
+    if (분 === '문' && window.ShapePick) {
+      ms.hidden = true;
+      if (줄.모양) ms.value = QuoteShapes.지금이름(분, 줄.모양);
+      const pb = document.createElement('button');
+      pb.type = 'button';
+      pb.className = 'spk-btn' + (줄.모양 ? '' : ' empty');
+      pb.innerHTML = ShapePick.버튼글(줄.모양, 줄.MDF);
+      pb.addEventListener('click', () => ShapePick.열기({ 모양: 줄.모양, mdf: 줄.MDF, 고름: (m, mdf) => {
+        줄.MDF = mdf || undefined;
+        if (mdf) 요청줄들().forEach((x) => { if (x !== 줄 && !x.직접 && !x.모양 && QuoteShapes.분류(x.품목명) === 분) x.MDF = true; });
+        ms.value = m;
+        ms.dispatchEvent(new Event('change'));
+      } }));
+      row2.insertBefore(pb, ms);
+    }
   }
   const ds = document.createElement('select');
   ds.className = 'req-diff';
@@ -1046,6 +1062,7 @@ async function 요청넣기() {
         요청줄: 줄.id,
         // 🪟 모양은 방문견적 품목이 같은 종류일 때만 옮긴다 (견적서 모양 탭은 이 난이도를 기준으로 금액 비를 낸다)
         모양: 줄.모양 && QuoteShapes.분류(it.표시_품목명) === QuoteShapes.분류(줄.품목명) ? 줄.모양 : undefined,
+        MDF: 줄.모양 && 줄.MDF && QuoteShapes.분류(it.표시_품목명) === QuoteShapes.분류(줄.품목명) ? true : undefined,
         고정: {
           금액: r.합, 인건비: r.인건비, 자재비: r.자재비,
           범위: (줄.시공범위 && 줄.시공범위 !== RequestPrice.시공범위들[0]) ? 줄.시공범위 : '',
@@ -1061,7 +1078,7 @@ async function 요청넣기() {
     새.push({
       id: 줄.id,
       // 🪟 모양 - 직접 품목 줄로 들어가도 견적서에 모양 탭·근거 글이 나오게 (금액은 고정이라 난이도는 비 계산에만 쓴다)
-      모양: 줄.모양 || undefined, 모양분류: 줄.모양 ? QuoteShapes.분류(줄.품목명) : undefined, 난이도: 줄.모양 ? (Number(줄.난이도) || 1) : undefined,
+      모양: 줄.모양 || undefined, MDF: 줄.모양 && 줄.MDF ? true : undefined, 모양분류: 줄.모양 ? QuoteShapes.분류(줄.품목명) : undefined, 난이도: 줄.모양 ? (Number(줄.난이도) || 1) : undefined,
       구역: 요청방문구역(줄.미정 ? '' : p.구역),
       품목명: 줄.품목명 + (줄.미정 ? ' (구역 미정)' : '') + (덧.length ? ' (' + 덧.join(' · ') + ')' : ''),
       인건비: r.인건비, 자재비: r.자재비, 금액: r.합,
