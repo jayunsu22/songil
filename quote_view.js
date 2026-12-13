@@ -490,7 +490,7 @@ function render() {
       const 근거사진들 = 근거줄 ? 품목사진(근거줄.체크_ID).slice(0, 1) : [];
       const 그림 = 모양그림(i);
       H.push('<div class="v-shapewhy' + (그림 ? ' pic' : '') + '" data-i="' + i + '">' + (그림 ? '<div class="v-shapepic">' + 그림 + '</div>' : '') +
-        '<div><b>근거</b><span>' + esc(모양근거(i)) + '</span>' +
+        '<div><b>견적기준</b><span>' + esc(모양근거(i)) + '</span>' +
         (근거사진들.length ? '<small>' + '같은 모양 사진 · ' + esc(줄이름(근거줄)) + '</small>' : '') + '</div></div>');
       // 🚪 판넬문: MDF 로 막고 시공하는 모습 (12/13 사장님 - 금액은 같고 마감이 깔끔). 고른 줄은 펼쳐서, 아니면 접어서
       if (QuoteShapes.MDF가능('문', QuoteShapes.지금이름('문', l.모양)) && (l.모양분류 || '문') === '문') {
