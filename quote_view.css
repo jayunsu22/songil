@@ -502,3 +502,13 @@ body.view { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); backg
   border: 1px solid #c9b18d; border-radius: 10px; background: #fff;
   color: #5c4220; font-size: 14px; font-weight: 700; text-decoration: none;
 }
+
+/* 🚪 문 모양 그림 + 판넬문 MDF 막기 (12/13) */
+.v-shapewhy.pic { display: flex; gap: 10px; align-items: center; }
+.v-shapepic { flex: none; display: flex; }
+.v-mdf { margin-top: 8px; padding: 10px 12px; border: 1px solid #efe3cf; border-radius: 10px; background: #fff; font-size: 13px; color: #4a3416; }
+.v-mdf > b, .v-mdf summary { font-size: 13px; font-weight: 700; cursor: pointer; }
+.v-mdf p { margin: 6px 0 0; font-size: 12.5px; color: #7a6a55; }
+.v-mdfsteps { display: flex; align-items: center; justify-content: space-between; gap: 2px; margin-top: 8px; }
+.v-mdfsteps > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11.5px; font-weight: 700; }
+.v-mdfsteps i { font-style: normal; color: #9c6f2e; font-weight: 700; font-size: 18px; }

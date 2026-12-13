@@ -8,6 +8,13 @@ test('문 품목만 문 분류', () => {
   ['몰딩', '크라운몰딩', '걸레받이', '몰딩 (실측)'].forEach((n) => assert.strictEqual(S.분류(n), '몰딩', n));
   ['아트월', '가벽', '웨인스코팅', '중간알판', '등박스', '아치'].forEach((n) => assert.strictEqual(S.분류(n), '벽', n));
   assert.strictEqual(S.분류('터닝도어'), '문');
+  // 관리자 앱 실제 품목 이름들 (test/fixtures/admin_items_sample.json)
+  const 기대 = { '방2문+틀': '문', '현관중문': '문', '거실베란다문': '문', '2층 출입문': '문', '아치문': '문', '현관방화문': '문',
+    '방1아치문틀': '기타', '2층 방1 문틀': '기타', '거실프레임': '기타', '방1침대프레임': '기타',
+    '거실샤시1': '샤시', '거실화장실샤시': '샤시', '방1몰딩': '몰딩', '주방걸레받이': '몰딩',
+    '신발장1': '가구', '방1드레스룸수납장': '가구', '냉장고장': '가구', '싱크대': '싱크대', '거실 세탁실 싱크대': '싱크대', '화장대': '화장대',
+    '주방중간알판': '벽', '방1가벽': '벽', '방1파티션': '벽', '방1등박스': '벽', '방2웨인스코팅': '벽', '아트월': '벽', 'tv 박스': '벽' };
+  Object.keys(기대).forEach((n) => assert.strictEqual(S.분류(n), 기대[n], n));
   assert.strictEqual(S.분류(''), '');
   assert.strictEqual(S.분류('방문+틀 (문짝만 시공)'), '문');
 });
@@ -73,4 +80,27 @@ test('업체가 모양 탭을 누르면 금액이 배율 비로 바뀐다 (손 �
   assert.strictEqual(민자.인건비표시금액, 400000);
   const 손 = Object.assign({}, 줄, { 난이도: 1.7, 표시금액: 850000 });
   assert.strictEqual(S.비곱한줄(손, S.금액비(손, '민자')).표시금액, 500000);
+});
+
+test('문 모양 12가지 그림 · 판넬문 MDF 막기 (12/13)', () => {
+  const Q = require('../quote_shapes.js');
+  const 문 = Q.모양들('문');
+  assert.strictEqual(문.length, 12);
+  assert.strictEqual(문[0].이름, '민자');
+  문.forEach((m) => assert.ok(Q.문그림(m.이름).indexOf('<svg') === 0, m.이름 + ' 그림'));
+  assert.strictEqual(Q.기본배율('문', '사각 몰딩 판넬'), 2.0);
+  assert.strictEqual(Q.기본배율('문', '6판 판넬'), 2.0);
+  // 옛 견적의 '판넬문' 은 사각 몰딩 판넬로
+  assert.strictEqual(Q.기본배율('문', '판넬문'), 2.0);
+  assert.ok(Q.MDF가능('문', '6판 판넬'));
+  assert.ok(!Q.MDF가능('문', '세로홈'));
+  assert.ok(!Q.MDF가능('가구', '판넬'));
+  assert.strictEqual(Q.MDF단계그림('사각 몰딩 판넬').length, 3);
+  assert.strictEqual(Q.MDF단계그림('민자').length, 0);
+  assert.ok(Q.근거글('6판 판넬', 2, '문', '민자', true).indexOf('MDF') > 0);
+  assert.strictEqual(Q.근거글('세로홈', 1.5, '문', '민자', true), '세로홈 문 기준 · 민자보다 시공 시간 1.5배');
+  // MDF 막기도 같은 문에 같이 깔린다
+  const 선택 = { a: { 난이도: 2, 모양: '6판 판넬', MDF: true }, b: { 난이도: 1 } };
+  Q.같은분류에깔기(선택, (id) => ({ a: '방1문', b: '욕실문' }[id]), 'a', '6판 판넬', true);
+  assert.deepStrictEqual(선택.b, { 난이도: 2, 모양: '6판 판넬', MDF: true });
 });

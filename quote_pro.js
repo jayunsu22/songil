@@ -436,6 +436,24 @@ function buildItem(item, 구역) {
       '<option value="' + esc(m.이름) + '">' + esc(m.이름) + ' ×' + QuoteShapes.배율글(m.배율) + '</option>').join('');
     body.appendChild(모양칸);
   }
+  // 🚪 문은 그림 12가지에서 고른다 (12/13 사장님: 사진은 각도가 달라 그림이 정확). 고르면 숨긴 모양칸을 바꿔 아래 change 가 그대로 돈다
+  let 모양그림 = null;
+  if (모양분류 === '문' && window.ShapePick) {
+    모양칸.hidden = true;
+    모양그림 = document.createElement('button');
+    모양그림.type = 'button';
+    모양그림.className = 'spk-btn';
+    모양그림.addEventListener('click', () => {
+      const s = state.선택[item.체크_ID];
+      if (!s) return;
+      ShapePick.열기({ 모양: s.모양, mdf: s.MDF, 고름: (m, mdf) => {
+        if (mdf) s.MDF = true; else delete s.MDF;
+        모양칸.value = m;
+        모양칸.dispatchEvent(new Event('change'));
+      } });
+    });
+    body.insertBefore(모양그림, 모양칸);
+  }
   body.appendChild(diff);
 
   // 기본 설명이 이번 건과 안 맞을 때가 있다(방화문 '보이는면만' 같은 것).
@@ -460,7 +478,7 @@ function buildItem(item, 구역) {
 
   box.appendChild(body);
 
-  const row = { item: item, box: box, head: head, body: body, diff: diff, shape: 모양칸, kind: 종류, half: 반창칸 && 반창칸.querySelector('input'),
+  const row = { item: item, box: box, head: head, body: body, diff: diff, shape: 모양칸, shapePic: 모양그림, kind: 종류, half: 반창칸 && 반창칸.querySelector('input'),
                 cb: head.querySelector('input'), amt: head.querySelector('.i-amt'),
                 num: body.querySelector('.qnum'), descBtn: 설명버튼, photoHead: 머리사진버튼,
                 req: head.querySelector('.i-req') };
@@ -516,9 +534,10 @@ function buildItem(item, 구역) {
         delete s.모양;
         s.난이도 = 1;
       }
+      if (!QuoteShapes.MDF가능(모양분류, s.모양)) delete s.MDF;
       syncRow(row);
-      // 처음 고른 문 모양을 아직 모양을 안 고른 다른 문 품목에도 기본으로 깐다
-      const 따라 = QuoteShapes.같은분류에깔기(state.선택, (id) => (ROWS.get(id) ? ROWS.get(id).item.표시_품목명 : ''), item.체크_ID, s.모양);
+      // 처음 고른 문 모양을 아직 모양을 안 고른 다른 문 품목에도 기본으로 깐다 (판넬문 MDF 막기도 같이)
+      const 따라 = QuoteShapes.같은분류에깔기(state.선택, (id) => (ROWS.get(id) ? ROWS.get(id).item.표시_품목명 : ''), item.체크_ID, s.모양, s.MDF);
       따라.forEach((id) => syncRow(ROWS.get(id)));
       if (따라.length) toast('다른 ' + QuoteShapes.분류글(모양분류) + ' ' + 따라.length + '개에도 ' + s.모양 + ' 모양을 넣었어요');
       refresh();
@@ -724,7 +743,8 @@ function syncRow(row) {
   if (s) {
     if (row.num) row.num.value = s.수량;
     row.diff.value = String(s.난이도 || 1);
-    if (row.shape) row.shape.value = s.모양 || '';
+    if (row.shape) row.shape.value = s.모양 ? QuoteShapes.지금이름(QuoteShapes.분류(row.item.표시_품목명), s.모양) : '';
+    if (row.shapePic) { row.shapePic.innerHTML = ShapePick.버튼글(s.모양, s.MDF); row.shapePic.classList.toggle('empty', !s.모양); }
     if (row.kind) row.kind.value = String(s.옵션 || 0);
     if (row.half) { row.half.checked = !!s.반창; row.half.parentNode.classList.toggle('on', !!s.반창); }
   }
@@ -885,7 +905,15 @@ function 품목줄(item, 구역, s) {
 function 모양줄(item, s) {
   const 분 = QuoteShapes.분류(item.표시_품목명);
   if (!분 || !s || !s.모양) return {};
-  return { 모양: s.모양, 모양분류: 분, 모양들: QuoteShapes.모양들(분).map((m) => ({ 이름: m.이름, 배율: m.배율 })) };
+  return Object.assign({ 모양: QuoteShapes.지금이름(분, s.모양), 모양분류: 분, 모양들: QuoteShapes.모양들(분).map((m) => ({ 이름: m.이름, 배율: m.배율 })) },
+    s.MDF && QuoteShapes.MDF가능(분, QuoteShapes.지금이름(분, s.모양)) ? { MDF: true } : {});
+}
+
+// 견적요청에서 직접 품목으로 들어온 줄의 모양 (견적요청 화면에서 고른 것)
+function 직접모양줄(c) {
+  if (!c || !c.모양 || !c.모양분류) return {};
+  return Object.assign({ 모양: c.모양, 모양분류: c.모양분류, 모양들: QuoteShapes.모양들(c.모양분류).map((m) => ({ 이름: m.이름, 배율: m.배율 })) },
+    c.MDF ? { MDF: true } : {});
 }
 
 /* 견적서에서 고객이 종류를 바꿔 볼 수 있게(샤시 단창/2중창/시스템), 발행할 때 종류가 여럿인 줄에
@@ -983,13 +1011,13 @@ function 선택품목들() {
     // 이 구역에 직접 적어 넣은 품목. 구역 순서대로 그 구역 맨 아래에 붙는다.
     // 금액은 계산하지 않고 적은 그대로 쓴다(quote_calc 의 직접금액).
     직접품목들(z.구역).forEach((c) => {
-      out.push({
+      out.push(Object.assign({
         체크_ID: c.id,
         구역: 표시구역명(z.구역),
         품목명: c.품목명,
         단위: '',
         수량: '',       // 견적서에 '1세트' 처럼 안 붙게 비워 보낸다
-        난이도: 1,
+        난이도: c.모양 ? (Number(c.난이도) || 1) : 1,   // 직접금액이라 계산엔 안 쓰고 견적서 모양 탭 금액 비에만 쓴다
         직접금액: c.금액,
         // 인건비만 보내는 견적서에서 쓴다. 나눠 적기 전 항목은 안 실린다.
         인건비: c.인건비 != null ? c.인건비 : undefined,
@@ -997,7 +1025,7 @@ function 선택품목들() {
         품목설명: c.설명 || '',
         견적기준: '',
         공통설명: '',
-      });
+      }, 직접모양줄(c)));
     });
   });
   // 부가 항목 (부자재비·퀵비·실리콘 시공비 …) — 맨 끝 '부가 항목' 구역. 금액을 안 고른 줄은 안 나간다
