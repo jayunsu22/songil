@@ -1,0 +1,200 @@
+{
+  "name": "현장관리_정산내역",
+  "nodes": [
+    {
+      "id": "w",
+      "name": "settle-history",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "7c2e9a41-5d3b-4f8e-a1c6-2b9d0e7f3a58",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Tm4pgTszEk1zUiQ8",
+          "name": "사장님 열쇠"
+        }
+      },
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "settle-history",
+        "responseMode": "responseNode",
+        "authentication": "headerAuth",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      }
+    },
+    {
+      "id": "s",
+      "name": "현장 조회",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        220,
+        0
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "J5wefJCMalpjjm3Q",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      },
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appV2Qy61YVhyRkZV",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblJfAIVyaOUdhBio",
+          "mode": "id"
+        },
+        "filterByFormula": "={{ (function () { const id = String($json.query.site || ''); return /^rec[A-Za-z0-9]{14}$/.test(id) ? \"RECORD_ID() = '\" + id + \"'\" : 'FALSE()'; })() }}",
+        "returnAll": true,
+        "options": {
+          "fields": [
+            "현장명",
+            "정산견적"
+          ]
+        }
+      }
+    },
+    {
+      "id": "q",
+      "name": "정산견적 조회",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        440,
+        0
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "J5wefJCMalpjjm3Q",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      },
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appV2Qy61YVhyRkZV",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblx0TAdgkepUdiTz",
+          "mode": "id"
+        },
+        "filterByFormula": "={{ (function () { const s = $('현장 조회').first().json || {}; const f = s.fields || s; const ids = (Array.isArray(f['정산견적']) ? f['정산견적'] : []).map(x => typeof x === 'object' ? x.id : x).filter(x => /^rec[A-Za-z0-9]+$/.test(x)); return ids.length ? 'OR(' + ids.map(i => \"RECORD_ID() = '\" + i + \"'\").join(', ') + ')' : 'FALSE()'; })() }}",
+        "returnAll": true,
+        "options": {
+          "fields": [
+            "견적코드",
+            "발행일시",
+            "총액",
+            "스냅샷",
+            "부가세_별도표기",
+            "메모"
+          ]
+        }
+      }
+    },
+    {
+      "id": "c",
+      "name": "정리",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 거래처별 현장관리 › 메모·후기 › 정산 내역 (2026-10-26).\n// 여러 날에 걸쳐 중간중간 발행한 정산견적을 날짜순으로 묶어 돌려준다 (금액은 발행 때 스냅샷 그대로)\nconst F = (r) => (r && r.fields) ? Object.assign({ id: r.id }, r.fields) : (r || {});\nconst site = F($('현장 조회').first().json || {});\nconst rows = $('정산견적 조회').all().map(i => F(i.json)).filter(r => r && r['견적코드']);\nconst n = (v) => Math.round(Number(v) || 0);\nconst list = rows.map(r => {\n  let s = {};\n  try { s = typeof r['스냅샷'] === 'string' ? JSON.parse(r['스냅샷']) : (r['스냅샷'] || {}); } catch (e) { s = {}; }\n  const 합 = s.합계 || {}, 인 = s.인건비 || {};\n  return {\n    // 방식: 품목 견적 / 품수 견적 — 관리자 앱 견적서 고르기 창에 구분을 띄운다 (2026-11-16)\n    방식: s.방식 === '품목' ? '품목' : '품수',\n    코드: r['견적코드'], 발행일시: r['발행일시'] || '', 총액: n(r['총액'] != null ? r['총액'] : 합.총액),\n    부가세별도: !!r['부가세_별도표기'], 메모: r['메모'] || '',\n    품수: Number(인.품수) || 0, 인건비: n(합.인건비 != null ? 합.인건비 : 인.금액), 자재비: n(합.자재비) + n(합.직접비),\n    추가: n(합.추가), 업체청구: n(합.업체청구), 부가: n(합.부가), 미수금: n(합.미수금), 시공대금: n(합.시공대금),\n    // 품목 견적(11/12~)은 품목이 s.시공품목 에 — 빠지면 품목이 비어 '고친 전' 을 총액으로만 가려 고친 판이 둘 다 합계에 들어갔다 (11/14)\n    품목: (s.품목 || []).concat(s.시공품목 || []).map(p => ((p.구역 && p.구역 !== '직접 추가') ? p.구역 + ' ' : '') + (p.품목명 || '')).filter(Boolean),\n    추가작업: (s.추가작업 || []).map(a => ({ 품목명: a.품목명, 구분: a.구분, 청구: a.청구, 금액: n(a.금액) })),\n    부가내역: (s.부가 || []).map(e => ({ 항목명: e.항목명, 금액: n(e.금액), 비고: e.비고 || '' })),\n  };\n}).sort((a, b) => String(a.발행일시).localeCompare(String(b.발행일시)));\nreturn [{ json: { 현장ID: site.id || '', 현장명: site['현장명'] || '', 정산: list } }];"
+      }
+    },
+    {
+      "id": "r",
+      "name": "응답",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "settle-history": {
+      "main": [
+        [
+          {
+            "node": "현장 조회",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "현장 조회": {
+      "main": [
+        [
+          {
+            "node": "정산견적 조회",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "정산견적 조회": {
+      "main": [
+        [
+          {
+            "node": "정리",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "정리": {
+      "main": [
+        [
+          {
+            "node": "응답",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

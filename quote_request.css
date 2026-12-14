@@ -350,3 +350,6 @@ body.pq-open { overflow: hidden; }
 .rs-btns button { flex: 1; min-height: 50px; border-radius: 12px; border: 1px solid var(--line); background: #fff; font-weight: 800; font-size: 15px; }
 .rs-btns button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .rs-btns button:disabled { opacity: .45; }
+/* 🪟 모양 (2026-12-13) - 난이도 앞. 줄이 좁으면 필름 계산 글이 아래로 내려간다 */
+.req-two:has(.req-shape) { flex-wrap: wrap; }
+.req-shape { flex: 0 0 132px !important; border-color: var(--accent) !important; color: var(--accent) !important; font-weight: 800; }

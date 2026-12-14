@@ -418,6 +418,9 @@ body.view { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); backg
 .v-next { display: flex; gap: 10px; align-items: center; margin: 12px 12px 0; padding: 13px 14px; border-radius: 14px; background: #1e3a5f; color: #fff; }
 .v-next > div { flex: 1; }
 .v-next b { display: block; font-size: 14.5px; }
+.v-new { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #16a34a; color: #fff; font-size: 11.5px; font-weight: 800; vertical-align: 1px; }
+.v-new::before { content: '✨ '; }
+.v-next .v-next-t { font-weight: 600; font-size: 12.5px; color: #cbd5e1; }
 .v-next small { font-size: 12.5px; color: #cbd5e1; }
 .v-next a { flex: 0 0 auto; background: #fff; color: #1e3a5f; font-weight: 800; font-size: 13.5px; padding: 9px 12px; border-radius: 10px; text-decoration: none; }
 .v-head.stale { opacity: .6; }
@@ -479,3 +482,35 @@ body.view { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); backg
 .v-pins { display: inline-flex; gap: 3px; margin-right: 6px; vertical-align: 1px; }
 .v-pins i { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px;
   background: #2563eb; color: #fff; font-style: normal; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* 🚪 문 모양 (민자/판넬문/세로홈, 2026-12-13): 탭은 종류 탭(.v-seg)과 같고, 근거 글·사진 보내기는 그 아래 */
+.v-shapeb {
+  flex: 1 1 0; min-width: 0;
+  padding: 9px 4px 7px;
+  border: 0; border-radius: 9px; background: transparent;
+  color: #7a6a55; font-size: 14px; font-weight: 700; font-family: inherit;
+  cursor: pointer; transition: background .15s, box-shadow .15s;
+}
+.v-shapeb small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 600; color: #a3937c; font-variant-numeric: tabular-nums; }
+.v-shapeb.on { background: #fff; color: #4a3416; box-shadow: 0 1px 3px rgba(60, 40, 15, .15); }
+.v-shapeb.on small { color: #9c6f2e; }
+.v-shapewhy { margin-top: 10px; padding: 10px 12px; background: #fbf6ee; border-radius: 10px; font-size: 13.5px; line-height: 1.5; color: #4a3416; }
+.v-shapewhy b { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 6px; background: #f3e6d1; color: #7a5a2f; font-size: 11.5px; }
+.v-shapewhy small { display: block; margin-top: 2px; color: #7a6a55; font-size: 12px; }
+.v-shapeask {
+  display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 10px;
+  border: 1px solid #c9b18d; border-radius: 10px; background: #fff;
+  color: #5c4220; font-size: 14px; font-weight: 700; text-decoration: none;
+}
+
+/* 🚪 문 모양 그림 + 판넬문 MDF 막기 (12/13) */
+.v-shapewhy.pic { display: flex; gap: 10px; align-items: center; }
+.v-shapepic { flex: none; display: flex; }
+.v-mdf { margin-top: 8px; padding: 10px 12px; border: 1px solid #efe3cf; border-radius: 10px; background: #fff; font-size: 13px; color: #4a3416; }
+.v-mdf > b, .v-mdf summary { font-size: 13px; font-weight: 700; cursor: pointer; }
+.v-mdf p { margin: 6px 0 0; font-size: 12.5px; color: #7a6a55; }
+.v-mdfsteps { display: flex; align-items: center; justify-content: space-between; gap: 2px; margin-top: 8px; }
+.v-mdfsteps > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11.5px; font-weight: 700; }
+.v-mdfsteps i { font-style: normal; color: #9c6f2e; font-weight: 700; font-size: 18px; }
+/* 견적기준 표시 아래 줄에 설명 (12/13 사장님) */
+.v-shapewhy span { display: block; margin-top: 4px; }

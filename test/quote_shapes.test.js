@@ -1,0 +1,106 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const S = require('../quote_shapes.js');
+
+test('문 품목만 문 분류', () => {
+  ['방문', '방1문+틀', '화장실문', '현관문', '중문', '세탁실문', '실외기실문', '방화문', '문+틀'].forEach((n) => assert.strictEqual(S.분류(n), '문', n));
+  ['중문틀', '문틀', '문틀만 시공', '붙박이장틀', '신발장틀', '냉장고장틀', '세면대장', '침대 프레임'].forEach((n) => assert.strictEqual(S.분류(n), '기타', n));
+  ['몰딩', '크라운몰딩', '걸레받이', '몰딩 (실측)'].forEach((n) => assert.strictEqual(S.분류(n), '몰딩', n));
+  ['아트월', '가벽', '웨인스코팅', '중간알판', '등박스', '아치'].forEach((n) => assert.strictEqual(S.분류(n), '벽', n));
+  assert.strictEqual(S.분류('터닝도어'), '문');
+  // 관리자 앱 실제 품목 이름들 (test/fixtures/admin_items_sample.json)
+  const 기대 = { '방2문+틀': '문', '현관중문': '문', '거실베란다문': '문', '2층 출입문': '문', '아치문': '문', '현관방화문': '문',
+    '방1아치문틀': '기타', '2층 방1 문틀': '기타', '거실프레임': '기타', '방1침대프레임': '기타',
+    '거실샤시1': '샤시', '거실화장실샤시': '샤시', '방1몰딩': '몰딩', '주방걸레받이': '몰딩',
+    '신발장1': '가구', '방1드레스룸수납장': '가구', '냉장고장': '가구', '싱크대': '싱크대', '거실 세탁실 싱크대': '싱크대', '화장대': '화장대',
+    '주방중간알판': '벽', '방1가벽': '벽', '방1파티션': '벽', '방1등박스': '벽', '방2웨인스코팅': '벽', '아트월': '벽', 'tv 박스': '벽' };
+  Object.keys(기대).forEach((n) => assert.strictEqual(S.분류(n), 기대[n], n));
+  assert.strictEqual(S.분류(''), '');
+  assert.strictEqual(S.분류('방문+틀 (문짝만 시공)'), '문');
+});
+
+test('가구·싱크대·화장대·샤시 분류', () => {
+  ['붙박이장', '신발장', '신발장문짝', '수납장', '냉장고장문짝', '붙박이장문짝'].forEach((n) => assert.strictEqual(S.분류(n), '가구', n));
+  ['싱크대', '싱크대 상부장', '싱크대 하부장'].forEach((n) => assert.strictEqual(S.분류(n), '싱크대', n));
+  assert.strictEqual(S.분류('화장대'), '화장대');
+  ['샤시1 (샤시(단창))', '시스템샤시', '상가샤시(한쪽시공)', '샤시(2중창)'].forEach((n) => assert.strictEqual(S.분류(n), '샤시', n));
+  assert.strictEqual(S.기본배율('싱크대', '손잡이홈'), 1.2);
+  assert.strictEqual(S.기본배율('샤시', '격자창'), 1.5);
+  assert.strictEqual(S.근거글('세로홈', 1.5, '싱크대', '민자'), '세로홈 싱크대 기준 · 민자보다 시공 시간 1.5배');
+  assert.strictEqual(S.근거글('격자창', 1.5, '샤시', '일반'), '격자창 샤시 기준 · 일반보다 시공 시간 1.5배');
+});
+
+test('깔기는 같은 분류끼리만', () => {
+  const 이름 = { a: '싱크대 상부장', b: '싱크대 하부장', c: '방문', d: '붙박이장' };
+  const 선택 = { a: { 난이도: 1 }, b: { 난이도: 1 }, c: { 난이도: 1 }, d: { 난이도: 1 } };
+  선택.a.모양 = '판넬'; 선택.a.난이도 = 1.3;
+  assert.deepStrictEqual(S.같은분류에깔기(선택, (id) => 이름[id], 'a', '판넬'), ['b']);
+  assert.strictEqual(선택.c.모양, undefined);
+  assert.strictEqual(선택.d.모양, undefined);
+});
+
+test('기본 배율과 근거 글', () => {
+  assert.strictEqual(S.기본배율('문', '세로홈'), 1.5);
+  assert.strictEqual(S.기본배율('문', '없는모양'), 1);
+  assert.strictEqual(S.근거글('세로홈', 1.7), '세로홈 문 기준 · 민자보다 시공 시간 1.7배');
+  assert.strictEqual(S.근거글('민자', 1), '민자 문 기준');
+});
+
+test('처음 고른 문 모양을 모양 없는 다른 문에 깐다 (고정 금액·다른 분류·이미 고른 것은 그대로)', () => {
+  const 이름 = { a: '방문', b: '화장실문', c: '현관문', d: '싱크대', e: '중문' };  // d 는 싱크대라 안 깔린다
+  const 선택 = { a: { 모양: '세로홈', 난이도: 1.5 }, b: { 난이도: 1 }, c: { 난이도: 1, 고정: { 금액: 1 } }, d: { 난이도: 1 }, e: { 모양: '민자', 난이도: 1 } };
+  const 바뀐 = S.같은분류에깔기(선택, (id) => 이름[id], 'a', '세로홈');
+  assert.deepStrictEqual(바뀐, ['b']);
+  assert.strictEqual(선택.b.모양, '세로홈');
+  assert.strictEqual(선택.b.난이도, 1.5);
+  assert.strictEqual(선택.c.모양, undefined);
+  assert.strictEqual(선택.d.모양, undefined);
+  assert.strictEqual(선택.e.모양, '민자');
+});
+
+test('근거 사진: 자기 사진 먼저, 없으면 같은 모양 문 사진', () => {
+  const 줄들 = [
+    { 체크_ID: 'a', 품목명: '방문', 모양: '세로홈' },
+    { 체크_ID: 'b', 품목명: '화장실문', 모양: '세로홈' },
+    { 체크_ID: 'c', 품목명: '현관문', 모양: '민자' },
+  ];
+  const 있음 = (id) => id === 'a';
+  assert.strictEqual(S.근거사진ID(줄들, 줄들[0], 있음), 'a');
+  assert.strictEqual(S.근거사진ID(줄들, 줄들[1], 있음), 'a');
+  assert.strictEqual(S.근거사진ID(줄들, 줄들[2], 있음), '');
+});
+
+test('업체가 모양 탭을 누르면 금액이 배율 비로 바뀐다 (손 조정한 배율 기준)', () => {
+  const 줄 = { 모양: '세로홈', 난이도: 1.5, 표시금액: 750000, 인건비표시금액: 600000,
+    모양들: [{ 이름: '민자', 배율: 1 }, { 이름: '판넬문', 배율: 1.3 }, { 이름: '세로홈', 배율: 1.5 }] };
+  assert.strictEqual(S.금액비(줄, '세로홈'), 1);
+  assert.strictEqual(S.금액비(줄, undefined), 1);
+  const 민자 = S.비곱한줄(줄, S.금액비(줄, '민자'));
+  assert.strictEqual(민자.표시금액, 500000);
+  assert.strictEqual(민자.인건비표시금액, 400000);
+  const 손 = Object.assign({}, 줄, { 난이도: 1.7, 표시금액: 850000 });
+  assert.strictEqual(S.비곱한줄(손, S.금액비(손, '민자')).표시금액, 500000);
+});
+
+test('문 모양 12가지 그림 · 판넬문 MDF 막기 (12/13)', () => {
+  const Q = require('../quote_shapes.js');
+  const 문 = Q.모양들('문');
+  assert.strictEqual(문.length, 12);
+  assert.strictEqual(문[0].이름, '민자');
+  문.forEach((m) => assert.ok(Q.문그림(m.이름).indexOf('<svg') === 0, m.이름 + ' 그림'));
+  assert.strictEqual(Q.기본배율('문', '사각 몰딩 판넬'), 2.0);
+  assert.strictEqual(Q.기본배율('문', '6판 판넬'), 2.0);
+  // 옛 견적의 '판넬문' 은 사각 몰딩 판넬로
+  assert.strictEqual(Q.기본배율('문', '판넬문'), 2.0);
+  assert.ok(Q.MDF가능('문', '6판 판넬'));
+  assert.ok(!Q.MDF가능('문', '세로홈'));
+  assert.ok(!Q.MDF가능('가구', '판넬'));
+  assert.strictEqual(Q.MDF단계그림('사각 몰딩 판넬').length, 3);
+  assert.strictEqual(Q.MDF단계그림('민자').length, 0);
+  assert.ok(Q.근거글('6판 판넬', 2, '문', '민자', true).indexOf('MDF') > 0);
+  assert.strictEqual(Q.근거글('세로홈', 1.5, '문', '민자', true), '세로홈 문 기준 · 민자보다 시공 시간 1.5배');
+  // MDF 막기도 같은 문에 같이 깔린다
+  const 선택 = { a: { 난이도: 2, 모양: '6판 판넬', MDF: true }, b: { 난이도: 1 } };
+  Q.같은분류에깔기(선택, (id) => ({ a: '방1문', b: '욕실문' }[id]), 'a', '6판 판넬', true);
+  assert.deepStrictEqual(선택.b, { 난이도: 2, 모양: '6판 판넬', MDF: true });
+});

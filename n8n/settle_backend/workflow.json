@@ -1,0 +1,830 @@
+{
+  "name": "정산견적_백엔드",
+  "nodes": [
+    {
+      "id": "m-wh",
+      "name": "settle-master",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "5e1c2a10-7d4b-4c7e-9a11-settlemaster1",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Tm4pgTszEk1zUiQ8",
+          "name": "사장님 열쇠"
+        }
+      },
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "settle-master",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        },
+        "authentication": "headerAuth"
+      }
+    },
+    {
+      "id": "m-site",
+      "name": "M 현장 조회",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        220,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "J5wefJCMalpjjm3Q",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      },
+      "parameters": {
+        "operation": "get",
+        "base": {
+          "__rl": true,
+          "value": "appV2Qy61YVhyRkZV",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblJfAIVyaOUdhBio",
+          "mode": "id"
+        },
+        "id": "={{ /^rec[A-Za-z0-9]{14}$/.test(String($json.query && $json.query.site || '')) ? $json.query.site : 'recINVALID0000000' }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "m-tasks",
+      "name": "M 작업목록 조회",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        440,
+        0
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "J5wefJCMalpjjm3Q",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      },
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appV2Qy61YVhyRkZV",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblj2GWegEvPHICsb",
+          "mode": "id"
+        },
+        "filterByFormula": "={{ (() => { const s = $('M 현장 조회').first().json || {}; const f = s.fields || s; const ids = Array.isArray(f.작업목록) ? f.작업목록 : []; return ids.length ? 'OR(' + ids.map(i => \"RECORD_ID()='\" + i + \"'\").join(',') + ')' : 'FALSE()'; })() }}",
+        "returnAll": true,
+        "options": {
+          "fields": [
+            "시공품목",
+            "밑작업완료",
+            "시공완료",
+            "작업우선순위",
+            "추가구분",
+            "원품목",
+            "청구",
+            "청구처",
+            "추가메모",
+            "추가금액",
+            "추가수량",
+            "추가일자"
+          ]
+        }
+      }
+    },
+    {
+      "id": "m-items",
+      "name": "M 시공품목 조회",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        660,
+        0
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "J5wefJCMalpjjm3Q",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      },
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appV2Qy61YVhyRkZV",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblMtHcdFKtyWOhn3",
+          "mode": "id"
+        },
+        "returnAll": true,
+        "options": {
+          "fields": [
+            "품목명",
+            "구역",
+            "우선순위",
+            "자재소모량",
+            "길이입력",
+            "작업방식",
+            "카테고리"
+          ]
+        }
+      }
+    },
+    {
+      "id": "m-price",
+      "name": "M 단가표 조회",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        880,
+        0
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "J5wefJCMalpjjm3Q",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      },
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appV2Qy61YVhyRkZV",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblK8iuAM1tx9pXut",
+          "mode": "id"
+        },
+        "returnAll": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "m-co",
+      "name": "M 회사정보 조회",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        1100,
+        0
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "J5wefJCMalpjjm3Q",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      },
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appV2Qy61YVhyRkZV",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblLVFq8PQvQfEebJ",
+          "mode": "id"
+        },
+        "returnAll": false,
+        "limit": 1,
+        "options": {
+          "fields": [
+            "업체명",
+            "대표전화",
+            "홈페이지주소"
+          ]
+        }
+      }
+    },
+    {
+      "id": "m-code",
+      "name": "M 응답조립",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 앞의 조회 5개를 모아 정산견적 작성 화면용 JSON 하나로 만든다.\n// 노드를 직렬로 이은 이유: 사이드 브랜치로 빼놓고 $()로 참조하면 그 브랜치가\n// 실행되지 않아 조용히 빈 값이 된다(현장견적_마스터조회와 같은 이유).\nconst F = (r) => (r && r.fields) ? Object.assign({ id: r.id }, r.fields) : (r || {});\nconst rows = (name) => $(name).all().map(i => F(i.json)).filter(r => r && Object.keys(r).some(k => k !== 'id'));\n\nconst site = F($('M 현장 조회').first().json || {});\nif (!site.현장명 || site.error) {\n  return [{ json: { error: '현장을 찾을 수 없습니다. 관리자 앱의 현장 카드에서 다시 열어 주세요.' } }];\n}\n\n// 뒷정리('한번에' 품목: 현장정리·붓 세척·짐정리)는 시공이 아니라 견적 줄에서 뺀다.\n// 안 빼면 작업목록에 있는 것이라 체크된 채로 견적 줄이 된다.\nconst 뒷정리 = new Set(rows('M 시공품목 조회').filter(r => r.작업방식 === '한번에').map(r => r.품목명));\n\nconst 작업목록 = rows('M 작업목록 조회')\n  .filter(r => r.시공품목 && !뒷정리.has(r.시공품목))\n  .map(r => {\n    const o = { id: r.id, 시공품목: r.시공품목, 밑작업완료: !!r.밑작업완료, 시공완료: !!r.시공완료, 작업우선순위: r.작업우선순위 ?? null };\n    // 추가작업 (2026-10-26): 계획 밖의 재시공·AS·추가요청. 정산견적이 '추가 작업' 칸에 따로 보여준다\n    if (r.추가구분) Object.assign(o, { 추가구분: r.추가구분, 원품목: r.원품목 || '', 청구: r.청구 || '고객청구', 청구처: r.청구처 || '',\n      추가메모: r.추가메모 || '', 추가금액: r.추가금액 ?? 0, 추가수량: r.추가수량 ?? null, 추가일자: r.추가일자 || '' });\n    return o;\n  });\n\nconst 시공품목 = rows('M 시공품목 조회')\n  .filter(r => r.품목명 && !뒷정리.has(r.품목명))\n  .map(r => ({ id: r.id, 품목명: r.품목명, 구역: r.구역 || '기타', 우선순위: r.우선순위 ?? 999,\n               자재소모량: (typeof r.자재소모량 === 'number') ? r.자재소모량 : null, 길이입력: !!r.길이입력,\n               카테고리: r.카테고리 || '' }));   // 문+틀 시공 범위(양쪽면·한쪽면…) 고르기용 (2026-10-15)\n\nconst 단가표 = rows('M 단가표 조회')\n  .filter(r => r.항목명)\n  .map(r => ({ id: r.id, 항목명: r.항목명, 구분: r.구분 || '', 단가: r.단가 || 0, 순서: r.순서 ?? 999, 사용여부: !!r.사용여부 }))\n  .sort((a, b) => a.순서 - b.순서);\n\nconst co = rows('M 회사정보 조회')[0] || {};\n\nreturn [{ json: {\n  현장: { id: site.id, 현장명: site.현장명, 시공일자: site.시공일자 || '' },\n  작업목록, 시공품목, 단가표,\n  회사정보: { 업체명: co.업체명 || '섬세한손길', 대표전화: co.대표전화 || '', 홈페이지주소: co.홈페이지주소 || '' },\n} }];"
+      }
+    },
+    {
+      "id": "m-resp",
+      "name": "Respond (master)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "p-wh",
+      "name": "settle-publish",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "5e1c2a10-7d4b-4c7e-9a11-settlepublish",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Tm4pgTszEk1zUiQ8",
+          "name": "사장님 열쇠"
+        }
+      },
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "settle-publish",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        },
+        "authentication": "headerAuth"
+      }
+    },
+    {
+      "id": "p-prep",
+      "name": "P 저장준비",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const b = $input.first().json.body || $input.first().json;\n\n// 견적코드는 추측 불가능해야 한다. 순번을 쓰면 남의 견적서가 주소만 바꿔서 열린다.\n// 혼동되는 글자(0/O, 1/I/l)를 뺀 31자에서 8자 (현장견적_발행과 같은 방식).\nconst AB = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';\nconst code = Array.from({ length: 8 }, () => AB[Math.floor(Math.random() * AB.length)]).join('');\n\nconst 현장ID = String(b.현장ID || '');\nconst out = {\n  견적코드: code,\n  현장명: String(b.현장명 || '').trim(),\n  발행일시: new Date().toISOString(),   // 서버 시각. 폰 시계가 틀어져 있을 수 있다\n  스냅샷: JSON.stringify(b.스냅샷 || {}),\n  총액: Math.round(Number(b.총액) || 0),\n  부가세_별도표기: b.부가세_별도표기 !== false,\n  메모: String(b.메모 || '').trim(),\n};\n// 링크 필드는 배열이어야 한다. 형식이 아니면 아예 빼서 저장 자체는 되게 한다.\nif (/^rec[A-Za-z0-9]{14}$/.test(현장ID)) out.현장 = [현장ID];\n\nreturn [{ json: out }];"
+      }
+    },
+    {
+      "id": "p-save",
+      "name": "P 정산견적 저장",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "J5wefJCMalpjjm3Q",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      },
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appV2Qy61YVhyRkZV",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblx0TAdgkepUdiTz",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "p-code",
+      "name": "P 응답",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 저장준비에서 만든 코드를 그대로 돌려준다 (Airtable 응답 모양은 노드 버전마다 달라 안 믿는다)\nconst p = $('P 저장준비').first().json;\nreturn [{ json: { success: true, 견적코드: p.견적코드 } }];"
+      }
+    },
+    {
+      "id": "p-resp",
+      "name": "Respond (publish)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "q-wh",
+      "name": "settle-quote",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        600
+      ],
+      "webhookId": "5e1c2a10-7d4b-4c7e-9a11-settlequote01",
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "settle-quote",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      }
+    },
+    {
+      "id": "q-find",
+      "name": "Q 정산견적 조회",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        220,
+        600
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "J5wefJCMalpjjm3Q",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      },
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appV2Qy61YVhyRkZV",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblx0TAdgkepUdiTz",
+          "mode": "id"
+        },
+        "filterByFormula": "={{ \"{견적코드}='\" + String($json.query && $json.query.id || '').replace(/[^A-Za-z0-9]/g, '') + \"'\" }}",
+        "returnAll": false,
+        "limit": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "q-co",
+      "name": "Q 회사정보 조회",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        440,
+        600
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "J5wefJCMalpjjm3Q",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      },
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appV2Qy61YVhyRkZV",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblLVFq8PQvQfEebJ",
+          "mode": "id"
+        },
+        "returnAll": false,
+        "limit": 1,
+        "options": {
+          "fields": [
+            "업체명",
+            "대표전화",
+            "홈페이지주소"
+          ]
+        }
+      }
+    },
+    {
+      "id": "q-code",
+      "name": "Q 응답조립",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        600
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const F = (r) => (r && r.fields) ? Object.assign({ id: r.id }, r.fields) : (r || {});\nconst q = F($('Q 정산견적 조회').first().json || {});\nif (!q.견적코드) return [{ json: { error: 'not found' } }];\n\nlet 스냅샷 = {};\ntry { 스냅샷 = JSON.parse(q.스냅샷 || '{}'); } catch (e) { 스냅샷 = {}; }\n\nconst co = F(($('Q 회사정보 조회').first() || { json: {} }).json || {});\n\n// 현장 링크 필드에서 현장 레코드ID 를 꺼낸다 - 견적서에 시공사진 갤러리(/g/<ID>) 버튼을 붙이기 위함.\n// Airtable 링크 필드는 보통 ['rec…'] 이지만 [{id:'rec…'}] 로 오는 경로도 있어 둘 다 받는다.\nconst 링크 = Array.isArray(q.현장) ? q.현장[0] : null;\nconst 현장ID = (링크 && typeof 링크 === 'object') ? (링크.id || '') : String(링크 || '');\n\nreturn [{ json: {\n  견적코드: q.견적코드,\n  현장ID: /^rec[A-Za-z0-9]{14}$/.test(현장ID) ? 현장ID : '',\n  현장명: q.현장명 || '',\n  발행일시: q.발행일시 || '',\n  스냅샷,\n  총액: q.총액 || 0,\n  부가세_별도표기: !!q.부가세_별도표기,\n  메모: q.메모 || '',\n  회사정보: { 업체명: co.업체명 || '섬세한손길', 대표전화: co.대표전화 || '', 홈페이지주소: co.홈페이지주소 || '' },\n} }];"
+      }
+    },
+    {
+      "id": "q-resp",
+      "name": "Respond (quote)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        880,
+        600
+      ],
+      "parameters": {
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "s-wh",
+      "name": "settle-settings",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        900
+      ],
+      "webhookId": "5e1c2a10-7d4b-4c7e-9a11-settlesetting",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Tm4pgTszEk1zUiQ8",
+          "name": "사장님 열쇠"
+        }
+      },
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "settle-settings",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        },
+        "authentication": "headerAuth"
+      }
+    },
+    {
+      "id": "s-prep",
+      "name": "S 요청 정리",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        900
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 설정 저장 요청을 Airtable REST 호출 목록으로 바꾼다. 갈래(Switch)를 안 쓰고 한 줄로 흐르게\n// 하려는 것 - 갈래마다 Respond를 두면 첫 갈래만 응답하고, 안 실행된 갈래를 $()로 참조하면 빈 값이 된다.\nconst b = $input.first().json.body || $input.first().json;\nconst BASE = 'appV2Qy61YVhyRkZV';\nconst A = 'https://api.airtable.com/v0/' + BASE + '/';\nconst T = { 단가표: 'tblK8iuAM1tx9pXut', 시공품목: 'tblMtHcdFKtyWOhn3', 회사정보: 'tblLVFq8PQvQfEebJ' };\nconst chunk = (arr, n) => { const out = []; for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out; };\nconst isRec = (id) => /^rec[A-Za-z0-9]{14}$/.test(String(id || ''));\nconst num = (v, d) => (v === '' || v == null || isNaN(Number(v))) ? d : Number(v);\n\nconst 단가필드 = (r) => {\n  const f = {};\n  if (r.항목명 != null) f.항목명 = String(r.항목명).trim();\n  if (r.구분 != null) f.구분 = String(r.구분);\n  if (r.단가 != null) f.단가 = Math.round(num(r.단가, 0));\n  if (r.순서 != null) f.순서 = Math.round(num(r.순서, 999));\n  if (r.사용여부 != null) f.사용여부 = !!r.사용여부;\n  return f;\n};\n\nconst reqs = [];\nconst p = b.단가표 || {};\nconst creates = (p.create || []).filter(r => r && String(r.항목명 || '').trim());\nconst updates = (p.update || []).filter(r => r && isRec(r.id));\nconst deletes = (p.delete || []).filter(isRec);\nconst items = (b.품목소모량 || []).filter(r => r && isRec(r.id));\n\nchunk(creates, 10).forEach(c => reqs.push({ method: 'POST', url: A + T.단가표,\n  body: { records: c.map(r => ({ fields: 단가필드(r) })), typecast: true } }));\nchunk(updates, 10).forEach(c => reqs.push({ method: 'PATCH', url: A + T.단가표,\n  body: { records: c.map(r => ({ id: r.id, fields: 단가필드(r) })), typecast: true } }));\nchunk(deletes, 10).forEach(c => reqs.push({ method: 'DELETE',\n  url: A + T.단가표 + '?' + c.map(id => 'records%5B%5D=' + id).join('&'), body: null }));\nchunk(items, 10).forEach(c => reqs.push({ method: 'PATCH', url: A + T.시공품목,\n  body: { records: c.map(r => ({ id: r.id, fields: {\n    자재소모량: (r.자재소모량 === '' || r.자재소모량 == null) ? null : Math.round(num(r.자재소모량, 0) * 10) / 10,\n    길이입력: !!r.길이입력 } })) } }));\n\n// 바꿀 게 하나도 없으면 무해한 GET 하나를 흘려보내 응답 노드까지 도달하게 한다\n// (Code가 0건을 내면 뒤 노드가 실행되지 않아 웹훅이 응답 없이 끝난다)\nif (!reqs.length) reqs.push({ method: 'GET', url: A + T.회사정보 + '?maxRecords=1', body: null, noop: true });\n\nreturn reqs.map(r => ({ json: r }));"
+      }
+    },
+    {
+      "id": "s-http",
+      "name": "S Airtable 호출",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        900
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "J5wefJCMalpjjm3Q",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      },
+      "parameters": {
+        "method": "={{ $json.method }}",
+        "url": "={{ $json.url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body || {} }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 250
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "s-code",
+      "name": "S 응답",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        900
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 호출 결과를 모아 하나로 응답한다. 하나라도 실패했으면 success:false 와 사유를 돌려준다 -\n// 조용히 성공으로 넘기면 화면은 저장됐다고 믿는데 에어테이블은 옛값 그대로인 사고가 난다.\nconst all = $input.all().map(i => i.json || {});\nconst errors = all.filter(r => r.error).map(r => {\n  const e = r.error;\n  return typeof e === 'string' ? e : [e.message, e.description].filter(Boolean).join(' - ') || JSON.stringify(e);\n});\nreturn [{ json: { success: errors.length === 0, count: all.length, errors } }];"
+      }
+    },
+    {
+      "id": "s-resp",
+      "name": "Respond (settings)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        880,
+        900
+      ],
+      "parameters": {
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "settle-master": {
+      "main": [
+        [
+          {
+            "node": "M 현장 조회",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "M 현장 조회": {
+      "main": [
+        [
+          {
+            "node": "M 작업목록 조회",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "M 작업목록 조회": {
+      "main": [
+        [
+          {
+            "node": "M 시공품목 조회",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "M 시공품목 조회": {
+      "main": [
+        [
+          {
+            "node": "M 단가표 조회",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "M 단가표 조회": {
+      "main": [
+        [
+          {
+            "node": "M 회사정보 조회",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "M 회사정보 조회": {
+      "main": [
+        [
+          {
+            "node": "M 응답조립",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "M 응답조립": {
+      "main": [
+        [
+          {
+            "node": "Respond (master)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "settle-publish": {
+      "main": [
+        [
+          {
+            "node": "P 저장준비",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "P 저장준비": {
+      "main": [
+        [
+          {
+            "node": "P 정산견적 저장",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "P 정산견적 저장": {
+      "main": [
+        [
+          {
+            "node": "P 응답",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "P 응답": {
+      "main": [
+        [
+          {
+            "node": "Respond (publish)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "settle-quote": {
+      "main": [
+        [
+          {
+            "node": "Q 정산견적 조회",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Q 정산견적 조회": {
+      "main": [
+        [
+          {
+            "node": "Q 회사정보 조회",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Q 회사정보 조회": {
+      "main": [
+        [
+          {
+            "node": "Q 응답조립",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Q 응답조립": {
+      "main": [
+        [
+          {
+            "node": "Respond (quote)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "settle-settings": {
+      "main": [
+        [
+          {
+            "node": "S 요청 정리",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "S 요청 정리": {
+      "main": [
+        [
+          {
+            "node": "S Airtable 호출",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "S Airtable 호출": {
+      "main": [
+        [
+          {
+            "node": "S 응답",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "S 응답": {
+      "main": [
+        [
+          {
+            "node": "Respond (settings)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

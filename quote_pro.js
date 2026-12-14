@@ -35,7 +35,8 @@ const VENDOR_KEY_LS   = 'quote_pro_vendor_key_v1';   // 현장관리 앱 백업�
 const VENDOR_CACHE_LS = 'quote_pro_vendors_v1';      // 받아둔 업체 목록 { 받은시각, 목록 }
 // 앱을 열 때 이만큼 지났으면 화면에 아무 표시 없이 최신 업체 정보로 맞춰둔다
 const 업체조용히_MS = 10 * 60 * 1000;
-const 난이도목록  = [1.0, 1.1, 1.2, 1.3, 1.5];
+// 1.4·1.6~2.0 은 모양별 난이도(quote_shapes.js, 2026-12-13)와 같이 더했다 - 세로홈 같은 손 많이 가는 문을 견적마다 조정
+const 난이도목록  = QuoteShapes.배율목록;
 // 전체조정 비율. 5% 단위는 너무 굵어서 1% 단위로 고를 수 있게 했다 (-15% ~ +15%).
 // 정수 퍼센트에서 나눠서 만든다. 0.01 을 더해 가며 만들면 부동소수점 오차로
 // -0.15000000000000002 같은 값이 나오고, 저장된 견적을 다시 열 때
@@ -153,108 +154,19 @@ function setStatus(msg, isErr) {
   el.className = isErr ? 'err' : '';
 }
 
-/* ---------- 구역별 몰딩·걸레받이 (파생 품목) ----------
-   전체공통의 평형별 몰딩·크라운몰딩·걸레받이는 집 전체 길이(30평 110m)다.
-   "안방만 걸레받이" 처럼 방 하나만 요구하는 경우가 있어 거실·방1~방5 에
-   같은 품목을 나눠 넣는다. 거실이 전체의 50%, 나머지 50% 를 방 개수로 나눈다.
-
-   에어테이블에 72개 행을 더 만드는 대신 여기서 만든다. 단가는 전체공통 것을
-   그대로 쓰므로 에어테이블에서 단가를 바꾸면 같이 바뀌고, 나누는 비율만 코드다.
+/* ---------- 구역별 몰딩·걸레받이 · 도면 품목 · 시스템 2중창 · 반창 ----------
+   계산은 quote_zones.js (QuoteZones) — 테스트 test/quote_zones.test.js.
    MASTER 에 붙이되 저장(캐시)하지는 않는다 - 다시 만들면 되고, 저장하면
    방 개수를 바꿨을 때 옛 길이가 남는다. */
-const 파생구역 = ['거실', '방1', '방2', '방3', '방4', '방5'];
-const 파생대상 = ['몰딩', '크라운몰딩', '걸레받이'];
-
-function 방개수() {
-  const n = parseInt(state.방수, 10);
-  return (n >= 1 && n <= 5) ? n : 3;
-}
-
-/* 📐 도면 견적에서 그 구역에 없던 품목을 넣은 것 (2026-11-30 사장님: 방1드레스룸에도 샤시가 있다 — 구역마다 모든 품목).
-   state.도면품목 = [{ id, 구역, 기준(다른 구역의 같은 품목 체크_ID), 이름 }]. 기준 품목의 단가·종류를 그대로 쓰는 줄을 그 구역에 붙인다.
-   에어테이블은 건드리지 않고 이 견적에서만 (파생품목처럼 MASTER 에 붙이되 캐시는 안 한다) */
-function 도면품목붙이기() {
-  MASTER.zones.forEach((z) => { z.items = z.items.filter((it) => !it.도면추가); });
-  const 찾기 = {};
-  MASTER.zones.forEach((z) => z.items.forEach((it) => { 찾기[it.체크_ID] = it; }));
-  (state.도면품목 || []).forEach((d) => {
-    const z = MASTER.zones.find((x) => x.구역 === d.구역), base = 찾기[d.기준];
-    if (!z || !base) return;
-    z.items.push(Object.assign({}, base, { 체크_ID: d.id, 표시_품목명: d.이름, 품목_순서: 950, 적용평형: '공통', 도면추가: true, 파생: false, 파생기준: undefined }));
-  });
-}
-
-/* 🪟 시스템 2중창 (2026-12-01 사장님: 시스템샤시가 추워 앞에 일반샤시를 더 시공) — 방문견적에서만 (1분견적은 소비자가 보는 금액이 커져 안 넣는다).
-   샤시 종류에 '시스템 2중창' 을 더한다. 금액은 시스템샤시 단가 그대로 — 사장님이 금액을 눌러 고친다 */
-function 시스템2중창붙이기() {
-  MASTER.zones.forEach((z) => z.items.forEach((it) => {
-    const l = it.옵션들 || [];
-    const k = l.findIndex((o) => o.품목명 === '시스템샤시');
-    if (k < 0 || l.some((o) => o.품목명 === '시스템 2중창')) return;
-    l.splice(k + 1, 0, Object.assign({}, l[k], { 품목명: '시스템 2중창', 품목설명: (l[k].품목설명 || '') + '\n시스템샤시 앞에 일반샤시를 더 시공합니다 (2중창)' }));
-  }));
-}
-// 🪟 반창 샤시 (높이 1.2m 정도) — 같은 샤시 금액의 60% (12/1, 정산·방문·1분견적 모두)
-const 반창비율 = 0.6;
-function 샤시품목인가(item) { return (item.옵션들 || [item]).some((o) => /샤시/.test(o.품목명 || '')) || /샤시/.test(item.표시_품목명 || ''); }
-
+const { 샤시품목인가 } = QuoteZones;
+function 방개수() { return QuoteZones.방개수(state.방수); }
 function 파생품목붙이기() {
   if (!MASTER || !MASTER.zones) return;
-  시스템2중창붙이기();
-  도면품목붙이기();
-  const 전체 = MASTER.zones.find((z) => z.구역 === '전체공통');
-  if (!전체) return;
-  const n = 방개수();
-  // 기준: 전체공통의 평형별 몰딩/크라운몰딩/걸레받이
-  const 기준들 = 전체.items.filter((it) =>
-    it.적용평형 !== '공통' && 파생대상.some((name) => it.표시_품목명.indexOf(name + ' (') === 0));
-
-  MASTER.zones.forEach((z) => {
-    // 먼저 지난번에 붙인 것을 뗀다 (방 개수를 바꾸면 길이가 달라진다)
-    z.items = z.items.filter((it) => !it.파생);
-    if (파생구역.indexOf(z.구역) < 0) return;
-    const zid = z.items.length ? z.items[0].체크_ID.split('_')[0] : 'z00';
-    const 거실인가 = z.구역 === '거실';
-    기준들.forEach((base) => {
-      const o = (base.옵션들 && base.옵션들[0]) || base;
-      const 전체길이 = base.평형별_설정길이 || 0;
-      const 길이 = Math.round((거실인가 ? 전체길이 * 0.5 : 전체길이 * 0.5 / n) * 10) / 10;
-      const 이유 = 거실인가
-        ? '거실 몫 ' + 길이 + 'm (전체 ' + 전체길이 + 'm 의 50%)'
-        : '방 몫 ' + 길이 + 'm (전체 ' + 전체길이 + 'm 의 50% 를 방 ' + n + '개로 나눔)';
-      const 옵션 = Object.assign({}, o, {
-        평형별_설정길이: 길이,
-        품목설명: (o.품목설명 || '') + '\n' + 이유,
-        견적기준: (거실인가 ? '거실 ' : '방 하나 ') + 길이 + 'm 기준입니다',
-      });
-      z.items.push(Object.assign({}, base, 옵션, {
-        체크_ID: zid + '_' + z.구역 + '_' + base.표시_품목명 + '_' + base.적용평형,
-        품목_순서: 900 + 파생대상.indexOf(base.표시_품목명.split(' (')[0]),
-        옵션들: [옵션],
-        파생: true,
-        파생기준: base.체크_ID,
-      }));
-    });
-  });
-
-  // 이미 체크해 둔 파생 품목은 새 길이로 맞춘다. 안 그러면 방 개수를 바꿔도
-  // 견적 금액이 옛 길이로 남는다.
-  MASTER.zones.forEach((z) => z.items.forEach((it) => {
-    if (it.파생 && state.선택[it.체크_ID]) state.선택[it.체크_ID].수량 = it.평형별_설정길이;
-  }));
+  QuoteZones.파생품목붙이기(MASTER.zones, state.방수, state.도면품목, state.선택);
 }
-
-/* 전체공통 몰딩과 구역별 몰딩을 같이 체크하면 이중 계산이다. 막지는 않고 알려준다 -
-   전체를 하고 안방만 크라운으로 올리는 식의 조합도 있을 수 있다. */
 function 이중계산경고(item) {
+  const 겹침 = QuoteZones.이중계산찾기(MASTER.zones, item, state.선택);
   const 이름 = item.표시_품목명;
-  if (!파생대상.some((name) => 이름.indexOf(name + ' (') === 0)) return;
-  let 겹침 = null;
-  MASTER.zones.forEach((z) => z.items.forEach((it) => {
-    if (it.체크_ID === item.체크_ID || !state.선택[it.체크_ID]) return;
-    if (it.표시_품목명 !== 이름) return;
-    if (item.파생 ? it.체크_ID === item.파생기준 : it.파생기준 === item.체크_ID) 겹침 = it;
-  }));
   if (겹침) toast('전체공통 ' + 이름 + ' 과 구역별 ' + 이름 + ' 이 같이 체크돼 있습니다. 이중 계산이 아닌지 확인하세요.');
 }
 
@@ -513,6 +425,35 @@ function buildItem(item, 구역) {
     o.textContent = '난이도 ' + d.toFixed(1);
     diff.appendChild(o);
   });
+  // 🚪 모양 (2026-12-13 사장님): 문 품목은 민자/판넬문/세로홈을 고르면 그 모양 배율이 난이도로 들어간다.
+  // 난이도를 손으로 바꾸면 모양은 그대로 두고 배율만 이 견적에서 바뀐다
+  let 모양칸 = null;
+  const 모양분류 = QuoteShapes.분류(item.표시_품목명);
+  if (모양분류) {
+    모양칸 = document.createElement('select');
+    모양칸.className = 'shape';
+    모양칸.innerHTML = '<option value="">모양 고르기</option>' + QuoteShapes.모양들(모양분류).map((m) =>
+      '<option value="' + esc(m.이름) + '">' + esc(m.이름) + ' ×' + QuoteShapes.배율글(m.배율) + '</option>').join('');
+    body.appendChild(모양칸);
+  }
+  // 🚪 문은 그림 12가지에서 고른다 (12/13 사장님: 사진은 각도가 달라 그림이 정확). 고르면 숨긴 모양칸을 바꿔 아래 change 가 그대로 돈다
+  let 모양그림 = null;
+  if (모양분류 === '문' && window.ShapePick) {
+    모양칸.hidden = true;
+    모양그림 = document.createElement('button');
+    모양그림.type = 'button';
+    모양그림.className = 'spk-btn';
+    모양그림.addEventListener('click', () => {
+      const s = state.선택[item.체크_ID];
+      if (!s) return;
+      ShapePick.열기({ 모양: s.모양, mdf: s.MDF, 고름: (m, mdf) => {
+        if (mdf) s.MDF = true; else delete s.MDF;
+        모양칸.value = m;
+        모양칸.dispatchEvent(new Event('change'));
+      } });
+    });
+    body.insertBefore(모양그림, 모양칸);
+  }
   body.appendChild(diff);
 
   // 기본 설명이 이번 건과 안 맞을 때가 있다(방화문 '보이는면만' 같은 것).
@@ -537,7 +478,7 @@ function buildItem(item, 구역) {
 
   box.appendChild(body);
 
-  const row = { item: item, box: box, head: head, body: body, diff: diff, kind: 종류, half: 반창칸 && 반창칸.querySelector('input'),
+  const row = { item: item, box: box, head: head, body: body, diff: diff, shape: 모양칸, shapePic: 모양그림, kind: 종류, half: 반창칸 && 반창칸.querySelector('input'),
                 cb: head.querySelector('input'), amt: head.querySelector('.i-amt'),
                 num: body.querySelector('.qnum'), descBtn: 설명버튼, photoHead: 머리사진버튼,
                 req: head.querySelector('.i-req') };
@@ -581,6 +522,29 @@ function buildItem(item, 구역) {
     persist();
   });
 
+  if (모양칸) {
+    모양칸.addEventListener('change', () => {
+      const s = state.선택[item.체크_ID];
+      if (!s) return;
+      고정풀기(s);
+      if (모양칸.value) {
+        s.모양 = 모양칸.value;
+        s.난이도 = QuoteShapes.기본배율(모양분류, s.모양);
+      } else {
+        delete s.모양;
+        s.난이도 = 1;
+      }
+      if (!QuoteShapes.MDF가능(모양분류, s.모양)) delete s.MDF;
+      syncRow(row);
+      // 처음 고른 문 모양을 아직 모양을 안 고른 다른 문 품목에도 기본으로 깐다 (판넬문 MDF 막기도 같이)
+      const 따라 = QuoteShapes.같은분류에깔기(state.선택, (id) => (ROWS.get(id) ? ROWS.get(id).item.표시_품목명 : ''), item.체크_ID, s.모양, s.MDF);
+      따라.forEach((id) => syncRow(ROWS.get(id)));
+      if (따라.length) toast('다른 ' + QuoteShapes.분류글(모양분류) + ' ' + 따라.length + '개에도 ' + s.모양 + ' 모양을 넣었어요');
+      refresh();
+      persist();
+    });
+  }
+
   if (row.half) {
     row.half.addEventListener('change', () => {
       const s = state.선택[item.체크_ID];
@@ -599,7 +563,8 @@ function buildItem(item, 구역) {
       if (!s) return;
       고정풀기(s);
       s.옵션 = parseInt(종류.value, 10) || 0;
-      if (((item.옵션들 || [])[s.옵션] || {}).품목명 === '시스템 2중창') toast('시스템 2중창 — 금액은 시스템 단가로 나와요. 금액을 눌러 고쳐 주세요');
+      const 고른 = (item.옵션들 || [])[s.옵션] || {};
+      if (고른.품목명 === '시스템 2중창') toast(고른.단창없음 ? '시스템 2중창 — 단창 단가가 없어 시스템 단가로 나와요. 금액을 눌러 고쳐 주세요' : '시스템 2중창 — 시스템샤시 + 단창 금액으로 나와요');
       refresh();
       persist();
     });
@@ -778,6 +743,8 @@ function syncRow(row) {
   if (s) {
     if (row.num) row.num.value = s.수량;
     row.diff.value = String(s.난이도 || 1);
+    if (row.shape) row.shape.value = s.모양 ? QuoteShapes.지금이름(QuoteShapes.분류(row.item.표시_품목명), s.모양) : '';
+    if (row.shapePic) { row.shapePic.innerHTML = ShapePick.버튼글(s.모양, s.MDF); row.shapePic.classList.toggle('empty', !s.모양); }
     if (row.kind) row.kind.value = String(s.옵션 || 0);
     if (row.half) { row.half.checked = !!s.반창; row.half.parentNode.classList.toggle('on', !!s.반창); }
   }
@@ -926,12 +893,27 @@ function 품목줄(item, 구역, s) {
     인건비단가: o.인건비단가,
     // 필름 자재비는 견적 단위로 정한다. 품목에 저장된 값을 덮어쓴다.
     자재비단가: 적용자재비(),
-    자재소모량: 반창 ? Math.round((o.자재소모량 || 0) * 반창비율 * 1000) / 1000 : o.자재소모량,
+    자재소모량: QuoteZones.반창소모량(o.자재소모량, 반창),
     // 이 견적에서만 고친 설명이 있으면 그것을 쓴다
     품목설명: (state.설명 && state.설명[item.체크_ID]) || o.품목설명,
     견적기준: o.견적기준,
     공통설명: o.공통설명,
-  }, 고정 ? { 직접금액: 고정.금액, 인건비: 고정.인건비, 자재비: 고정.자재비 } : {});
+  }, 모양줄(item, s), 고정 ? { 직접금액: 고정.금액, 인건비: 고정.인건비, 자재비: 고정.자재비 } : {});
+}
+
+/* 🚪 고른 모양과 모양별 기본 배율 (견적서에서 업체가 모양 탭으로 금액을 비교한다, 2026-12-13) */
+function 모양줄(item, s) {
+  const 분 = QuoteShapes.분류(item.표시_품목명);
+  if (!분 || !s || !s.모양) return {};
+  return Object.assign({ 모양: QuoteShapes.지금이름(분, s.모양), 모양분류: 분, 모양들: QuoteShapes.모양들(분).map((m) => ({ 이름: m.이름, 배율: m.배율 })) },
+    s.MDF && QuoteShapes.MDF가능(분, QuoteShapes.지금이름(분, s.모양)) ? { MDF: true } : {});
+}
+
+// 견적요청에서 직접 품목으로 들어온 줄의 모양 (견적요청 화면에서 고른 것)
+function 직접모양줄(c) {
+  if (!c || !c.모양 || !c.모양분류) return {};
+  return Object.assign({ 모양: c.모양, 모양분류: c.모양분류, 모양들: QuoteShapes.모양들(c.모양분류).map((m) => ({ 이름: m.이름, 배율: m.배율 })) },
+    c.MDF ? { MDF: true } : {});
 }
 
 /* 견적서에서 고객이 종류를 바꿔 볼 수 있게(샤시 단창/2중창/시스템), 발행할 때 종류가 여럿인 줄에
@@ -1029,13 +1011,13 @@ function 선택품목들() {
     // 이 구역에 직접 적어 넣은 품목. 구역 순서대로 그 구역 맨 아래에 붙는다.
     // 금액은 계산하지 않고 적은 그대로 쓴다(quote_calc 의 직접금액).
     직접품목들(z.구역).forEach((c) => {
-      out.push({
+      out.push(Object.assign({
         체크_ID: c.id,
         구역: 표시구역명(z.구역),
         품목명: c.품목명,
         단위: '',
         수량: '',       // 견적서에 '1세트' 처럼 안 붙게 비워 보낸다
-        난이도: 1,
+        난이도: c.모양 ? (Number(c.난이도) || 1) : 1,   // 직접금액이라 계산엔 안 쓰고 견적서 모양 탭 금액 비에만 쓴다
         직접금액: c.금액,
         // 인건비만 보내는 견적서에서 쓴다. 나눠 적기 전 항목은 안 실린다.
         인건비: c.인건비 != null ? c.인건비 : undefined,
@@ -1043,7 +1025,7 @@ function 선택품목들() {
         품목설명: c.설명 || '',
         견적기준: '',
         공통설명: '',
-      });
+      }, 직접모양줄(c)));
     });
   });
   // 부가 항목 (부자재비·퀵비·실리콘 시공비 …) — 맨 끝 '부가 항목' 구역. 금액을 안 고른 줄은 안 나간다
@@ -1463,9 +1445,53 @@ function openPublish() {
   // 늘 가견적이 기본 (사장님 2026-10-29). 다시 낼 때 실제견적이 먼저 골라져 있으면
   // 현장을 안 본 견적에 '현장 확인 후 고친 견적' 표가 나간다. 실제견적은 직접 고를 때만.
   견적종류 = '가견적';
+  발행기억보이기();
   종류칸그리기();
   $('#pubBack').hidden = false;
   $('#pubSheet').hidden = false;
+}
+
+/* 🔁 발행 창을 다시 열 때 (2026-12-13 사장님: 카톡 보다 오면 창이 처음 화면이라 같은 견적을 또 발행했다)
+   - 앞 발행과 내용이 같으면 그 링크를 그대로 보여 준다 → 다시 발행할 일이 없다
+   - 고친 게 있으면 무엇이 바뀌었는지 알려 주고 [발행하기] 를 기다린다 (새 링크가 생기고, 앞 링크엔 '고친 견적' 띠) */
+function 발행기억보이기() {
+  const 마지막 = state.마지막발행;
+  $('#pubChanged').hidden = true;
+  const q = window.__quote;
+  if (!q || !q.items.length) return;
+  // 앞에 낸 그대로 비교한다 - 종류·부가세 표기는 그때 고른 것으로 되돌려 놓는다
+  if (마지막 && 마지막.내용) {
+    if (마지막.내용.견적종류 === '실제견적' && 비교할가견적()) 견적종류 = '실제견적';
+    $('#optVat').checked = !!마지막.내용.부가세_별도표기;
+  }
+  const 종류 = 견적종류;
+  const 판 = PublishMemo.판단(마지막, state.현장코드, 발행내용(q, 종류, 종류 === '실제견적' ? 비교할가견적() : ''));
+  if (판.상태 === '그대로') {
+    발행결과 = { 견적코드: 판.코드, 현장명: 마지막.현장명 };
+    링크표시();
+    $('#photoUp').textContent = '앞에 발행한 견적서와 내용이 같아요. 이 링크를 그대로 보내면 됩니다.';
+    $('#pubBefore').hidden = true;
+    $('#pubAfter').hidden = false;
+    return;
+  }
+  // 앞에 낸 견적서가 있으면 (이 화면에서 냈거나, 저장함·'이 견적 수정하기' 로 불러온 것) 고쳐 내는 것인지 묻는다
+  if (state.현장코드) 앞견적안내(판.바뀐점);
+}
+
+/* 다시 발행할 때 앞 견적서 링크에 '고친 견적이 있어요' 띠를 띄울지 (앞견적코드를 같이 보낸다).
+   같은 화면에서 '새 견적' 없이 다음 현장을 이어 쓰면 앞 현장 코드가 남아 있다 - 그때 남의 현장 링크에 띠가 뜨면 안 되니
+   현장명이 앞 발행과 다르면 체크를 꺼 둔다. 사장님이 보고 고를 수 있다. */
+function 앞견적안내(바뀐점) {
+  const 코드 = state.현장코드;
+  const 앞이름 = state.마지막발행 && state.마지막발행.견적코드 === 코드 ? state.마지막발행.현장명 : '';
+  const 같은현장 = !앞이름 || PublishMemo.시각떼기(앞이름) === PublishMemo.시각떼기(state.현장명);
+  const 안내 = $('#pubChanged');
+  안내.innerHTML = '<b>앞에 낸 견적서(/q/' + esc(코드) + ')가 있어요</b>' +
+    ((바뀐점 || []).length ? '<span>고친 것: ' + esc(바뀐점.join(' · ')) + '</span>' : '') +
+    '<label><input type="checkbox" id="pubReplace"' + (같은현장 ? ' checked' : '') + '> 그 견적서를 고친 거예요' +
+    '<em>다시 발행하면 새 링크가 생기고, 앞 링크를 열면 맨 위에 ‘고친 견적이 있어요’ 가 떠요</em></label>' +
+    (같은현장 ? '' : '<small>현장명이 앞 견적서(' + esc(PublishMemo.시각떼기(앞이름)) + ')와 달라서 꺼 두었어요. 다른 현장이면 끈 채로 발행하세요.</small>');
+  안내.hidden = false;
 }
 
 function closePublish() {
@@ -1656,6 +1682,46 @@ function 발행시각붙이기() {
   persist();
 }
 
+/* 발행 웹훅에 보내는 내용. 발행 창을 열 때도 같은 걸 만들어 '앞 발행과 같은가' 를 본다 (PublishMemo) */
+function 발행내용(q, 종류, 비교코드) {
+  return {
+    현장명: state.현장명,
+    평형: state.평형,
+    // 종류가 여럿인 줄에는 종류별 금액을 같이 싣는다 - 견적서에서 고객이 종류를 바꿔 볼 수 있다
+    라인들: (() => {
+      const 종류 = 종류후보(q.result.조정_합계율);
+      const 부품 = 부품후보(q.result.조정_합계율);
+      // 🚪 사진이 없는 문 줄은 같은 모양 문 사진을 근거 사진으로 (사진 한 장을 여러 번 올리지 않는다)
+      const 사진있음 = (id) => 품목썸네일.has(id);
+      return q.result.라인들.map((l) => {
+        const 근거 = QuoteShapes.근거사진ID(q.result.라인들, l, 사진있음);
+        return Object.assign({}, l, 종류[l.체크_ID] || {}, 부품[l.체크_ID] || {}, 근거 && 근거 !== l.체크_ID ? { 근거사진: 근거 } : {});
+      });
+    })(),
+    소계: q.result.소계,
+    조정_합계율: q.result.조정_합계율,
+    총액: q.result.총액,         // 만원 미만 절삭한 합계 (quote_calc 절삭)
+    절삭단위: QuoteCalc.절삭단위,
+    // 금액 조정은 비율을 채워 싣는다 (견적서·다시 담기가 비율로 계산한다). 금액도 같이 실린다
+    조정_내역: q.result.조정들,
+    // 조정은 총액에서 거는 것이라 견적서에 늘 소계·조정 줄을 보여준다 (예전 '조정내역 표시' 선택은 뺐다)
+    조정내역_표시: true,
+    부가세_별도표기: $('#optVat').checked,
+    메모: state.메모,
+    소비자_전달사항: state.전달사항,
+    안내문구_수정: state.안내문구,
+    // 현장관리 앱의 현장·거래처와 묶는 열쇠. 나중에 그 현장의 견적을 찾아오는 데 쓴다.
+    // 이름이 아니라 id 로 보낸다 - 두 앱에 손으로 친 이름은 한 글자씩 갈린다.
+    현장관리_현장ID: (state.현장연결 && state.현장연결.id) || '',
+    현장관리_거래처ID: (state.업체 && state.업체.id) || '',
+    // '업체명' 이 아니라 '거래처명' 이다 - 이 표의 업체명은 조회 때
+    // 가맹점(섬세한손길)을 뜻해서 같은 이름을 쓰면 반드시 헷갈린다
+    현장관리_거래처명: (state.업체 && state.업체.이름) || '',
+    견적종류: 종류,
+    비교견적코드: 비교코드,
+  };
+}
+
 $('#doPublish').addEventListener('click', async () => {
   let q = window.__quote;
   if (!q || !q.items.length) { toast('선택한 품목이 없습니다.'); return; }
@@ -1683,40 +1749,14 @@ $('#doPublish').addEventListener('click', async () => {
   발행시각붙이기();
 
   try {
+    const 내용 = 발행내용(q, 종류, 비교코드);
+    // 고쳐서 다시 내는 것이면 앞 견적코드를 같이 보낸다 - 앞 견적서 링크에 '고친 견적이 있어요' 띠를 띄우는 데 쓴다
+    const 고침칸 = $('#pubReplace');
+    const 앞코드 = (state.현장코드 && !$('#pubChanged').hidden && 고침칸 && 고침칸.checked) ? state.현장코드 : '';
     const res = await fetch(CONFIG.publishUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        현장명: state.현장명,
-        평형: state.평형,
-        // 종류가 여럿인 줄에는 종류별 금액을 같이 싣는다 - 견적서에서 고객이 종류를 바꿔 볼 수 있다
-        라인들: (() => {
-          const 종류 = 종류후보(q.result.조정_합계율);
-          const 부품 = 부품후보(q.result.조정_합계율);
-          return q.result.라인들.map((l) => Object.assign({}, l, 종류[l.체크_ID] || {}, 부품[l.체크_ID] || {}));
-        })(),
-        소계: q.result.소계,
-        조정_합계율: q.result.조정_합계율,
-        총액: q.result.총액,         // 만원 미만 절삭한 합계 (quote_calc 절삭)
-        절삭단위: QuoteCalc.절삭단위,
-        // 금액 조정은 비율을 채워 싣는다 (견적서·다시 담기가 비율로 계산한다). 금액도 같이 실린다
-        조정_내역: q.result.조정들,
-        // 조정은 총액에서 거는 것이라 견적서에 늘 소계·조정 줄을 보여준다 (예전 '조정내역 표시' 선택은 뺐다)
-        조정내역_표시: true,
-        부가세_별도표기: $('#optVat').checked,
-        메모: state.메모,
-        소비자_전달사항: state.전달사항,
-        안내문구_수정: state.안내문구,
-        // 현장관리 앱의 현장·거래처와 묶는 열쇠. 나중에 그 현장의 견적을 찾아오는 데 쓴다.
-        // 이름이 아니라 id 로 보낸다 - 두 앱에 손으로 친 이름은 한 글자씩 갈린다.
-        현장관리_현장ID: (state.현장연결 && state.현장연결.id) || '',
-        현장관리_거래처ID: (state.업체 && state.업체.id) || '',
-        // '업체명' 이 아니라 '거래처명' 이다 - 이 표의 업체명은 조회 때
-        // 가맹점(섬세한손길)을 뜻해서 같은 이름을 쓰면 반드시 헷갈린다
-        현장관리_거래처명: (state.업체 && state.업체.이름) || '',
-        견적종류: 종류,
-        비교견적코드: 비교코드,
-      }),
+      body: JSON.stringify(Object.assign({}, 내용, 앞코드 ? { 앞견적코드: 앞코드 } : {})),
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const j = await res.json();
@@ -1732,6 +1772,8 @@ $('#doPublish').addEventListener('click', async () => {
       state.이전견적코드 = (state.이전견적코드 || []).filter((c) => c !== state.현장코드).concat(state.현장코드);
     }
     state.현장코드 = j.견적코드;
+    // 발행 창을 다시 열 때 '그대로면 이 링크' 를 보여 주려고 보낸 내용을 기억한다 (publish_memo.js)
+    state.마지막발행 = PublishMemo.기억(j.견적코드, state.현장명, 내용);
     // 가견적으로 냈으면 이것이 앞으로 비교할 가견적, 실제견적이면 비교한 가견적을 그대로 둔다
     state.가견적코드 = 종류 === '실제견적' ? 비교코드 : j.견적코드;
     save(STORAGE_KEY, state);
@@ -1742,12 +1784,14 @@ $('#doPublish').addEventListener('click', async () => {
       if (state.이전견적코드) 목록[k].이전견적코드 = state.이전견적코드.slice();
       if (목록[k].상태) {
         목록[k].상태.현장코드 = j.견적코드;
+        목록[k].상태.마지막발행 = state.마지막발행;
         목록[k].상태.가견적코드 = state.가견적코드;
         if (state.이전견적코드) 목록[k].상태.이전견적코드 = state.이전견적코드.slice();
       }
       저장함쓰기(목록);
     }
     링크표시();
+    $('#pubChanged').hidden = true;
     $('#pubBefore').hidden = true;
     $('#pubAfter').hidden = false;
     // 링크는 이미 완성됐다. 사진은 뒤에서 하나씩 올린다 -
@@ -1830,6 +1874,7 @@ $('#rePublish').addEventListener('click', () => {
   $('#pubBefore').hidden = false;
   $('#doPublish').disabled = false;
   $('#doPublish').textContent = '발행하기';
+  if (state.현장코드) 앞견적안내([]);
   $('#pubSheet').scrollTop = 0;
   toast('내용을 고친 뒤 발행하기를 누르세요');
 });

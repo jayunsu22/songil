@@ -306,6 +306,14 @@ header {
 #pubSheet button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 #pubSheet button:disabled { opacity: .6; }
 /* 견적 종류 (가견적 / 실제견적) */
+/* 앞 발행 뒤로 고친 게 있을 때 (publish_memo.js) */
+#pubChanged { margin: 14px 0 0; padding: 10px 12px; border-radius: 10px; background: #fff7e6; border: 1px solid #f0c36d; font-size: 13px; line-height: 1.5; }
+#pubChanged b { display: block; color: #8a5a00; }
+#pubChanged span { display: block; margin-top: 2px; }
+#pubChanged small { display: block; margin-top: 4px; color: var(--muted); }
+#pubChanged label { display: block; margin-top: 8px; font-weight: 700; }
+#pubChanged label input { margin-right: 6px; vertical-align: -2px; }
+#pubChanged label em { display: block; font-style: normal; font-weight: 400; font-size: 12px; color: var(--muted); margin-left: 22px; }
 #kindRow { margin: 16px 0 4px; padding-top: 14px; border-top: 1px solid var(--line); }
 #kindRow .kind-label { display: block; font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
 #kindRow .kind-seg { display: flex; gap: 6px; }
@@ -1108,3 +1116,15 @@ header { column-gap: 6px; }
 .half-cb small { font-size: 11px; font-weight: 600; color: var(--muted); }
 .half-cb input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .half-cb.on { border-color: var(--accent); background: #eef4ff; color: var(--accent); }
+
+/* 🚪 문 모양 (민자/판넬문/세로홈, 2026-12-13). 종류 선택과 같은 모양 */
+.shape {
+  height: var(--tap);
+  padding: 0 8px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  background: #fff;
+  color: var(--accent);
+}
