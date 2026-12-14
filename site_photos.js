@@ -578,6 +578,40 @@ function 카메라닫기() {
   사진그리기();
 }
 
+/* 찰칵 소리 — 파일 없이 폰에서 바로 만든다. 처음 셔터 누를 때 소리 장치를 켠다 */
+let 소리장치 = null;
+function 찰칵() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!소리장치) 소리장치 = new AC();
+    const a = 소리장치;
+    if (a.state === 'suspended') a.resume();
+    const 딸깍 = (늦게, 길이, 크기, 높이) => {
+      const n = Math.floor(a.sampleRate * 길이);
+      const buf = a.createBuffer(1, n, a.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+      const src = a.createBufferSource();
+      src.buffer = buf;
+      const f = a.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.value = 높이; f.Q.value = 0.8;
+      const g = a.createGain();
+      g.gain.value = 크기;
+      src.connect(f); f.connect(g); g.connect(a.destination);
+      src.start(a.currentTime + 늦게);
+    };
+    딸깍(0, 0.045, 1.6, 2600);     // 찰
+    딸깍(0.075, 0.06, 1.3, 1700);  // 칵
+  } catch (e) { /* 소리 못 내도 사진은 찍힌다 */ }
+}
+function 번쩍() {
+  const sh = $('#camSheet');
+  sh.classList.remove('flash');
+  void sh.offsetWidth;
+  sh.classList.add('flash');
+}
+
 let 셔터중 = false;
 $('#camShot').addEventListener('click', async () => {
   const v = $('#camVideo');
@@ -588,6 +622,8 @@ $('#camShot').addEventListener('click', async () => {
     cv.width = v.videoWidth;
     cv.height = v.videoHeight;
     cv.getContext('2d').drawImage(v, 0, 0);
+    찰칵();
+    번쩍();
     if (navigator.vibrate) navigator.vibrate(30);
     const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.92));
     if (!blob) { toast('사진을 만들지 못했습니다.'); return; }

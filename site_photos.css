@@ -346,3 +346,8 @@ body.full .aswBtn { display: none !important; }
 .share-state small { display: block; color: var(--muted); font-size: 12.5px; }
 .share-state.bad { background: var(--warn-soft); color: var(--warn); }
 .share-state.bad span { font-weight: 700; }
+
+/* 셔터 누를 때 화면 번쩍 */
+#camSheet::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+#camSheet.flash::after { animation: camFlash .25s ease-out; }
+@keyframes camFlash { from { opacity: .7; } to { opacity: 0; } }
