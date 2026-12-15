@@ -136,6 +136,9 @@ export default async (request, context) => {
             } else {
                 qTitle = 현장명 || '섬세한손길 시공 견적서';
                 qDesc = 현장명 ? '섬세한손길 시공 견적서' : '인테리어필름 시공 견적서입니다.';
+                // 이름 끝 괄호 '(방염필름시공)' 은 둘째 줄에도 (12/16 사장님: 카톡 카드 제목이 한 줄이라 뒤가 잘려 구분이 안 됨)
+                const 꼬리 = /\(([^()]{1,20})\)\s*$/.exec(현장명);
+                if (꼬리) qDesc = `${꼬리[1].trim()} · 섬세한손길 시공 견적서`;
             }
 
             const qHtml = await response.text();
