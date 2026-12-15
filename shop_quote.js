@@ -72,6 +72,13 @@ async function 시작() {
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* 무시 */ }
     S = await 수정불러오기(수정코드, q.get('client') || '');
     if (!S) S = 전체.현장들[전체.현재] || 새견적(QuotePhotos.새현장ID(), '');
+  } else if (q.get('new')) {
+    // 거래처관리 [🏢 상가 견적 작성] → ?new=1&client=<거래처ID>&cname=<이름> (12/16): 빈 상가 견적, 업체는 잡아 둔다
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* 무시 */ }
+    S = 새견적(QuotePhotos.새현장ID(), '');
+    const cid = q.get('client') || '';
+    if (cid) S.업체 = 업체찾기(cid) || (q.get('cname') ? { id: cid, 이름: q.get('cname') } : null);
+    setTimeout(() => { toast('새 상가 견적 · 현장 이름부터 적어 주세요'); $('#sqName').focus(); }, 300);
   } else if (id) {
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* 무시 */ }
     const 방문 = (load(사진앱방문KEY) || []).find((v) => v.현장ID === id);
