@@ -95,6 +95,15 @@ async function 사진읽기() {
 }
 const 구역사진 = (z) => 사진들.filter((p) => p.구역 === z);
 const 줄사진 = (id) => 사진들.filter((p) => (p.태그 || []).indexOf(id) >= 0);
+/* 사진을 따로 안 넣은 품목은 그 구역 사진이 저절로 나간다 (12/16 사장님: 안쪽계단·입구계단 사진이 견적서에 안 나옴).
+   같은 구역 다른 품목에 넣은 사진은 빼고, 남는 게 없으면 구역 사진 전부 */
+function 자동사진(l) {
+  if (줄사진(l.id).length) return [];
+  const 구역것 = 구역사진(l.구역);
+  const 다른줄 = S.줄들.filter((x) => x.구역 === l.구역 && x.id !== l.id).map((x) => x.id);
+  const 남는 = 구역것.filter((p) => !(p.태그 || []).some((t) => 다른줄.indexOf(t) >= 0));
+  return 남는.length ? 남는 : 구역것;
+}
 
 /* ---------- 어디까지? (상가 이름은 제각각이라 넓게 본다: '양개 철문'·'계단실 문' → 문, '창틀'·'복도 창' → 창) ---------- */
 const 창이름 = /창(?!고)|샤시|창호/;
@@ -149,12 +158,14 @@ function 그리기() {
         ((p.태그 || []).some((t) => 줄들.some((l) => l.id === t)) ? 'used' : '') + '">').join('') + '</div>');
     }
     줄들.forEach((l) => {
-      const p = 줄사진(l.id)[0];
+      const 자동 = 자동사진(l);
+      const p = 줄사진(l.id)[0] || 자동[0];
       H.push('<button type="button" class="sq-it" data-id="' + esc(l.id) + '"><div class="sq-r1">' +
         (p ? '<img src="' + 썸네일.get(p.id) + '" alt="">' : '<span class="sq-noimg">📷</span>') +
         '<span class="sq-nm">' + esc(l.이름) + '</span><span class="sq-am">' + won(줄금액(l)) + '</span></div>' +
         '<div class="sq-r2">' + esc(l.수량) + esc(l.단위) + ' × ' + won(l.단가) + '</div>' +
-        (l.설명 ? '<div class="sq-r2 sq-desc">' + esc(l.설명) + '</div>' : '') + 줄태그(l) + '</button>');
+        (l.설명 ? '<div class="sq-r2 sq-desc">' + esc(l.설명) + '</div>' : '') +
+        (자동.length ? '<div class="sq-r2 sq-auto">📷 이 구역 사진 ' + 자동.length + '장이 견적서에 같이 나갑니다</div>' : '') + 줄태그(l) + '</button>');
     });
     H.push('<button type="button" class="sq-add" data-act="add">＋ 견적 품목 적기 <small>(이름·수량·단가)</small></button></section>');
   });
@@ -546,7 +557,11 @@ function 발행됨(코드, L) {
   $('#sqBack').hidden = false;
   $('#sqDone').hidden = false;
   const ids = new Set(L.map((l) => l.체크_ID));
-  사진올리기(QuotePhotos.올릴사진목록(사진들).filter((it) => ids.has(it.체크_ID)));
+  const 목록 = QuotePhotos.올릴사진목록(사진들).filter((it) => ids.has(it.체크_ID));
+  S.줄들.filter((l) => ids.has(l.id)).forEach((l) => {
+    자동사진(l).forEach((p, i) => 목록.push({ 사진: p, 체크_ID: l.id, 사각들: [], 파일명: l.id + (i ? '__' + (i + 1) : '') + '.jpg' }));
+  });
+  사진올리기(목록);
 }
 
 async function 한장올리기(it) {
