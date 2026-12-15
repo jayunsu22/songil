@@ -907,10 +907,20 @@ function b64u(글) {
 function 새주소(u) {
   return u ? u + (u.includes('?') ? '&' : '?') + 'k=' + Date.now().toString(36).slice(-5) : u;
 }
+/* 발행 시각 → 링크 ?a=MMDDHHmm. 카톡 카드 둘째 줄 '12/15 20:38 발행' 에 쓴다 (partner-og.js, 12/16) */
+function 발행a(때) {
+  const d = new Date(때);
+  if (isNaN(d)) return '';
+  const p2 = (n) => String(n).padStart(2, '0');
+  return p2(d.getMonth() + 1) + p2(d.getDate()) + p2(d.getHours()) + p2(d.getMinutes());
+}
 function 링크() {
   if (!발행결과) return '';
   const p = new URLSearchParams();
   if (발행결과.현장명) p.set('n', b64u(발행결과.현장명));
+  const 지난 = state.마지막발행;
+  const a = 지난 && 지난.견적코드 === 발행결과.견적코드 && 지난.일시 ? 발행a(지난.일시) : '';
+  if (a) p.set('a', a);
   const qs = p.toString();
   return location.origin + '/s/' + 발행결과.견적코드 + (qs ? '?' + qs : '');
 }

@@ -580,8 +580,20 @@ function b64u(글) {
 function 새주소(u) {
   return u ? u + (u.includes('?') ? '&' : '?') + 'k=' + Date.now().toString(36).slice(-5) : u;
 }
+/* 발행 시각 → 링크 ?a=MMDDHHmm. 카톡 카드 둘째 줄 '12/15 20:38 발행' 에 쓴다 (partner-og.js, 12/16) */
+function 발행a(때) {
+  const d = new Date(때);
+  if (isNaN(d)) return '';
+  const p2 = (n) => String(n).padStart(2, '0');
+  return p2(d.getMonth() + 1) + p2(d.getDate()) + p2(d.getHours()) + p2(d.getMinutes());
+}
 function 링크(코드) {
-  return location.origin + '/q/' + 코드 + (S.현장명 ? '?n=' + b64u(S.현장명) : '');
+  const p = new URLSearchParams();
+  if (S.현장명) p.set('n', b64u(S.현장명));
+  const a = 코드 === S.마지막코드 && S.발행시각 ? 발행a(S.발행시각) : '';
+  if (a) p.set('a', a);
+  const qs = p.toString();
+  return location.origin + '/q/' + 코드 + (qs ? '?' + qs : '');
 }
 
 $('#sqPublish').addEventListener('click', async () => {
@@ -616,6 +628,7 @@ $('#sqPublish').addEventListener('click', async () => {
     if (!j || !j.견적코드) throw new Error('견적코드 없음');
     if (S.마지막코드 && S.마지막코드 !== j.견적코드) S.지난코드들 = (S.지난코드들 || []).concat(S.마지막코드).slice(-20);
     S.마지막코드 = j.견적코드;
+    S.발행시각 = Date.now();
     저장();
     발행됨(j.견적코드, L);
   } catch (e) {
@@ -631,7 +644,7 @@ let 실패목록 = [];
 function 발행됨(코드, L) {
   지금코드 = 코드;
   $('#sqDoneMsg').textContent = '발행했습니다. 사진이 다 올라간 뒤에 링크를 보내세요.';
-  $('#sqLink').textContent = 링크(코드).replace(/\?n=.*/, '');
+  $('#sqLink').textContent = 링크(코드).replace(/\?.*/, '');
   $('#sqBack').hidden = false;
   $('#sqDone').hidden = false;
   const ids = new Set(L.map((l) => l.체크_ID));
