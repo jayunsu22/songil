@@ -96,7 +96,7 @@ export default async (request, context) => {
             const 시공사진 = url.pathname.startsWith('/t/');   // 일정 앱 [📷 시공사진] 공유 (2026-11-19)
             const 품질관리 = url.pathname.startsWith('/w/');
             const 정산 = url.pathname.startsWith('/s/');
-            const escAttrQ = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+            const escAttrQ = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/\n/g, '&#10;');
             const escTextQ = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
             // n = base64url 로 담은 현장명(주소를 짧게 하려고 2026-09-04 에 바꿈).
@@ -157,7 +157,9 @@ export default async (request, context) => {
                 // 이름 끝 괄호 '(방염필름시공)' 은 둘째 줄에도 (12/16 사장님: 카톡 카드 제목이 한 줄이라 뒤가 잘려 구분이 안 됨)
                 const 꼬리 = /\(([^()]{1,20})\)\s*$/.exec(이름);
                 if (꼬리 && !/^[\d\s\/.:~-]+$/.test(꼬리[1])) qDesc = `${꼬리[1].trim()} · ${기본}`;
-                if (발행) qDesc = `${발행} 발행 · ${qDesc}`;
+                // 발행 시각은 둘째 줄, '섬세한손길 시공 견적서' 는 셋째 줄 (12/16 사장님). 줄바꿈은 &#10; 로 나간다.
+                // 카톡이 줄바꿈을 무시하면 '12/15 20:38 발행 섬세한손길…' 한 줄로 이어 보인다.
+                if (발행) qDesc = `${발행} 발행\n${qDesc}`;
             }
 
             const qHtml = await response.text();
