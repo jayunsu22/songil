@@ -159,7 +159,15 @@ export default async (request, context) => {
                 if (꼬리 && !/^[\d\s\/.:~-]+$/.test(꼬리[1])) qDesc = `${꼬리[1].trim()} · ${기본}`;
                 // 발행 시각은 둘째 줄, '섬세한손길 시공 견적서' 는 셋째 줄 (12/16 사장님). 줄바꿈은 &#10; 로 나간다.
                 // 카톡이 줄바꿈을 무시하면 '12/15 20:38 발행 섬세한손길…' 한 줄로 이어 보인다.
-                if (발행) qDesc = `${발행} 발행\n${qDesc}`;
+                if (발행) {
+                    // 시험 (12/16): 카톡이 \n 을 무시해서 줄을 나누는 다른 방법을 ?lb= 로 견줘 본다. 고른 뒤 하나만 남긴다
+                    const lb = url.searchParams.get('lb');
+                    const 사이 = lb === '1' ? '\u2028'
+                        : lb === '2' ? '\u3000'.repeat(14)
+                        : lb === '3' ? '\u00a0'.repeat(40) + ' '
+                        : '\n';
+                    qDesc = `${발행} 발행${사이}${qDesc}`;
+                }
             }
 
             const qHtml = await response.text();
