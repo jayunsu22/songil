@@ -575,6 +575,11 @@ function b64u(글) {
   bytes.forEach((b) => { bin += String.fromCharCode(b); });
   return btoa(bin).split('+').join('-').split('/').join('_').split('=').join('');
 }
+/* 복사하는 주소 끝에 매번 다른 k= 를 붙인다 (12/16, sitenote 링크 복사와 같은 꼴).
+   카톡은 한 번 읽은 주소의 미리보기를 오래 기억해서, 처음 읽다 실패하면 같은 주소는 제목 없이 주소만 나왔다. */
+function 새주소(u) {
+  return u ? u + (u.includes('?') ? '&' : '?') + 'k=' + Date.now().toString(36).slice(-5) : u;
+}
 function 링크(코드) {
   return location.origin + '/q/' + 코드 + (S.현장명 ? '?n=' + b64u(S.현장명) : '');
 }
@@ -678,8 +683,9 @@ async function 사진올리기(목록) {
 }
 
 $('#sqCopy').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(링크(지금코드)); toast('링크를 복사했습니다'); }
-  catch (e) { prompt('이 링크를 복사하세요', 링크(지금코드)); }
+  const u = 새주소(링크(지금코드));
+  try { await navigator.clipboard.writeText(u); toast('링크를 복사했습니다'); }
+  catch (e) { prompt('이 링크를 복사하세요', u); }
 });
 $('#sqOpen').addEventListener('click', () => window.open(링크(지금코드), '_blank'));
 $('#sqDoneClose').addEventListener('click', () => { $('#sqDone').hidden = true; $('#sqBack').hidden = true; });

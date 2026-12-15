@@ -2158,7 +2158,7 @@ function 사진기다림알림() {
 }
 
 $('#copyLink').addEventListener('click', async () => {
-  const ok = await copy(링크());
+  const ok = await copy(새주소(링크()));
   if (!ok) { toast('복사에 실패했습니다. 링크를 길게 눌러 복사해 주세요.'); return; }
   if (!사진기다림알림()) toast('링크를 복사했습니다');
 });
@@ -2708,6 +2708,11 @@ function closeBox() {
 
    n = 현장명(base64url). 카톡 미리보기 제목에 쓴다. 한글을 그대로 넣으면
    주소가 세 배로 길어진다. */
+/* 복사하는 주소 끝에 매번 다른 k= 를 붙인다 (12/16, sitenote 링크 복사와 같은 꼴).
+   카톡은 한 번 읽은 주소의 미리보기를 오래 기억해서, 처음 읽다 실패하면 같은 주소는 제목 없이 주소만 나왔다. */
+function 새주소(u) {
+  return u ? u + (u.includes('?') ? '&' : '?') + 'k=' + Date.now().toString(36).slice(-5) : u;
+}
 function 저장링크(항목) {
   if (!항목 || !항목.현장코드) return '';
   const p = new URLSearchParams();
@@ -2769,7 +2774,7 @@ $('#boxList').addEventListener('click', async (e) => {
   }
 
   if (e.target.classList.contains('box-link')) {
-    const u = 저장링크(항목);
+    const u = 새주소(저장링크(항목));
     if (!u) return;
     toast(await copy(u)
       ? '링크를 복사했습니다 (품목설명 포함)'
