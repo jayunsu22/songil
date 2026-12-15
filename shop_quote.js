@@ -67,7 +67,12 @@ function 이름기억(이름) {
 async function 시작() {
   const q = new URLSearchParams(location.search);
   const id = q.get('photos');
-  if (id) {
+  const 수정코드 = (q.get('edit') || '').replace(/[^A-Za-z0-9]/g, '');
+  if (수정코드) {
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* 무시 */ }
+    S = await 수정불러오기(수정코드, q.get('client') || '');
+    if (!S) S = 전체.현장들[전체.현재] || 새견적(QuotePhotos.새현장ID(), '');
+  } else if (id) {
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* 무시 */ }
     const 방문 = (load(사진앱방문KEY) || []).find((v) => v.현장ID === id);
     S = 전체.현장들[id] || 새견적(id, 방문 && 방문.이름);
@@ -86,6 +91,66 @@ async function 시작() {
   $('#sqVat').checked = S.부가세별도 !== false;
   업체버튼();
   그리기();
+}
+
+/* ---------- 거래처관리 [이 견적 수정하기] → ?edit=<견적코드>&client=<거래처ID> (12/16) ----------
+   이 폰에서 낸 상가 견적이면 그대로 연다 (사진·네모·단가 다 있다).
+   없으면(다른 폰·지워짐) 발행된 견적서에서 되살린다 - 단가 = 금액 ÷ 수량, 사진은 견적서에 붙은 것(네모는 박힌 채) */
+async function 수정불러오기(코드, 거래처ID) {
+  const 내것 = Object.values(전체.현장들).find((x) => x && (x.마지막코드 === 코드 || (x.지난코드들 || []).indexOf(코드) >= 0));
+  if (내것) {
+    if (!내것.업체 && 거래처ID) 내것.업체 = 업체찾기(거래처ID);
+    setTimeout(() => toast('‘' + (내것.현장명 || '상가 견적') + '’ 을 불러왔습니다 · 고친 뒤 다시 발행하세요'), 300);
+    return 내것;
+  }
+  toast('견적서를 불러오는 중…');
+  let d = null;
+  try {
+    const res = await fetch('https://primary-production-a6fa.up.railway.app/webhook/pro-quote?id=' + encodeURIComponent(코드));
+    d = res.ok ? await res.json() : null;
+  } catch (e) { d = null; }
+  const 줄 = ((d && d.라인들) || []).filter((l) => l && l.상가);
+  if (!줄.length) { toast('이 견적서를 불러오지 못했습니다. 인터넷 상태를 확인해 주세요.'); return null; }
+  const 현장ID = 'sqe_' + 코드;
+  const 새 = 새견적(현장ID, d.현장명 || '');
+  새.마지막코드 = 코드;
+  새.메모 = d.메모 || '';
+  새.부가세별도 = d.부가세_별도표기 !== false;
+  if (거래처ID) 새.업체 = 업체찾기(거래처ID);
+  줄.forEach((l) => {
+    const 수량 = Number(l.수량) || 0;
+    const r = l.시공범위 || {};
+    const 부위 = {};
+    (r.함 || []).forEach((k) => { 부위[k] = '함'; });
+    (r.안함 || []).forEach((k) => { 부위[k] = '안함'; });
+    const 구역 = l.구역 || '1층';
+    if (새.구역들.indexOf(구역) < 0) 새.구역들.push(구역);
+    새.줄들.push({ id: l.체크_ID || 새ID(), 구역: 구역, 이름: l.품목명 || '', 수량: 수량, 단위: l.단위 || '개',
+      단가: 수량 ? Math.round((Number(l.표시금액) || 0) / 수량) : (Number(l.표시금액) || 0),
+      범위: { 부위: 부위, 실리콘: r.실리콘 || '' }, 설명: l.설명 || '' });
+  });
+  // 견적서에 붙은 사진을 이 폰 사진으로 (이미 들여온 현장이면 건너뛴다)
+  let n = 0;
+  try {
+    if (!(await PDB.현장사진(현장ID)).length) {
+      for (const 사진 of (d.사진들 || [])) {
+        const id = String(사진.파일명 || '').replace(/(__\d+)?\.jpg$/i, '');
+        const l = 새.줄들.find((x) => x.id === id);
+        if (!사진.url || !l) continue;
+        try {
+          const blob = await (await fetch(사진.url)).blob();
+          await PDB.들여오기(현장ID, l.구역, blob, { 태그: [id], 출처: '견적서' });
+          n++;
+        } catch (e) { /* 한 장 실패는 건너뛴다 */ }
+      }
+    }
+  } catch (e) { /* 사진 없이 */ }
+  setTimeout(() => toast('견적서에서 불러왔습니다' + (n ? ' · 사진 ' + n + '장' : '') + ' · 고친 뒤 다시 발행하세요'), 300);
+  return 새;
+}
+function 업체찾기(id) {
+  const c = ((load('quote_pro_vendors_v1') || {}).목록 || []).find((x) => x.id === id);
+  return c ? { id: c.id, 이름: c.이름 } : null;
 }
 
 async function 사진읽기() {
@@ -537,6 +602,7 @@ $('#sqPublish').addEventListener('click', async () => {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const j = await res.json();
     if (!j || !j.견적코드) throw new Error('견적코드 없음');
+    if (S.마지막코드 && S.마지막코드 !== j.견적코드) S.지난코드들 = (S.지난코드들 || []).concat(S.마지막코드).slice(-20);
     S.마지막코드 = j.견적코드;
     저장();
     발행됨(j.견적코드, L);

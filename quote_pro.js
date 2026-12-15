@@ -29,6 +29,30 @@ const CONFIG = {
   workPhotosUrl: 'https://primary-production-a6fa.up.railway.app/webhook/work-photos-by-item',
 };
 
+/* 🏢 [이 견적 수정하기] 가 상가 견적서(shop_quote 로 낸 것)면 상가 견적 화면으로 (12/16 사장님: 주택 견적으로 열림).
+   마스터 단가를 받기 전에 바로 본다 - 이 폰에서 낸 것이면 즉시, 아니면 견적서 줄에 상가:true 가 있는지 */
+const 상가수정확인 = (async () => {
+  const q = new URLSearchParams(location.search);
+  const 키 = (q.get('edit') || '').trim();
+  if (!키 || 키.indexOf('box:') === 0) return false;
+  const 넘기기 = () => {
+    const c = q.get('client');
+    location.replace('/shop_quote.html?edit=' + encodeURIComponent(키) + (c ? '&client=' + encodeURIComponent(c) : ''));
+    return true;
+  };
+  try {
+    const 상가들 = Object.values((JSON.parse(localStorage.getItem('shop_quote_v1') || 'null') || {}).현장들 || {});
+    if (상가들.some((x) => x && (x.마지막코드 === 키 || (x.지난코드들 || []).indexOf(키) >= 0))) return 넘기기();
+  } catch (e) { /* 아래 서버로 */ }
+  try {
+    const res = await fetch(CONFIG.quoteUrl + '?id=' + encodeURIComponent(키));
+    const d = res.ok ? await res.json() : null;
+    const L = (d && d.라인들) || [];
+    if (L.some((l) => l && l.상가)) return 넘기기();
+  } catch (e) { /* 통신이 안 되면 방문견적으로 */ }
+  return false;
+})();
+
 const STORAGE_KEY = 'quote_pro_state_v1';
 const MASTER_KEY  = 'quote_pro_master_v1';
 const VENDOR_KEY_LS   = 'quote_pro_vendor_key_v1';   // 현장관리 앱 백업키 (한 번만 넣는다)
@@ -3504,6 +3528,7 @@ async function 수정진입() {
   const q = new URLSearchParams(location.search);
   const 키 = (q.get('edit') || '').trim();
   if (!키) return;
+  if (await 상가수정확인) return;   // 상가 견적서면 상가 견적 화면으로 넘어간다
   const 거래처ID = q.get('client') || '';
   try { history.replaceState(null, '', location.pathname); } catch (e) { /* 무시 */ }
 
