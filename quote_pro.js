@@ -385,6 +385,7 @@ function buildAll() {
     det._sum = sum.querySelector('.z-sum');
     det._cam = sum.querySelector('.z-cam');
   });
+  if (!상가) 구역탭만들기(wrap, 첫빌드);
   if (상가) {
     const add = document.createElement('button');
     add.type = 'button';
@@ -392,6 +393,132 @@ function buildAll() {
     add.textContent = '＋ 구역 (상가)';
     add.addEventListener('click', 상가구역더하기);
     wrap.appendChild(add);
+  }
+}
+
+/* ---------- 구역 탭 (2026-12-16) ----------
+   전체공통 아래에 구역 탭 줄. 탭을 누르면 그 구역만 펼쳐 보인다 ([전체] = 예전처럼 다).
+   목록을 쭉 내리지 않고 바로 그 구역 품목으로 간다. 탭 줄은 위에 붙어 따라온다.
+   구역마다 고른 품목은 맨 위로 모은다 - 탭을 누르거나 구역을 펼칠 때 정렬한다
+   (체크하는 순간 줄이 튀어 오르면 손가락 밑 줄이 바뀌어 헷갈리니 그때는 안 옮긴다). */
+let 보는구역 = '';   // '' = 전체
+const 탭색수 = 8;
+function 구역탭만들기(wrap, 첫빌드) {
+  const 구역들 = [...wrap.querySelectorAll(':scope > .zone')].filter((d) => d._zone !== '전체공통');
+  if (!구역들.length) return;
+  if (보는구역 && !구역들.some((d) => d._zone === 보는구역)) 보는구역 = '';
+  const bar = document.createElement('nav');
+  bar.id = 'zoneTabs';
+  bar.className = 'ztabs';
+  const 탭 = (이름, 값, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ztab zc' + i;
+    b.dataset.z = 값;
+    b.innerHTML = '<span>' + esc(이름) + '</span><b hidden></b>';
+    b.addEventListener('click', () => 구역탭고르기(값));
+    bar.appendChild(b);
+  };
+  탭('전체', '', 0);
+  구역들.forEach((d, i) => 탭(표시구역명(d._zone), d._zone, (i % 탭색수) + 1));
+  const 전체공통 = wrap.querySelector(':scope > .zone');
+  if (전체공통 && 전체공통._zone === '전체공통') 전체공통.after(bar);
+  else wrap.prepend(bar);
+  wrap.querySelectorAll(':scope > .zone').forEach((det) => {
+    고른품목위로(det);
+    det.addEventListener('toggle', () => { if (det.open) 고른품목위로(det); });
+  });
+  구역탭보이기(false);
+  탭높이맞추기();
+}
+
+function 구역탭고르기(z) {
+  보는구역 = z;
+  구역탭보이기(true);
+}
+
+function 구역탭보이기(옮기기) {
+  const bar = $('#zoneTabs');
+  if (!bar) return;
+  let 켜진 = null;
+  bar.querySelectorAll('.ztab').forEach((b) => {
+    const on = b.dataset.z === 보는구역;
+    b.classList.toggle('on', on);
+    if (on) 켜진 = b;
+  });
+  document.querySelectorAll('#zones > .zone').forEach((det) => {
+    if (det._zone === '전체공통') return;
+    if (!보는구역) { det.hidden = false; return; }
+    det.hidden = det._zone !== 보는구역;
+    if (!det.hidden) { det.open = true; 고른품목위로(det); }
+  });
+  if (켜진) 켜진.scrollIntoView({ block: 'nearest', inline: 'center' });
+  if (옮기기) {
+    // 탭 줄이 위에 붙는 자리로 화면을 올려 그 구역 첫 줄부터 보이게
+    const 목표 = 보는구역 ? [...document.querySelectorAll('#zones > .zone')].find((d) => d._zone === 보는구역) : bar;
+    if (목표) {
+      const 위 = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr')) || 0) + (보는구역 ? bar.offsetHeight : 0);
+      const y = 목표.getBoundingClientRect().top + window.scrollY - 위;
+      if (window.scrollY > y || 보는구역) window.scrollTo({ top: Math.max(0, y) });
+    }
+  }
+  구역탭숫자();
+}
+
+/* 탭 숫자 = 그 구역에서 고른 품목 수 (직접 입력 포함) */
+function 구역탭숫자() {
+  const bar = $('#zoneTabs');
+  if (!bar) return;
+  const 수 = {};
+  document.querySelectorAll('#zones > .zone').forEach((det) => {
+    수[det._zone] = (det._items || []).filter((it) => state.선택[it.체크_ID]).length + 직접품목들(det._zone).length;
+  });
+  bar.querySelectorAll('.ztab').forEach((b) => {
+    const n = b.dataset.z ? (수[b.dataset.z] || 0) : 0;
+    const el = b.querySelector('b');
+    el.hidden = !n;
+    el.textContent = n;
+    b.classList.toggle('has', n > 0);
+  });
+}
+
+/* 고른 품목(체크·직접 입력)을 구역 맨 위로, 그 아래 '나머지 품목'. 원래 순서는 지킨다 */
+function 고른품목위로(det) {
+  if (!det) return;
+  if ([...det.children].some((c) => c.classList && c.classList.contains('sg-tabs'))) return;   // 상가 구역은 분류 탭이 따로 있다
+  det.querySelectorAll(':scope > .zsel-h').forEach((h) => h.remove());
+  const 줄들 = [...det.querySelectorAll(':scope > .item')];
+  if (!줄들.length) return;
+  줄들.forEach((el, i) => { if (el._원순서 == null) el._원순서 = i + (el.classList.contains('custom') ? 1000 : 0); });
+  const 고른 = 줄들.filter((el) => el.classList.contains('on')).sort((a, b) => a._원순서 - b._원순서);
+  const 나머지 = 줄들.filter((el) => !el.classList.contains('on')).sort((a, b) => a._원순서 - b._원순서);
+  const 기준 = det.querySelector(':scope > summary');
+  let 끝 = 기준;
+  const 붙이기 = (el) => { 끝.after(el); 끝 = el; };
+  if (고른.length) {
+    const h = document.createElement('div');
+    h.className = 'zsel-h';
+    h.textContent = '✔ 고른 품목 ' + 고른.length;
+    붙이기(h);
+    고른.forEach(붙이기);
+    if (나머지.length) {
+      const h2 = document.createElement('div');
+      h2.className = 'zsel-h rest';
+      h2.textContent = '나머지 품목';
+      붙이기(h2);
+    }
+  }
+  나머지.forEach(붙이기);
+}
+
+/* 위에 붙은 머리(현장명·업체 줄) 높이만큼 탭 줄을 내린다. 머리 높이는 업체 줄 따라 바뀐다 */
+function 탭높이맞추기() {
+  const h = document.querySelector('header');
+  const 맞춤 = () => document.documentElement.style.setProperty('--hdr', (h ? h.offsetHeight : 0) + 'px');
+  맞춤();
+  if (h && window.ResizeObserver && !탭높이맞추기.관찰) {
+    탭높이맞추기.관찰 = new ResizeObserver(맞춤);
+    탭높이맞추기.관찰.observe(h);
   }
 }
 
@@ -1316,6 +1443,7 @@ function refresh() {
     det._count.classList.toggle('on', n > 0);
     det._sum.textContent = n ? won(sum) : '';
   });
+  구역탭숫자();
 
   // 조정은 총액에서 한 번에 (품목 금액에는 안 건다): '합계 조정 -10% · -150,000원 = -270,900원'
   const 퍼합 = r.조정율합;
