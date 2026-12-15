@@ -1128,3 +1128,23 @@ header { column-gap: 6px; }
   background: #fff;
   color: var(--accent);
 }
+
+/* ---------- ✅/❌ 시공 범위 · 🏢 상가 구역 (2026-12-15) ---------- */
+.scope { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; margin: 6px 0 2px; padding: 10px; border-radius: 10px; background: #fff; border: 1px dashed #d1d5db; }
+.sc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sc-lb { font-size: 13px; font-weight: 800; color: #4b5563; margin-right: 2px; }
+.sc-need { color: #b91c1c; font-size: 12px; }
+.sc-part { padding: 7px 11px; border-radius: 999px; border: 2px solid #d1d5db; background: #fff; font: inherit; font-size: 14px; font-weight: 800; color: #374151; }
+.sc-part.yes { background: #dcfce7; border-color: #16a34a; color: #166534; }
+.sc-part.no { background: #fee2e2; border-color: #dc2626; color: #991b1b; text-decoration: line-through; text-decoration-thickness: 2px; }
+.sc-seg { display: flex; width: 100%; border: 2px solid #d1d5db; border-radius: 10px; overflow: hidden; }
+.sc-seg button { flex: 1; padding: 9px 4px; border: 0; border-left: 1px solid #e5e7eb; background: #fff; font: inherit; font-size: 13.5px; font-weight: 800; color: #6b7280; }
+.sc-seg button:first-child { border-left: 0; }
+.sc-seg button.on { background: #f59e0b; color: #fff; }
+.sc-more { align-self: flex-start; padding: 6px 10px; border-radius: 8px; border: 1px solid #fca5a5; background: #fff; color: #b91c1c; font: inherit; font-size: 13px; font-weight: 700; }
+.sc-etc { width: 100%; padding: 9px 10px; border: 2px solid #fca5a5; border-radius: 9px; font: inherit; font-size: 15px; box-sizing: border-box; }
+.sg-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 10px 12px 6px; -webkit-overflow-scrolling: touch; }
+.sg-tabs button { flex: 0 0 auto; padding: 7px 12px; border-radius: 9px; border: 0; background: #eef2ff; color: #1d4ed8; font: inherit; font-size: 14px; font-weight: 800; }
+.sg-tabs button.on { background: #1d4ed8; color: #fff; }
+.sg-add { width: 100%; margin: 4px 0 12px; padding: 14px; border-radius: 12px; border: 2px dashed #7c3aed; background: #f5f3ff; color: #6d28d9; font: inherit; font-size: 16px; font-weight: 900; }
+.sg-del { margin: 4px 12px 12px; padding: 6px 10px; border-radius: 8px; border: 1px solid #e5e7eb; background: #fff; color: #9ca3af; font: inherit; font-size: 12.5px; }

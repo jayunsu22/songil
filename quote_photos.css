@@ -421,3 +421,8 @@
   border-radius: 10px;
   background: #16a34a; color: #fff; font-weight: 700;
 }
+/* ✕ 안 하는 곳 네모 (2026-12-15) */
+.mk-box.no { border-color: #dc2626; background: repeating-linear-gradient(45deg, rgba(220,38,38,.38) 0 8px, rgba(220,38,38,.12) 8px 16px); }
+.mk-box.no::after { content: '✕'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 34px; font-weight: 900; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+#markSheet #markNo { margin-top: 8px; border: 2px solid #fca5a5; background: #fff; color: #b91c1c; font-weight: 800; }
+#markSheet #markNo.on { background: #dc2626; border-color: #dc2626; color: #fff; }

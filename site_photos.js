@@ -343,6 +343,9 @@ async function 사진읽기() {
   }
 }
 
+// 🏢 상가 현장 (2026-12-15 사장님): 구역 이름 그대로 견적서 구역이 된다 - [견적서 구역으로 옮기기] 가 필요 없다
+function 상가방문() { return !!(지금방문 && 지금방문.유형 === '상가'); }
+
 async function 사진그리기() {
   await 사진읽기();
   const wrap = $('#groups');
@@ -351,8 +354,8 @@ async function 사진그리기() {
   const 미정 = C.미정수(사진들);
   $('#todo').hidden = !미정;
   $('#todo').textContent = '구역을 안 정한 사진이 ' + 미정 + '장 있습니다. 사진을 눌러 구역을 고르세요.';
-  const 임시 = C.임시수(사진들, 구역들);
-  const 품목수 = 사진들.filter((p) => !C.미정인가(p) && !C.임시구역인가(p.구역, 구역들) && !(p.태그 || []).length).length;
+  const 임시 = 상가방문() ? 0 : C.임시수(사진들, 구역들);
+  const 품목수 = 상가방문() ? 0 : 사진들.filter((p) => !C.미정인가(p) && !C.임시구역인가(p.구역, 구역들) && !(p.태그 || []).length).length;
   if (!미정 && 임시) {
     $('#todo').hidden = false;
     $('#todo').textContent = '견적서에 없는 구역 사진이 ' + 임시 + '장 있습니다. [견적서 구역으로 옮기기] 를 누르세요.';
@@ -363,7 +366,7 @@ async function 사진그리기() {
 
   C.구역별묶기(사진들, 구역들).forEach((g) => {
     const sec = document.createElement('div');
-    const 임시구역 = C.임시구역인가(g.구역, 구역들);
+    const 임시구역 = !상가방문() && C.임시구역인가(g.구역, 구역들);
     sec.className = 'group' + (g.구역 === C.미정 ? ' unset' : '') + (임시구역 ? ' temp' : '');
     sec.innerHTML = '<h2>' + esc(g.구역 === C.미정 ? '구역 미정' : g.구역) + ' <small>' + g.사진들.length + '장</small>' +
       (임시구역 ? '<span class="temp-tag">견적서에 없는 구역</span>' : '') + '</h2>';
@@ -474,7 +477,7 @@ async function 옮기기(대상) {
 function 견적서로보내기() {
   if (!사진들.length) { toast('사진이 없습니다.'); return; }
   const 미정 = C.미정수(사진들);
-  const 임시 = C.임시수(사진들, 구역들);
+  const 임시 = 상가방문() ? 0 : C.임시수(사진들, 구역들);
   if ((미정 || 임시) && !confirm(
     (미정 ? '구역을 안 정한 사진 ' + 미정 + '장\n' : '') +
     (임시 ? '견적서에 없는 구역(상가·추가한 구역) 사진 ' + 임시 + '장\n' : '') +
@@ -684,6 +687,10 @@ function 패널그리기() {
   $('#vwItemHint').textContent = 태그.length ? '· ' + 태그.length + '개 고름' : '';
   if (지금 === C.미정) {
     L.innerHTML = '<p class="none">구역을 먼저 고르면 그 구역 품목이 나옵니다.</p>';
+    return;
+  }
+  if (상가방문() && C.임시구역인가(지금, 구역들)) {
+    L.innerHTML = '<p class="none">상가 구역 ‘' + esc(지금) + '’ 은 이 이름 그대로 견적서에 나갑니다. 품목은 방문견적에서 고릅니다 (문·창·몰딩… 전부 고를 수 있어요).</p>';
     return;
   }
   if (C.임시구역인가(지금, 구역들)) {

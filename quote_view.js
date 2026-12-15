@@ -11,6 +11,8 @@ const VIEW = {
   // [＋ 추가 견적 받기] (2026-10-21, n8n 현장견적_추가견적)
   addonUrl:   'https://primary-production-a6fa.up.railway.app/webhook/pro-addon',
   priceUrl:   'https://primary-production-a6fa.up.railway.app/webhook/pro-addon-price',
+  // ⚠️ 포함 안 된 것 확인 (2026-12-15, n8n 현장견적_제외확인)
+  scopeOkUrl: 'https://primary-production-a6fa.up.railway.app/webhook/pro-quote-scope-ok',
 };
 
 // /q/CODE 또는 /quote_view.html?id=CODE (개발용) 둘 다 받는다
@@ -507,6 +509,8 @@ function render() {
       H.push('<div class="v-shot"><img src="' + esc(사진.url) +
         '" alt="' + esc(l.품목명) + ' 위치" loading="lazy"></div>');
     });
+    // ✅/❌ 시공 범위 (2026-12-15): 하는 것 / 안 하는 것 두 칸 + 유리 테두리 실리콘
+    if (l.시공범위) H.push(범위칸(l.시공범위));
     if (l.모양 && d.연락처 && !일분) {
       const 글 = '[견적서 ' + (d.견적코드 || 코드) + '] ' + l.구역 + ' ' + 줄이름(l) + ' 모양이 달라요. 사진 보냅니다.';
       H.push('<a class="v-shapeask" href="sms:' + esc(String(d.연락처).replace(/[^0-9+]/g, '')) + '?&body=' + encodeURIComponent(글) +
@@ -538,6 +542,10 @@ function render() {
     '<div class="v-extra-box"><b>사는 집</b><span>거주 중 시공</span></div>' +
     '<div class="v-extra-box"><b>한솔 · 매트필름</b><span>고급 필름 선택</span></div>' +
     '</div></div>');
+
+  // ⚠️ 이 견적에 포함 안 된 것 + 확인 체크 (2026-12-15 사장님: 어정쩡하면 꼭 다툼이 나서 손해를 본다)
+  const 안함들 = window.QuoteScope ? QuoteScope.안하는것모음(d.라인들) : [];
+  if (안함들.length) H.push(안함상자(안함들, d));
 
   // 메모는 ?d=1 여부와 무관하게 항상 보여준다. '안방-앞방 연결문 포함' 같은
   // 내용은 업자도 알아야 하므로 설명 토글로 감추면 안 된다.
@@ -576,6 +584,7 @@ function render() {
     'width="1080" height="600"></div>');
 
   $v('#vDoc').innerHTML = H.join('');
+  확인칸연결();
   renderSum();
   추가화면그리기();
   document.querySelectorAll('.v-adddel').forEach((b) => b.addEventListener('click', () => 추가빼기(b.dataset.id, b.dataset.nm)));
@@ -1069,3 +1078,71 @@ async function 추가빼기(id, 이름) {
 }
 
 load();
+
+
+/* ---------- ✅/❌ 시공 범위 · ⚠️ 포함 안 된 것 (2026-12-15) ---------- */
+function 범위칸(r) {
+  const 안 = (r.안함 || []).concat(r.기타 ? [r.기타] : []);
+  const H = [];
+  if ((r.함 || []).length || 안.length) {
+    H.push('<div class="v-scope">' +
+      '<div class="v-sc-y"><b>✅ 시공함</b>' + ((r.함 || []).length ? esc(r.함.join(' · ')) : '<i>위 품목</i>') + '</div>' +
+      '<div class="v-sc-n"><b>❌ 시공 안 함</b>' + (안.length ? esc(안.join(' · ')) : '<i>없음</i>') + '</div></div>');
+  }
+  if (r.실리콘) H.push('<div class="v-sil">🧴 ' + esc(QuoteScope.실리콘글(r.실리콘)) + '</div>');
+  return H.join('');
+}
+
+function 확인때글(v) {
+  const t = Date.parse(v);
+  if (!t) return String(v || '');
+  const k = new Date(t + 9 * 3600 * 1000);
+  return (k.getUTCMonth() + 1) + '/' + k.getUTCDate() + ' ' + k.getUTCHours() + ':' + String(k.getUTCMinutes()).padStart(2, '0');
+}
+
+function 안함상자(안함들, d) {
+  const 사진 = (id) => (d.사진들 || []).find((p) => p.url && (p.파일명 === id + '.jpg' || String(p.파일명 || '').indexOf(id + '__') === 0));
+  const H = ['<div class="v-noinc-wrap"><div class="v-noinc" id="vNoinc"><h3>⚠️ 이 견적에 포함 안 된 것</h3><ul>'];
+  안함들.forEach((x) => {
+    const p = 사진(d.라인들[x.i].체크_ID);
+    H.push('<li>' + (p ? '<img src="' + esc(p.url) + '" alt="" loading="lazy">' : '') +
+      '<span><b>' + esc((x.구역 ? x.구역 + ' ' : '') + x.품목명) + ' — ' + esc(x.것들.join(' · ')) + '</b>' +
+      (x.함.length ? '<small>' + esc(x.함.join(' · ')) + '만 시공합니다</small>' : '') + '</span></li>');
+  });
+  H.push('</ul><p class="v-noinc-note">· 사진에 ✕ 표시한 곳·위에 적은 것은 시공하지 않습니다<br>· 빠진 부분을 더하면 따로 견적이며 금액이 달라집니다</p></div>');
+  if (!일분) {
+    H.push(d.제외확인
+      ? '<div class="v-ok done">✅ 위 <u>시공 안 하는 것</u>을 확인했습니다 <small>' + esc(확인때글(d.제외확인)) + ' 확인</small></div>'
+      : '<label class="v-ok" id="vOk"><input type="checkbox" id="vOkChk"><span>위의 <u>시공 안 하는 것</u>을 확인했습니다</span></label>' +
+        '<button type="button" class="v-okgo" id="vOkGo" disabled>확인했다고 알리기</button>' +
+        '<p class="v-okwhen">누르면 확인한 날짜·시간이 이 견적서에 남습니다</p>');
+  }
+  H.push('</div>');
+  return H.join('');
+}
+
+function 확인칸연결() {
+  const chk = $v('#vOkChk'), go = $v('#vOkGo');
+  if (!chk || !go) return;
+  chk.addEventListener('change', () => { go.disabled = !chk.checked; });
+  go.addEventListener('click', async () => {
+    go.disabled = true;
+    go.textContent = '보내는 중…';
+    try {
+      const res = await fetch(VIEW.scopeOkUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: DATA.견적코드 || 코드 }) });
+      const j = res.ok ? await res.json().catch(() => null) : null;
+      if (!j || !j.ok) throw new Error('fail');
+      DATA.제외확인 = j.제외확인 || new Date().toISOString();
+      const box = $v('#vOk');
+      box.outerHTML = '<div class="v-ok done">✅ 위 <u>시공 안 하는 것</u>을 확인했습니다 <small>' + esc(확인때글(DATA.제외확인)) + ' 확인</small></div>';
+      go.remove();
+      const w = document.querySelector('.v-okwhen');
+      if (w) w.remove();
+    } catch (e) {
+      go.disabled = false;
+      go.textContent = '확인했다고 알리기';
+      alert('보내지 못했습니다. 잠시 후 다시 눌러 주세요.');
+    }
+  });
+}

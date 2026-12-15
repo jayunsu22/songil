@@ -163,7 +163,11 @@ function 방개수() { return QuoteZones.방개수(state.방수); }
 function 파생품목붙이기() {
   if (!MASTER || !MASTER.zones) return;
   QuoteZones.파생품목붙이기(MASTER.zones, state.방수, state.도면품목, state.선택);
+  // 🏢 상가 구역 (2026-12-15): 현장사진 앱에서 만든 구역 이름 그대로 견적서 구역으로 (quote_scope.js)
+  QuoteScope.상가구역붙이기(MASTER.zones, state.상가구역);
 }
+// 상가 견적 — 상가 구역이 하나라도 있으면 주택 구역(거실·안방…)은 감추고 상가 구역만 보인다
+function 상가인가() { return Array.isArray(state.상가구역) && state.상가구역.length > 0; }
 function 이중계산경고(item) {
   const 겹침 = QuoteZones.이중계산찾기(MASTER.zones, item, state.선택);
   const 이름 = item.표시_품목명;
@@ -287,7 +291,10 @@ function buildAll() {
   wrap.textContent = '';
   ROWS.clear();
 
+  const 상가 = 상가인가();
+  let 첫상가 = true;
   MASTER.zones.forEach((z, zi) => {
+    if (상가 !== !!z.상가) return;
     const items = z.items.filter(보이는가);
     if (!items.length) return;
 
@@ -295,7 +302,8 @@ function buildAll() {
     det.className = 'zone';
     det._zone = z.구역;
     // 전체공통은 거의 매번 보게 되므로 처음엔 펼쳐둔다
-    det.open = 첫빌드 ? (zi === 0) : 열린구역.has(z.구역);
+    det.open = 첫빌드 ? (상가 ? 첫상가 : zi === 0) : 열린구역.has(z.구역);
+    if (z.상가) 첫상가 = false;
 
     const 바뀜 = !!(state.구역명 && state.구역명[z.구역]);
     const sum = document.createElement('summary');
@@ -321,7 +329,10 @@ function buildAll() {
       사진트레이열기(z.구역);
     });
 
-    items.forEach((item) => det.appendChild(buildItem(item, z.구역)));
+    const 줄들 = items.map((item) => buildItem(item, z.구역));
+    // 🏢 상가 구역은 품목이 40개가 넘어 분류 탭으로 나눠 보인다. 체크한 품목은 탭과 상관없이 늘 보인다
+    if (z.상가) det.appendChild(상가탭만들기(det, items, 줄들));
+    줄들.forEach((el) => det.appendChild(el));
 
     // 이 구역에 직접 적어 넣은 품목들
     직접품목들(z.구역).forEach((c) => det.appendChild(buildCustom(c)));
@@ -335,11 +346,80 @@ function buildAll() {
 
     wrap.appendChild(det);
 
+    if (z.상가) {
+      const 빼기 = document.createElement('button');
+      빼기.type = 'button';
+      빼기.className = 'sg-del';
+      빼기.textContent = '이 구역 빼기';
+      빼기.addEventListener('click', () => 상가구역빼기(z.구역));
+      det.appendChild(빼기);
+    }
+
     det._items = items;
     det._count = sum.querySelector('.z-count');
     det._sum = sum.querySelector('.z-sum');
     det._cam = sum.querySelector('.z-cam');
   });
+  if (상가) {
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'sg-add';
+    add.textContent = '＋ 구역 (상가)';
+    add.addEventListener('click', 상가구역더하기);
+    wrap.appendChild(add);
+  }
+}
+
+/* ---------- 🏢 상가 구역 (2026-12-15) ---------- */
+function 상가탭만들기(det, items, 줄들) {
+  const 있는 = QuoteScope.분류순서.filter((c) => items.some((it) => (QuoteScope.분류(it.표시_품목명) || '기타') === c));
+  const bar = document.createElement('div');
+  bar.className = 'sg-tabs';
+  const 고르기 = (c) => {
+    det._탭 = c;
+    bar.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === c));
+    items.forEach((it, k) => {
+      const 분 = QuoteScope.분류(it.표시_품목명) || '기타';
+      줄들[k].hidden = !(분 === c || state.선택[it.체크_ID]);
+    });
+  };
+  있는.forEach((c) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.c = c;
+    b.textContent = c === '샤시' ? '창·샤시' : c;
+    b.addEventListener('click', () => 고르기(c));
+    bar.appendChild(b);
+  });
+  고르기(det._탭 || 있는[0]);
+  return bar;
+}
+
+function 상가구역더하기() {
+  const 이름 = (prompt('새 구역 이름 (예: 2층 회의실)') || '').trim();
+  if (!이름) return;
+  if (MASTER.zones.some((z) => z.구역 === 이름)) { toast('이미 있는 구역입니다'); return; }
+  state.상가구역 = (state.상가구역 || []).concat([이름]);
+  파생품목붙이기();
+  buildAll();
+  구역장수갱신();
+  refresh();
+  persist();
+  const det = [...document.querySelectorAll('.zone')].find((d) => d._zone === 이름);
+  if (det) { det.open = true; det.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+}
+
+function 상가구역빼기(이름) {
+  const 체크 = Object.keys(state.선택).filter((id) => id.indexOf(QuoteScope.상가ID(이름, '')) === 0);
+  if (!confirm('‘' + 이름 + '’ 구역을 견적에서 뺄까요?' + (체크.length ? '\n체크한 품목 ' + 체크.length + '개도 빠집니다.' : '') + '\n(사진은 그대로 남습니다)')) return;
+  체크.forEach((id) => delete state.선택[id]);
+  state.상가구역 = (state.상가구역 || []).filter((x) => x !== 이름);
+  if (!state.상가구역.length) state.상가구역 = [이름];   // 마지막 구역은 못 뺀다 - 빼면 주택 견적으로 바뀐다
+  파생품목붙이기();
+  buildAll();
+  구역장수갱신();
+  refresh();
+  persist();
 }
 
 /* 이번 견적에서만 쓰는 구역 이름. 평면도에 '서재' 처럼 적혀 오면 그대로 쓴다.
@@ -467,6 +547,8 @@ function buildItem(item, 구역) {
 
   // 사진은 구역 📷 → 태그 화면을 거쳐도 붙일 수 있지만, 품목을 다시 찾아야 한다.
   // 여기서 열면 사진 한 장 고르는 것으로 이 품목의 네모 표시까지 바로 간다.
+  const 범위칸 = 범위칸만들기(item);
+  body.appendChild(범위칸);
   body.appendChild(사진버튼만들기(구역, item.체크_ID, item.표시_품목명));
 
   // 체크 안 한 품목에도 사진을 붙일 수 있어야 한다. 현장에서 견적에 안 넣은 것도
@@ -481,7 +563,7 @@ function buildItem(item, 구역) {
   const row = { item: item, box: box, head: head, body: body, diff: diff, shape: 모양칸, shapePic: 모양그림, kind: 종류, half: 반창칸 && 반창칸.querySelector('input'),
                 cb: head.querySelector('input'), amt: head.querySelector('.i-amt'),
                 num: body.querySelector('.qnum'), descBtn: 설명버튼, photoHead: 머리사진버튼,
-                req: head.querySelector('.i-req') };
+                req: head.querySelector('.i-req'), scope: 범위칸 };
   ROWS.set(item.체크_ID, row);
 
   // 견적요청 금액으로 고정된 품목을 여기서 고치면 그때부터 방문견적 단가로 다시 계산한다
@@ -747,6 +829,7 @@ function syncRow(row) {
     if (row.shapePic) { row.shapePic.innerHTML = ShapePick.버튼글(s.모양, s.MDF); row.shapePic.classList.toggle('empty', !s.모양); }
     if (row.kind) row.kind.value = String(s.옵션 || 0);
     if (row.half) { row.half.checked = !!s.반창; row.half.parentNode.classList.toggle('on', !!s.반창); }
+    if (row.scope) 범위칸그리기(row.scope, row.item, s);
   }
   if (row.req) {
     row.req.hidden = !(s && s.고정);
@@ -898,7 +981,74 @@ function 품목줄(item, 구역, s) {
     품목설명: (state.설명 && state.설명[item.체크_ID]) || o.품목설명,
     견적기준: o.견적기준,
     공통설명: o.공통설명,
-  }, 모양줄(item, s), 고정 ? { 직접금액: 고정.금액, 인건비: 고정.인건비, 자재비: 고정.자재비 } : {});
+  }, 모양줄(item, s), 범위줄(item, s), 고정 ? { 직접금액: 고정.금액, 인건비: 고정.인건비, 자재비: 고정.자재비 } : {});
+}
+
+/* ✅/❌ 시공 범위 (2026-12-15) — 견적서에 '시공함 / 시공 안 함' 두 칸, 맨 아래 '포함 안 된 것' 으로 나간다 */
+function 범위줄(item, s) {
+  const r = s && QuoteScope.줄범위(s.범위, item.표시_품목명);
+  return r ? { 시공범위: r } : {};
+}
+
+/* 체크한 품목 안의 시공 범위 칸: 부위 버튼(누를 때마다 안 정함 → ✅ 함 → ❌ 안 함), 창은 유리 테두리 실리콘 셋 중 하나,
+   [＋ 안 하는 것 적기] (몰딩 윗면·콘센트 주변 같은 것). 견적서에 그대로 크게 나간다 */
+function 범위칸만들기(item) {
+  const el = document.createElement('div');
+  el.className = 'scope';
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    e.preventDefault();
+    const s = state.선택[item.체크_ID];
+    if (!s) return;
+    const r = s.범위 = s.범위 || {};
+    if (b.dataset.part) {
+      r.부위 = r.부위 || {};
+      const 다음 = QuoteScope.다음상태(r.부위[b.dataset.part] || '');
+      if (다음) r.부위[b.dataset.part] = 다음; else delete r.부위[b.dataset.part];
+    } else if (b.dataset.sil) {
+      r.실리콘 = r.실리콘 === b.dataset.sil ? '' : b.dataset.sil;
+    } else if (b.classList.contains('sc-more')) {
+      el._기타열림 = true;
+    }
+    범위칸그리기(el, item, s);
+    if (b.classList.contains('sc-more')) { const i = el.querySelector('.sc-etc'); if (i) i.focus(); }
+    persist();
+  });
+  el.addEventListener('change', (e) => {
+    if (!e.target.classList.contains('sc-etc')) return;
+    const s = state.선택[item.체크_ID];
+    if (!s) return;
+    s.범위 = s.범위 || {};
+    s.범위.기타 = e.target.value.trim();
+    persist();
+  });
+  return el;
+}
+
+function 범위칸그리기(el, item, s) {
+  const 부위들 = QuoteScope.부위들(item.표시_품목명);
+  const r = (s && s.범위) || {};
+  const 부위 = r.부위 || {};
+  const H = [];
+  if (부위들.length) {
+    H.push('<div class="sc-row"><span class="sc-lb">어디까지?</span>' + 부위들.map((p) => {
+      const v = 부위[p] || '';
+      return '<button type="button" class="sc-part' + (v === '함' ? ' yes' : v === '안함' ? ' no' : '') + '" data-part="' + esc(p) + '">' +
+        (v === '함' ? '✅ ' : v === '안함' ? '❌ ' : '') + esc(p) + '</button>';
+    }).join('') + '</div>');
+  }
+  if (QuoteScope.실리콘필요(item.표시_품목명)) {
+    H.push('<div class="sc-row"><span class="sc-lb">유리 테두리 실리콘' + (상가인가() && !r.실리콘 ? ' <b class="sc-need">꼭 고르기</b>' : '') + '</span>' +
+      '<div class="sc-seg">' + QuoteScope.실리콘들.map((v) =>
+        '<button type="button" data-sil="' + esc(v) + '"' + (r.실리콘 === v ? ' class="on"' : '') + '>' + esc(v) + '</button>').join('') + '</div></div>');
+  }
+  if (r.기타 || el._기타열림) {
+    H.push('<input class="sc-etc" type="text" placeholder="그 밖에 시공 안 하는 것 (예: 몰딩 윗면)" value="' + esc(r.기타 || '') + '">');
+  } else {
+    H.push('<button type="button" class="sc-more">＋ 안 하는 것 적기</button>');
+  }
+  el.innerHTML = H.join('');
 }
 
 /* 🚪 고른 모양과 모양별 기본 배율 (견적서에서 업체가 모양 탭으로 금액을 비교한다, 2026-12-13) */
@@ -1434,6 +1584,12 @@ function 기본안내문구() {
 }
 
 function openPublish() {
+  // 🏢 상가 견적은 창마다 유리 테두리 실리콘(그대로 둠 / 떼고 새로 쏨 / 유리 없음)을 꼭 정해야 낸다 (2026-12-15 사장님)
+  const 빠짐 = 상가인가() ? QuoteScope.실리콘빠짐(선택품목들()) : [];
+  if (빠짐.length) {
+    alert('창 품목의 유리 테두리 실리콘을 정해 주세요.\n(그대로 둠 / 떼고 새로 쏨 / 유리 없음)\n\n' + 빠짐.join('\n'));
+    return;
+  }
   발행결과 = null;
   // 손대지 않았으면 평소 나가는 문구를 그대로 보여준다. 빈 칸을 주면
   // 무엇을 고치는 건지 몰라서 아무도 안 쓴다.
@@ -1562,6 +1718,14 @@ function buildText() {
     L.push('· ' + l.품목명 + ' ' + l.수량 + l.단위 + ' — ' + 금.toLocaleString('ko-KR') + '원' + 꼬리);
     // 품목설명이 여러 줄이면 둘째 줄부터 들여쓰기가 풀려 다음 품목처럼 보인다.
     if (설명포함 && l.품목설명) L.push('   ㄴ ' + 들여쓰기(l.품목설명, '     '));
+    // ✅/❌ 시공 범위 — 글로 보낼 때도 빠지면 안 된다
+    const r = l.시공범위;
+    if (r) {
+      if (r.함 && r.함.length) L.push('   ✅ 시공함: ' + r.함.join(', '));
+      const 안 = (r.안함 || []).concat(r.기타 ? [r.기타] : []);
+      if (안.length) L.push('   ❌ 시공 안 함: ' + 안.join(', '));
+      if (r.실리콘) L.push('   🧴 ' + QuoteScope.실리콘글(r.실리콘));
+    }
   });
 
   L.push('');
@@ -3293,6 +3457,18 @@ async function 사진진입() {
   }
   let 사진들 = [];
   try { 사진들 = await PDB.현장사진(id); } catch (e) { 사진못씀(e); return; }
+  // 🏢 상가 현장 (2026-12-15 사장님): 현장사진 앱에서 만든 구역 이름(1층 입구, 2층 클린룸 …) 그대로 견적서 구역으로.
+  // 사진이 있는 구역을 더한다 (이미 있는 구역·직접 더한 구역은 그대로)
+  if (방문 && 방문.유형 === '상가') {
+    const 새것 = QuoteScope.방문상가구역(방문, 사진들.map((p) => p.구역), '');
+    const 합 = (state.상가구역 || []).slice();
+    새것.forEach((z) => { if (합.indexOf(z) < 0) 합.push(z); });
+    if (!합.length) 합.push('1층');
+    state.상가구역 = 합;
+    파생품목붙이기();
+    buildAll();
+    persist();
+  }
   // 현장사진 앱에서 고른 품목을 체크한다. 이미 체크한 건 수량 등을 그대로 둔다.
   // 빼는 일은 하지 않는다 - 견적서에서 직접 체크한 품목까지 빠지면 안 된다.
   let 체크수 = 0;
@@ -4229,6 +4405,15 @@ let 표시URL = null;
 // 새로 그릴 네모 색. 업자가 빨간 펜으로 표시한 평면도에는 파랑으로 친다.
 // 한 번 고르면 다음 사진에서도 그대로다 - 평면도는 보통 여러 장이 이어서 온다.
 let 네모색이름 = (load('quote_pro_mkcolor') || '빨강');
+// ✕ 안 하는 곳 네모 (2026-12-15): 켜고 그리면 빗금 + ✕ 로 '여기는 시공 안 함' 을 짚는다. 창을 열 때마다 꺼진다
+let 안함네모 = false;
+function 안함네모표시() {
+  const b = $('#markNo');
+  if (!b) return;
+  b.classList.toggle('on', 안함네모);
+  b.textContent = 안함네모 ? '✕ 안 하는 곳 그리는 중 (누르면 보통 네모)' : '✕ 안 하는 곳 네모';
+}
+if ($('#markNo')) $('#markNo').addEventListener('click', () => { 안함네모 = !안함네모; 안함네모표시(); });
 
 function 표시열기(사진, 체크_ID, 품목명) {
   표시대상 = { 사진id: 사진.id, 체크_ID: 체크_ID, 품목명: 품목명 };
@@ -4236,6 +4421,8 @@ function 표시열기(사진, 체크_ID, 품목명) {
   // 이미 그린 네모가 있으면 그 색을 따른다. 없으면 마지막에 고른 색.
   if (표시목록.length && 표시목록[0].색) 네모색이름 = 표시목록[0].색;
   네모색표시();
+  안함네모 = false;
+  안함네모표시();
 
   if (표시URL) URL.revokeObjectURL(표시URL);
   표시URL = URL.createObjectURL(사진.blob);
@@ -4251,7 +4438,7 @@ function 표시그리기() {
   wrap.querySelectorAll('.mk-box').forEach((b) => b.remove());
   표시목록.forEach((사각) => {
     const box = document.createElement('div');
-    box.className = 'mk-box' + (사각.색 === '파랑' ? ' blue' : '');
+    box.className = 'mk-box' + (사각.색 === '파랑' ? ' blue' : '') + (사각.안함 ? ' no' : '');
     box.style.left   = (사각.x * 100) + '%';
     box.style.top    = (사각.y * 100) + '%';
     box.style.width  = (사각.w * 100) + '%';
@@ -4286,6 +4473,7 @@ function 표시그리기() {
     시작 = 좌표(e);
     const 새것 = QuotePhotos.정규화사각(시작.x, 시작.y, 시작.x, 시작.y, 시작.w, 시작.h);
     새것.색 = 네모색이름;
+    if (안함네모) 새것.안함 = true;
     표시목록.push(새것);
     표시그리기();
   });
@@ -4295,6 +4483,7 @@ function 표시그리기() {
     const p = 좌표(e);
     const 고침 = QuotePhotos.정규화사각(시작.x, 시작.y, p.x, p.y, p.w, p.h);
     고침.색 = 네모색이름;
+    if (안함네모) 고침.안함 = true;
     표시목록[표시목록.length - 1] = 고침;
     표시그리기();
   });
