@@ -640,6 +640,9 @@ function 보기그리기() {
   패널그리기();
 }
 
+let 칩순서 = { 키: '', ids: [], 고른수: 0 };   // 품목 칩 순서 (고른 것 먼저)
+let 칩유지 = false;
+
 /* 구역 줄과 품목 칩만 다시 그린다. 품목을 누를 때마다 사진까지 다시 만들면 깜빡인다. */
 function 패널그리기() {
   const p = 사진들[보는중];
@@ -677,12 +680,28 @@ function 패널그리기() {
     L.innerHTML = '<p class="none">‘' + esc(지금) + '’ 은 견적서에 없는 구역이라 품목이 없습니다. 집에서 목록의 [→ 견적서 구역으로 옮기기] 로 옮기면 품목을 고를 수 있습니다.</p>';
     return;
   }
-  const items = C.보이는품목(마스터, 지금, 지금방문.평형 || '확인안됨');
+  let items = C.보이는품목(마스터, 지금, 지금방문.평형 || '확인안됨');
   if (!items.length) {
     L.innerHTML = '<p class="none">' + (마스터 ? '이 구역에 고를 품목이 없습니다.' : '품목 목록을 아직 못 받았습니다. 방문견적을 한 번 열어 주세요.') + '</p>';
     return;
   }
-  items.forEach((it) => {
+  // 고른 품목을 맨 앞으로 (12/16). 칩을 누를 때마다 다시 줄 세우면 손가락 밑 칩이 바뀌니,
+  // 사진을 넘기거나 구역을 바꿀 때만 정하고 칩을 누를 땐 그 순서를 그대로 쓴다.
+  const 키 = p.id + '|' + 지금;
+  if (!(칩유지 && 칩순서.키 === 키)) {
+    const 원 = items.map((it) => it.체크_ID);
+    칩순서 = { 키: 키, ids: 원.filter((id) => 태그.indexOf(id) >= 0).concat(원.filter((id) => 태그.indexOf(id) < 0)), 고른수: 원.filter((id) => 태그.indexOf(id) >= 0).length };
+  }
+  칩유지 = false;
+  const 자리 = {};
+  칩순서.ids.forEach((id, i) => { 자리[id] = i; });
+  items = items.slice().sort((a, b) => (자리[a.체크_ID] ?? 999) - (자리[b.체크_ID] ?? 999));
+  items.forEach((it, i) => {
+    if (i === 칩순서.고른수 && 칩순서.고른수 > 0) {
+      const br = document.createElement('span');
+      br.className = 'chip-br';
+      L.appendChild(br);
+    }
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 태그.indexOf(it.체크_ID) >= 0 ? 'on' : '';
@@ -724,6 +743,7 @@ async function 품목바꿈(체크_ID) {
     return;
   }
   p.태그 = 태그;
+  칩유지 = true;
   패널그리기();
 }
 
