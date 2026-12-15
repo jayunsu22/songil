@@ -940,7 +940,7 @@ async function 구역글자사진(ph, 구역, 번호, 이름) {
   return f;
 }
 let 공유준비 = null;   // 글자 넣는 데 오래 걸리면 (폰이 '사용자가 누른 직후' 가 아니라며 공유 창을 막는다) 한 번 더 누르게
-function 공유버튼글(t) { $('#shareBtn').textContent = t || '📤 팀원에게 공유하기'; }
+function 공유버튼글(t) { $('#shareBtn').textContent = t || '📤 팀원 공유'; }
 async function 팀원공유() {
   if (!지금방문) return;
   if (공유준비 && 공유준비.현장ID === 지금방문.현장ID) { const r = 공유준비; 공유준비 = null; 공유버튼글(); return 공유창(r.files, r.글); }
@@ -1005,6 +1005,7 @@ $('#backList').addEventListener('click', 목록보기);
 $('#renameVisit').addEventListener('click', 이름바꾸기);
 $('#delVisit').addEventListener('click', 방문지우기);
 $('#shareBtn').addEventListener('click', 팀원공유);
+$('#quoteBtn').addEventListener('click', 견적서로보내기);
 // 🏢 상가 촬영 / 🏠 주택 촬영 (2026-12-15 사장님): 누른 쪽으로 현장 유형을 바꾸고 그 구역만 카메라에 보인다
 function 유형촬영(유형) {
   if ((지금방문.유형 || '주택') !== 유형) {
