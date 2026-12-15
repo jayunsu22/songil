@@ -435,3 +435,16 @@
   padding: 3px 9px; border-radius: 999px; background: #1d4ed8; color: #fff;
   font-size: 12.5px; font-weight: 800; white-space: nowrap; pointer-events: none;
 }
+
+/* 태그 화면 아래 '견적에 넣은 다른 구역 품목' (2026-12-16) */
+#tagList .tag-other-h {
+  margin: 14px 0 2px; padding: 6px 8px; border-radius: 6px;
+  background: #eef2f7; color: #475569; font-size: 13px; font-weight: 600;
+}
+#tagList label.other small {
+  display: inline-block; margin-right: 4px; padding: 1px 5px; border-radius: 4px;
+  background: #e2e8f0; color: #475569; font-size: 11px;
+}
+#tagList label.other > span { flex: 1 1 auto; min-width: 0; }
+#tagList label.other small { white-space: nowrap; }
+#tagList label.other .mk { width: auto; }

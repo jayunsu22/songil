@@ -4067,7 +4067,7 @@ function 태그목록그리기() {
   T.textContent = '';
   let 켜진탭 = null;
   태그탭구역들().forEach((z) => {
-    const 걸린수 = z.items.filter((it) => 태그.indexOf(it.체크_ID) >= 0).length;
+    const 걸린수 = 탭걸린수(z, 태그);
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'tz' + (z.구역 === 태그구역 ? ' on' : '') + (걸린수 ? ' has' : '');
@@ -4117,6 +4117,27 @@ function 태그목록그리기() {
     L.appendChild(lb);
   });
 
+  // 견적에 이미 넣은 다른 구역 품목 (2026-12-16). 견적요청에서 넣은 직접 품목은 구역을 몰라
+  // 전체공통에 들어가는 일이 많고, 거실에서 찍은 사진에 세탁실문·실외기실문이 같이 나와도
+  // 탭을 옮겨 다녀야 찾을 수 있었다. 체크한(또는 이 사진에 태그한) 다른 구역 품목은 아래에 모아 보인다.
+  const 다른 = 다른구역품목들(태그구역, 태그);
+  if (다른.length) {
+    const h = document.createElement('div');
+    h.className = 'tag-other-h';
+    h.textContent = '견적에 넣은 다른 구역 품목';
+    L.appendChild(h);
+    다른.forEach((o) => {
+      const 걸림 = 태그.indexOf(o.id) >= 0;
+      const lb = document.createElement('label');
+      lb.className = 'other' + (o.직접 ? ' direct' : '');
+      lb.innerHTML =
+        '<input type="checkbox" data-id="' + esc(o.id) + '"' + (걸림 ? ' checked' : '') + '>' +
+        '<span><small>' + esc(표시구역명(o.구역)) + '</small> ' + esc(o.이름) + '</span>';
+      if (걸림) lb.appendChild(표시버튼만들기(p, { 체크_ID: o.id, 표시_품목명: o.이름 }));
+      L.appendChild(lb);
+    });
+  }
+
   // 어느 구역에도 없는 품목을 태그해 둔 경우(품목명을 바꿨거나 지웠을 때).
   // 견적에는 안 넣지만 화면에서 숨기면 사용자가 영문을 모른다.
   // 사진의 원래 구역 탭에서만 보여준다 - 모든 탭에 뜨면 지저분하다.
@@ -4165,11 +4186,34 @@ function 표시버튼갱신(체크_ID, 켜짐) {
   const p = 트레이사진[태그index];
   const zone = MASTER.zones.find((z) => z.구역 === 태그구역);
   let item = zone && zone.items.find((x) => x.체크_ID === 체크_ID);
+  // 아래 '다른 구역 품목' 줄이면 다른 구역에서 찾는다
+  if (!item) MASTER.zones.some((z) => (item = z.items.find((x) => x.체크_ID === 체크_ID)));
   if (!item) {
     const c = (state.직접품목 || []).find((x) => x.id === 체크_ID);
     if (c) item = { 체크_ID: c.id, 표시_품목명: c.품목명 };
   }
   if (p && item) lb.appendChild(표시버튼만들기(p, item));
+}
+
+/* 태그 화면: 지금 탭이 아닌 구역에서 견적에 넣은(체크·직접 입력) 품목, 또는 이 사진에 태그된 품목 */
+function 다른구역품목들(구역, 태그) {
+  const out = [];
+  태그탭구역들().forEach((z) => {
+    if (z.구역 === 구역) return;
+    z.items.filter(보이는가).forEach((it) => {
+      if (state.선택[it.체크_ID] || 태그.indexOf(it.체크_ID) >= 0) {
+        out.push({ id: it.체크_ID, 구역: z.구역, 이름: it.표시_품목명 });
+      }
+    });
+    직접품목들(z.구역).forEach((c) => out.push({ id: c.id, 구역: z.구역, 이름: c.품목명, 직접: true }));
+  });
+  return out;
+}
+
+/* 탭 숫자: 그 구역 품목(직접 입력 포함) 중 이 사진에 태그된 개수 */
+function 탭걸린수(z, 태그) {
+  return z.items.filter((it) => 태그.indexOf(it.체크_ID) >= 0).length +
+    직접품목들(z.구역).filter((c) => 태그.indexOf(c.id) >= 0).length;
 }
 
 /* 탭에 붙는 개수 표시만 고친다. 목록을 다시 그리면 체크할 때마다
@@ -4182,7 +4226,7 @@ function 탭숫자갱신() {
   태그탭구역들().forEach((z, i) => {
     const b = 버튼들[i];
     if (!b) return;
-    const 걸린수 = z.items.filter((it) => 태그.indexOf(it.체크_ID) >= 0).length;
+    const 걸린수 = 탭걸린수(z, 태그);
     b.textContent = 표시구역명(z.구역) + (걸린수 ? ' ' + 걸린수 : '');
     b.classList.toggle('has', 걸린수 > 0);
   });
