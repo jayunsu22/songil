@@ -49,6 +49,7 @@ const PDB = QuotePhotos.PhotoDB;
 let 장수맵 = {};        // { 구역: 장수 } — 구역 줄 배지용
 let 트레이구역 = null;   // 지금 열려 있는 트레이의 구역
 let 트레이사진 = [];     // 그 구역 사진 (썸네일 URL 포함)
+let 트레이남은 = [];     // 품목 [사진] 으로 열었을 때, 그 품목에 아직 안 넣은 같은 구역 사진 (12/15)
 // 사진 기능을 못 쓰는 브라우저(시크릿 모드 등)에서는 카메라 버튼을 감춘다.
 // 견적 기능 자체는 그대로 돌아가야 한다.
 let 사진가능 = true;
@@ -3627,6 +3628,8 @@ function 사진버튼칠하기(b, 체크_ID) {
 function 트레이비우기() {
   트레이사진.forEach((p) => { if (p._url) URL.revokeObjectURL(p._url); });
   트레이사진 = [];
+  트레이남은.forEach((p) => { if (p._url) URL.revokeObjectURL(p._url); });
+  트레이남은 = [];
 }
 
 async function 사진트레이열기(구역, 대상) {
@@ -3664,10 +3667,16 @@ async function 트레이그리기() {
   트레이사진 = 사진대상
     ? 목록.filter((p) => (p.태그 || []).indexOf(사진대상.체크_ID) >= 0)
     : 목록;
+  // 상가처럼 현장사진 앱에서 구역에만 넣어 온 사진도 품목 [사진] 에서 바로 고를 수 있게 (2026-12-15 사장님)
+  트레이남은 = 사진대상
+    ? 목록.filter((p) => (p.태그 || []).indexOf(사진대상.체크_ID) < 0)
+    : [];
 
   const g = $('#trayGrid');
   $('#trayEmpty').textContent = 사진대상
-    ? '‘' + 사진대상.품목명 + '’ 에 올린 사진이 없습니다. 아래에서 촬영하거나 앨범에서 가져오세요.'
+    ? (트레이남은.length
+      ? '‘' + 사진대상.품목명 + '’ 에 넣은 사진이 아직 없습니다. 아래 이 구역 사진을 누르면 들어갑니다.'
+      : '‘' + 사진대상.품목명 + '’ 에 올린 사진이 없습니다. 아래에서 촬영하거나 앨범에서 가져오세요.')
     : '아직 찍은 사진이 없습니다. 아래 촬영을 누르세요.';
   $('#trayEmpty').hidden = 트레이사진.length > 0;
   g.textContent = '';
@@ -3718,6 +3727,20 @@ async function 트레이그리기() {
     });
     g.appendChild(d);
   });
+  if (트레이남은.length) {
+    const h = document.createElement('p');
+    h.className = 'tray-more';
+    h.textContent = '📷 이 구역 사진 ' + 트레이남은.length + '장 — 누르면 ‘' + 사진대상.품목명 + '’ 에 들어갑니다';
+    g.appendChild(h);
+    트레이남은.forEach((p, i) => {
+      p._url = URL.createObjectURL(p.thumb);
+      const d = document.createElement('div');
+      d.className = 'ph other';
+      d.innerHTML = '<img alt="구역 사진 ' + (i + 1) + '" src="' + p._url + '"><span class="add">＋ 넣기</span>';
+      d.addEventListener('click', () => 대상표시열기(p));
+      g.appendChild(d);
+    });
+  }
 }
 
 /* 품목 줄의 '사진' 버튼으로 들어온 길.
@@ -4000,6 +4023,12 @@ function 태그그리기() {
   태그목록그리기();
 }
 
+/* 태그 화면 구역 탭: 상가 견적이면 상가 구역만, 아니면 주택 구역만 (2026-12-15) - 화면에 안 보이는 구역 품목을 태그하면 헷갈린다 */
+function 태그탭구역들() {
+  const 상가 = 상가인가();
+  return MASTER.zones.filter((z) => (상가 ? !!z.상가 : !z.상가));
+}
+
 /* 구역 탭과 품목 목록만 다시 그린다. 탭을 눌렀을 때 사진까지 다시 만들면
    objectURL 이 새로 생기면서 화면이 한 번 깜빡인다. */
 function 태그목록그리기() {
@@ -4012,7 +4041,7 @@ function 태그목록그리기() {
   const T = $('#tagZones');
   T.textContent = '';
   let 켜진탭 = null;
-  MASTER.zones.forEach((z) => {
+  태그탭구역들().forEach((z) => {
     const 걸린수 = z.items.filter((it) => 태그.indexOf(it.체크_ID) >= 0).length;
     const b = document.createElement('button');
     b.type = 'button';
@@ -4125,7 +4154,7 @@ function 탭숫자갱신() {
   if (!p) return;
   const 태그 = p.태그 || [];
   const 버튼들 = $('#tagZones').children;
-  MASTER.zones.forEach((z, i) => {
+  태그탭구역들().forEach((z, i) => {
     const b = 버튼들[i];
     if (!b) return;
     const 걸린수 = z.items.filter((it) => 태그.indexOf(it.체크_ID) >= 0).length;
