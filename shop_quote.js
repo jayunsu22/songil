@@ -15,7 +15,7 @@ const SQ = {
 const SQ_KEY = 'shop_quote_v1';             // { 현재: 현장ID, 현장들: { [현장ID]: 상가견적 } }
 const SQ_NAMES = 'shop_quote_names_v1';     // 전에 쓴 품목 이름 (최근 것부터)
 const 사진앱방문KEY = 'site_photos_visits_v1';
-const 단위들 = ['짝', '개', 'm', '㎡', '식'];
+const 단위들 = ['짝', '개', 'm', '㎡', '식', '세트'];
 const 처음이름들 = ['철문', '방화문', '양개문', '유리문', '문틀', '창틀', '칸막이', '기둥', '벽', '몰딩', '걸레받이', '안내데스크'];
 const PDB = QuotePhotos.PhotoDB;
 
@@ -152,7 +152,8 @@ function 그리기() {
       H.push('<button type="button" class="sq-it" data-id="' + esc(l.id) + '"><div class="sq-r1">' +
         (p ? '<img src="' + 썸네일.get(p.id) + '" alt="">' : '<span class="sq-noimg">📷</span>') +
         '<span class="sq-nm">' + esc(l.이름) + '</span><span class="sq-am">' + won(줄금액(l)) + '</span></div>' +
-        '<div class="sq-r2">' + esc(l.수량) + esc(l.단위) + ' × ' + won(l.단가) + '</div>' + 줄태그(l) + '</button>');
+        '<div class="sq-r2">' + esc(l.수량) + esc(l.단위) + ' × ' + won(l.단가) + '</div>' +
+        (l.설명 ? '<div class="sq-r2 sq-desc">' + esc(l.설명) + '</div>' : '') + 줄태그(l) + '</button>');
     });
     H.push('<button type="button" class="sq-add" data-act="add">＋ 품목 더하기</button></section>');
   });
@@ -211,6 +212,7 @@ function 품목열기(z, id) {
   $('#sqItName').value = 편집.줄.이름;
   $('#sqItQty').value = 편집.줄.수량;
   $('#sqItPrice').value = 편집.줄.단가 ? Number(편집.줄.단가).toLocaleString('ko-KR') : '';
+  $('#sqItDesc').value = 편집.줄.설명 || '';
   $('#sqItDel').hidden = !있던;
   $('#sqItSave').textContent = 있던 ? '고치기' : '넣기';
   시트그리기();
@@ -339,6 +341,7 @@ $('#sqBack').addEventListener('click', () => { if (!$('#sqDone').hidden) $('#sqD
 $('#sqItSave').addEventListener('click', () => {
   const l = 편집.줄;
   l.이름 = $('#sqItName').value.trim();
+  l.설명 = $('#sqItDesc').value.trim();
   금액글();
   if (!l.이름) { toast('품목 이름을 적어 주세요.'); $('#sqItName').focus(); return; }
   if (!l.수량) { toast('수량을 넣어 주세요.'); $('#sqItQty').focus(); return; }
@@ -476,6 +479,7 @@ function 라인들() {
     const r = 범위(l);
     const 줄 = { 체크_ID: l.id, 구역: z, 품목명: l.이름, 수량: l.수량, 단위: l.단위, 표시금액: 줄금액(l), 상가: true };
     if (r) 줄.시공범위 = r;
+    if (l.설명) 줄.설명 = l.설명;   // 사장님이 쓴 설명 - 견적서 품목 아래 (12/15)
     out.push(줄);
   }));
   return out;

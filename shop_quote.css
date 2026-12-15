@@ -146,3 +146,8 @@ button { cursor: pointer; }
   max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 12px;
   background: rgba(17,21,28,.92); color: #fff; font-size: 14px; text-align: center;
 }
+
+/* 품목 설명 (12/15) */
+.sq-sheet textarea { width: 100%; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 9px 11px; font-size: 15.5px; resize: vertical; }
+.sq-sheet textarea:focus { border-color: var(--accent); outline: none; }
+.sq-desc { white-space: pre-line; color: #374151; background: #f8fafc; border-radius: 8px; padding: 5px 8px; }

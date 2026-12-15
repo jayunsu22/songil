@@ -456,6 +456,8 @@ function render() {
       '<span class="v-amt">' + 금액칸(l) + '</span>' +
       '</div>');
     if (나눔 && 나뉨(l)) H.push('<div class="v-split" data-i="' + i + '">' + 쪼갬글(l) + '</div>');
+    // 🏢 상가 품목 설명 (사장님이 직접 쓴 글, 12/15) - 늘 보인다
+    if (l.상가 && l.설명) H.push('<div class="v-sgdesc">' + esc(l.설명) + '</div>');
     // 종류를 고를 수 있는 줄(샤시 단창/2중창/시스템). 탭을 누르면 금액·설명·합계가 바로 바뀐다
     if (l.부품칸) {
       H.push('<div class="v-parts" data-i="' + i + '">' +
