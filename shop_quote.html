@@ -8,7 +8,7 @@
 <script src="/pin-lock.js?v=20261006c" data-key="settleUnlocked"></script>
 <script src="/owner-key.js?v=20261211a"></script>
 <title>상가 견적 - 섬세한손길</title>
-<link rel="stylesheet" href="shop_quote.css?v=20261216a">
+<link rel="stylesheet" href="shop_quote.css?v=20261216b">
 </head>
 <body>
 
@@ -16,6 +16,7 @@
   <a class="sq-back" href="/site_photos.html" aria-label="현장사진으로">‹</a>
   <input id="sqName" type="text" placeholder="현장 이름" autocomplete="off">
 </header>
+<div class="sq-vrow"><button id="sqVendor" type="button" class="sq-vendor">🏢 업체 선택</button><small id="sqVendorHint">고르면 거래처관리 앱 그 업체의 ‘견적요청 내역’에 들어갑니다</small></div>
 <p class="sq-sub">🏢 상가 견적 · 품목 이름과 단가를 직접 넣습니다 · 견적서엔 단가 없이 수량·금액만</p>
 
 <main id="sqZones"></main>
@@ -36,7 +37,7 @@
 <!-- 품목 넣기·고치기 -->
 <div id="sqBack" class="sq-dim" hidden></div>
 <section id="sqSheet" class="sq-sheet" hidden aria-label="품목">
-  <h2 id="sqSheetTitle">품목 더하기</h2>
+  <h2 id="sqSheetTitle">견적 품목 적기</h2>
   <label class="sq-lb" for="sqItName">이름 (업체가 부르는 대로)</label>
   <input id="sqItName" type="text" autocomplete="off" placeholder="예) 양개 철문, 계단실 문틀">
   <div class="sq-lb">전에 쓴 이름</div>
@@ -62,6 +63,22 @@
     <button id="sqItDel" type="button" class="sq-del">빼기</button>
     <button id="sqItCancel" type="button">닫기</button>
     <button id="sqItSave" type="button" class="sq-pub">넣기</button>
+  </div>
+</section>
+
+<!-- 업체 고르기 (방문견적과 같은 업체 목록·백업키) -->
+<section id="sqVSheet" class="sq-sheet" hidden aria-label="업체 선택">
+  <h2>업체 선택</h2>
+  <p class="sq-vnote">고른 업체의 거래처관리 앱 ‘견적요청 내역’에 이 견적서가 저절로 들어갑니다.</p>
+  <div id="sqVKeyWrap" hidden>
+    <label class="sq-lb" for="sqVKey">백업키 <small>거래처관리 앱 ⚙ 설정에 적어 둔 것 · 한 번만</small></label>
+    <div class="sq-row"><div><input id="sqVKey" type="text" autocomplete="off"></div><button id="sqVKeyGo" type="button" class="sq-pub">확인</button></div>
+  </div>
+  <p id="sqVStatus" class="sq-vnote"></p>
+  <div id="sqVList" class="sq-vlist"></div>
+  <div class="sq-sheetbtns">
+    <button id="sqVNone" type="button">업체 없이</button>
+    <button id="sqVClose" type="button" class="sq-pub">닫기</button>
   </div>
 </section>
 
@@ -99,7 +116,7 @@
 <script src="quote_photos.js?v=20261215a"></script>
 <script src="quote_shapes.js?v=20261213e"></script>
 <script src="quote_scope.js?v=20261215a"></script>
-<script src="shop_quote.js?v=20261216a"></script>
+<script src="shop_quote.js?v=20261216b"></script>
 <script src="/app-switcher.js?v=20261020a" data-app-id="quotepro"></script>
 </body>
 </html>

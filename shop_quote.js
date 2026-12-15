@@ -84,6 +84,7 @@ async function 시작() {
   $('#sqName').value = S.현장명;
   $('#sqMemo').value = S.메모 || '';
   $('#sqVat').checked = S.부가세별도 !== false;
+  업체버튼();
   그리기();
 }
 
@@ -155,7 +156,7 @@ function 그리기() {
         '<div class="sq-r2">' + esc(l.수량) + esc(l.단위) + ' × ' + won(l.단가) + '</div>' +
         (l.설명 ? '<div class="sq-r2 sq-desc">' + esc(l.설명) + '</div>' : '') + 줄태그(l) + '</button>');
     });
-    H.push('<button type="button" class="sq-add" data-act="add">＋ 품목 더하기</button></section>');
+    H.push('<button type="button" class="sq-add" data-act="add">＋ 견적 품목 적기 <small>(이름·수량·단가)</small></button></section>');
   });
   W.innerHTML = H.join('');
   W.querySelectorAll('.sq-zone').forEach((sec) => {
@@ -336,7 +337,7 @@ $('#sqItCancel').addEventListener('click', async () => {
   시트닫기();
   그리기();
 });
-$('#sqBack').addEventListener('click', () => { if (!$('#sqDone').hidden) $('#sqDoneClose').click(); else $('#sqItCancel').click(); });
+$('#sqBack').addEventListener('click', () => { if (!$('#sqDone').hidden) $('#sqDoneClose').click(); else if (!$('#sqVSheet').hidden) 업체창닫기(); else $('#sqItCancel').click(); });
 
 $('#sqItSave').addEventListener('click', () => {
   const l = 편집.줄;
@@ -497,7 +498,7 @@ function 링크(코드) {
 
 $('#sqPublish').addEventListener('click', async () => {
   const L = 라인들();
-  if (!L.length) { toast('품목이 없습니다. ＋ 품목 더하기 로 넣어 주세요.'); return; }
+  if (!L.length) { toast('품목이 없습니다. ＋ 견적 품목 적기 로 넣어 주세요.'); return; }
   if (!S.현장명.trim()) { toast('현장 이름을 적어 주세요.'); $('#sqName').focus(); return; }
   const 빠짐 = S.줄들.filter((l) => 실리콘필요(l.이름) && !(l.범위 && l.범위.실리콘)).map((l) => l.구역 + ' ' + l.이름);
   if (빠짐.length) { alert('창 품목의 유리 테두리 실리콘을 정해 주세요.\n(그대로 둠 / 떼고 새로 쏨 / 유리 없음)\n\n' + 빠짐.join('\n')); return; }
@@ -520,7 +521,7 @@ $('#sqPublish').addEventListener('click', async () => {
         조정_내역: [], 조정_합계율: 0, 조정내역_표시: false,
         부가세_별도표기: S.부가세별도 !== false,
         메모: S.메모 || '',
-      }, 앞 ? { 앞견적코드: 앞 } : {})),
+      }, S.업체 && S.업체.id ? { 현장관리_거래처ID: S.업체.id, 현장관리_거래처명: S.업체.이름 } : {}, 앞 ? { 앞견적코드: 앞 } : {})),
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const j = await res.json();
@@ -596,3 +597,77 @@ $('#sqOpen').addEventListener('click', () => window.open(링크(지금코드), '
 $('#sqDoneClose').addEventListener('click', () => { $('#sqDone').hidden = true; $('#sqBack').hidden = true; });
 
 시작();
+
+/* ---------- 🏢 업체 선택 (12/16 사장님) ----------
+   고른 업체 id 를 발행 때 현장관리_거래처ID 로 보낸다 → 거래처관리 앱(sitenote) 그 업체의 '견적요청 내역' 에 저절로 뜬다.
+   업체 목록·백업키는 방문견적(quote_pro)과 같은 폰 저장 칸을 같이 쓴다 (한 번 넣은 키를 또 묻지 않는다) */
+const 업체주소 = 'https://primary-production-a6fa.up.railway.app/webhook/sitenote-restore';
+const 업체키LS = 'quote_pro_vendor_key_v1';
+const 업체목록LS = 'quote_pro_vendors_v1';
+function 업체목록() { const c = load(업체목록LS); return (c && Array.isArray(c.목록)) ? c.목록 : []; }
+function 업체버튼() {
+  const v = S.업체;
+  const b = $('#sqVendor');
+  b.textContent = v && v.이름 ? '🏢 ' + v.이름 : '🏢 업체 선택';
+  b.classList.toggle('on', !!(v && v.이름));
+  $('#sqVendorHint').textContent = v && v.이름 ? '발행하면 이 업체의 ‘견적요청 내역’에 들어갑니다' : '고르면 거래처관리 앱 그 업체의 ‘견적요청 내역’에 들어갑니다';
+}
+function 업체목록그리기() {
+  const 지금 = (S.업체 && S.업체.id) || '';
+  $('#sqVList').innerHTML = 업체목록().map((c) =>
+    '<button type="button" data-id="' + esc(c.id) + '" class="' + (c.id === 지금 ? 'on' : '') + '">' + esc(c.이름) + '</button>').join('');
+}
+async function 업체받기(키) {
+  $('#sqVStatus').textContent = '업체 목록을 받는 중…';
+  try {
+    const res = await fetch(업체주소 + '?key=' + encodeURIComponent(키));
+    if (res.status === 401) throw new Error('키틀림');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const j = await res.json();
+    const 목록 = ((j && j.clients) || []).filter((c) => c && c.id && String(c.name || '').trim()).map((c) => ({
+      id: c.id, 이름: String(c.name).trim(), 주의사항: String(c.quoteNote || '').trim(),
+      필름단가: String(c.filmPrice || '').trim(), 인건비단가: String(c.laborPrice || '').trim(), 순서: Number(c.order) || 0,
+    })).sort((a, b) => a.순서 - b.순서 || a.이름.localeCompare(b.이름, 'ko'));
+    const 옛 = load(업체목록LS) || {};
+    save(업체목록LS, { 받은시각: Date.now(), 목록: 목록, 현장: Array.isArray(옛.현장) ? 옛.현장 : [] });
+    save(업체키LS, 키);
+    $('#sqVKeyWrap').hidden = true;
+    $('#sqVStatus').textContent = 목록.length ? '업체 ' + 목록.length + '곳' : '거래처관리 앱에 등록된 업체가 없습니다.';
+    업체목록그리기();
+  } catch (e) {
+    if (e && e.message === '키틀림') {
+      $('#sqVKeyWrap').hidden = false;
+      $('#sqVStatus').textContent = '백업키가 맞지 않습니다. 거래처관리 앱 ⚙ 설정의 백업키를 넣어 주세요.';
+    } else {
+      $('#sqVStatus').textContent = 업체목록().length ? '지금은 연결이 안 돼 저장해 둔 목록으로 보여줍니다.' : '업체 목록을 받지 못했습니다. 인터넷 상태를 보고 다시 열어 주세요.';
+    }
+  }
+}
+function 업체창닫기() { $('#sqVSheet').hidden = true; $('#sqBack').hidden = true; }
+$('#sqVendor').addEventListener('click', () => {
+  $('#sqBack').hidden = false;
+  $('#sqVSheet').hidden = false;
+  업체목록그리기();
+  const 키 = load(업체키LS) || '';
+  if (!키) {
+    $('#sqVKeyWrap').hidden = false;
+    $('#sqVStatus').textContent = '거래처관리 앱 ⚙ 설정에 적어 둔 백업키를 한 번만 넣어 주세요.';
+    return;
+  }
+  $('#sqVKeyWrap').hidden = true;
+  업체받기(키);
+});
+$('#sqVKeyGo').addEventListener('click', () => { const k = $('#sqVKey').value.trim(); if (k) 업체받기(k); });
+$('#sqVList').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-id]');
+  if (!b) return;
+  const c = 업체목록().find((x) => x.id === b.dataset.id);
+  if (!c) return;
+  S.업체 = { id: c.id, 이름: c.이름 };
+  저장();
+  업체버튼();
+  업체창닫기();
+  toast('‘' + c.이름 + '’ 업체로 잡았습니다');
+});
+$('#sqVNone').addEventListener('click', () => { S.업체 = null; 저장(); 업체버튼(); 업체창닫기(); });
+$('#sqVClose').addEventListener('click', 업체창닫기);

@@ -148,6 +148,17 @@ button { cursor: pointer; }
 }
 
 /* 품목 설명 (12/15) */
-.sq-sheet textarea { width: 100%; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 9px 11px; font-size: 15.5px; resize: vertical; }
+.sq-sheet textarea { display: block; width: 100%; min-height: 96px; line-height: 1.45; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 9px 11px; font-size: 15.5px; resize: vertical; }
 .sq-sheet textarea:focus { border-color: var(--accent); outline: none; }
 .sq-desc { white-space: pre-line; color: #374151; background: #f8fafc; border-radius: 8px; padding: 5px 8px; }
+
+/* 업체 선택 (12/16) */
+.sq-vrow { display: flex; align-items: center; gap: 8px; margin: 10px 14px 0; }
+.sq-vendor { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border-radius: 99px; border: 1.5px dashed var(--accent); background: #eef2ff; color: var(--accent); font-weight: 800; font-size: 14.5px; }
+.sq-vendor.on { border-style: solid; background: var(--accent); color: #fff; }
+.sq-vrow small { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.sq-vnote { margin: 4px 0 8px; font-size: 13px; color: var(--muted); }
+.sq-vlist { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; }
+.sq-vlist button { text-align: left; min-height: 48px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: #fff; font-size: 15.5px; font-weight: 800; }
+.sq-vlist button.on { border: 2px solid var(--accent); background: #eef2ff; color: var(--accent); }
+.sq-add small { font-weight: 600; font-size: 12.5px; opacity: .8; }
