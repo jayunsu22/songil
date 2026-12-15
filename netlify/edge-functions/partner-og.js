@@ -165,6 +165,8 @@ export default async (request, context) => {
                     const 사이 = lb === '1' ? '\u2028'
                         : lb === '2' ? '\u3000'.repeat(14)
                         : lb === '3' ? '\u00a0'.repeat(40) + ' '
+                        : lb === '4' ? '\u3000'.repeat(8)
+                        : lb === '5' ? '\u3000'.repeat(10)
                         : '\n';
                     qDesc = `${발행} 발행${사이}${qDesc}`;
                 }
