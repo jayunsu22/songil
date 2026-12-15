@@ -214,6 +214,9 @@ function 구역설정버튼글() {
   const 상가 = 지금방문 && 지금방문.유형 === '상가';
   $('#zoneBtn').textContent = (상가 ? '🏢 상가' : '🧩 구역설정') +
     (Array.isArray(지금방문 && 지금방문.구역설정) ? ' ' + 지금방문.구역설정.length : '');
+  // 지금 유형 쪽 촬영 버튼을 파랗게
+  $('#shootShop').classList.toggle('primary', 상가);
+  $('#shootHouse').classList.toggle('primary', !상가);
 }
 
 // 촬영·사진 보기 구역 줄 끝의 [⚙ 구역설정]
@@ -1025,7 +1028,18 @@ $('#backList').addEventListener('click', 목록보기);
 $('#renameVisit').addEventListener('click', 이름바꾸기);
 $('#delVisit').addEventListener('click', 방문지우기);
 $('#shareBtn').addEventListener('click', 팀원공유);
-$('#shootBtn').addEventListener('click', 카메라열기);
+// 🏢 상가 촬영 / 🏠 주택 촬영 (2026-12-15 사장님): 누른 쪽으로 현장 유형을 바꾸고 그 구역만 카메라에 보인다
+function 유형촬영(유형) {
+  if ((지금방문.유형 || '주택') !== 유형) {
+    유형바꾸기(유형);
+    구역설정버튼글();
+    if (!모든구역().includes(촬영구역)) 촬영구역 = C.미정;
+    사진그리기();
+  }
+  카메라열기();
+}
+$('#shootShop').addEventListener('click', () => 유형촬영('상가'));
+$('#shootHouse').addEventListener('click', () => 유형촬영('주택'));
 $('#albumBtn').addEventListener('click', () => $('#pickFile').click());
 $('#camClose').addEventListener('click', 카메라닫기);
 $('#vwClose').addEventListener('click', 보기닫기);

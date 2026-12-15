@@ -92,6 +92,8 @@ button.big:active { filter: brightness(.95); }
 /* ---------- 현장 화면 ---------- */
 .shoot-row { display: flex; gap: 8px; }
 .shoot-row .big { flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 15px; }
+.shoot-row.sub { margin-top: 8px; }
+.shoot-row.sub .big { min-height: 46px; }
 
 .todo {
   margin: 12px 0 0; padding: 10px 12px;
@@ -150,13 +152,15 @@ button.big:active { filter: brightness(.95); }
 }
 #camVideo { flex: 1 1 auto; width: 100%; min-height: 0; object-fit: cover; }
 .chips.dark {
-  flex-wrap: nowrap; overflow-x: auto; padding: 8px 12px;
+  /* 구역이 많아도 옆으로 밀지 않고 한 화면에 다 보이게 (12/15 사장님) */
+  flex: 0 0 auto; flex-wrap: wrap; gap: 6px; padding: 8px 10px;
+  max-height: 42vh; overflow-y: auto;
   background: #000; scrollbar-width: none;
 }
 .chips.dark::-webkit-scrollbar { display: none; }
 .chips.dark button {
-  flex: 0 0 auto; min-height: 42px;
-  background: #222; border-color: #444; color: #ddd; font-size: 15px;
+  flex: 0 0 auto; min-height: 38px; padding: 0 11px;
+  background: #222; border-color: #444; color: #ddd; font-size: 14.5px;
 }
 .chips.dark button.on { background: #fff; border-color: #fff; color: #000; }
 #camBar {
