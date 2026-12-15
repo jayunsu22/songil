@@ -32,7 +32,8 @@ const 인건비요청 = params.get('w') === '1';
    나눌 수 없어서 전액을 그대로 쓰고 딱지를 붙인다. */
 const 기본몫 = { 자재: !인건비요청, 인건: true };
 const 몫 = Object.assign({}, 기본몫);
-let 나눔 = false;   // 이 견적서를 나눠 보여줄 수 있는지 (한 줄이라도 인건비 몫이 있으면). render() 에서 정한다
+let 나눔 = false;
+let 상가 = false;   // 상가 견적서 (줄마다 상가:true) - render() 에서 정한다   // 이 견적서를 나눠 보여줄 수 있는지 (한 줄이라도 인건비 몫이 있으면). render() 에서 정한다
 const 한쪽만 = () => 나눔 && !(몫.자재 && 몫.인건);
 const 인건비만 = () => 한쪽만() && 몫.인건;
 const 몫바뀜 = () => 나눔 && (몫.자재 !== 기본몫.자재 || 몫.인건 !== 기본몫.인건);
@@ -331,6 +332,8 @@ function 날짜(iso) {
 function render() {
   const d = DATA;
   const H = [];
+  // 🏢 상가 견적 (2026-12-15, shop_quote.js): 품목 이름·단가를 사장님이 직접 넣은 견적. 집 전용 안내(사는 집·추가 견적 받기·빈 집 기준)는 뺀다
+  상가 = (d.라인들 || []).length > 0 && d.라인들.every((l) => l.상가);
 
   // 한 줄이라도 인건비 몫이 저장돼 있어야 나눠 보여준다. 없으면(예전 견적서) 조용히 합산 견적서로
   나눔 = (d.라인들 || []).some(나뉨);
@@ -372,7 +375,7 @@ function render() {
     '<div class="v-headfoot">' +
       (실제 ? '<span class="v-kind">실제 견적서</span>' : '') +
       (d.현장명 ? 현장명그리기(d.현장명) : '') +
-      '<div class="v-meta">인테리어필름 시공 견적서 · ' + 날짜(d.발행일시) +
+      '<div class="v-meta">인테리어필름 시공 견적서' + (상가 ? ' (상가)' : '') + ' · ' + 날짜(d.발행일시) +
         // ✨ 최신 (2026-12-13): 고쳐서 다시 낸 견적(앞견적코드·비교견적코드가 있음) 중 아직 다음 견적이 없는 것.
         // 더 새 견적이 나오면 이 표시는 빠지고 맨 위에 '고친 견적이 있어요' 가 뜬다
         (!d.다음견적코드 && (d.앞견적코드 || d.비교견적코드) ? '<span class="v-new">최신</span>' : '') +
@@ -404,7 +407,7 @@ function render() {
   if (!d.메모 && d.메모_나만 && 내메모) {
     H.push('<div class="v-memo v-memo-me"><b>🔒 내 메모 · 사장님만 보임</b>' + esc(내메모) + '</div>');
   }
-  if (!d.다음견적코드 && !일분) H.push('<div id="vAddon"></div>');
+  if (!d.다음견적코드 && !일분 && !상가) H.push('<div id="vAddon"></div>');
 
   // 📐 도면 견적으로 낸 견적이면 번호를 찍은 도면을 맨 위에 (2026-11-30). 품목 줄의 번호와 같다
   const 도면 = (d.사진들 || []).find((p) => p.url && (p.파일명 === '__도면.jpg' || p.파일명 === '__도면_색.jpg'));
@@ -537,7 +540,7 @@ function render() {
 
   // 추가금액 안내 (사장님 2026-10-30, 시안 B): 모든 견적서 합계 바로 아래에 크게.
   // 메모의 '확인 필요: 사는 집인지·필름' 은 작아서 안 읽힌다 → 금액을 보는 자리에 둔다.
-  H.push('<div class="v-extra"><div class="v-extra-band">아래 두 가지에 해당하면 추가금액 발생</div>' +
+  if (!상가) H.push('<div class="v-extra"><div class="v-extra-band">아래 두 가지에 해당하면 추가금액 발생</div>' +
     '<div class="v-extra-grid">' +
     '<div class="v-extra-box"><b>사는 집</b><span>거주 중 시공</span></div>' +
     '<div class="v-extra-box"><b>한솔 · 매트필름</b><span>고급 필름 선택</span></div>' +
@@ -732,7 +735,7 @@ function renderSum() {
   R.push('<div class="v-row total"><span>' + (BASE ? '실제견적 합계' : 합계이름()) +
     '</span><span>' + won(총) +
     (d.부가세_별도표기 ? ' <small>부가세 별도</small>' : '') + '</span></div>');
-  R.push('<div class="v-basis">빈 집 · 기본 솔리드필름 기준</div>');
+  if (!상가) R.push('<div class="v-basis">빈 집 · 기본 솔리드필름 기준</div>');
   if (BASE) {
     const 차 = 총 - 견적총액(BASE);
     R.push('<div class="v-row cmp diff"><span>차이</span><span class="' + (차 > 0 ? 'up' : 'down') + '">' + 부호(차) + '원</span></div>');

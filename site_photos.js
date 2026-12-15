@@ -485,8 +485,8 @@ function 견적서로보내기() {
     (미정 ? '구역을 안 정한 사진 ' + 미정 + '장\n' : '') +
     (임시 ? '견적서에 없는 구역(상가·추가한 구역) 사진 ' + 임시 + '장\n' : '') +
     '이 사진들은 방문견적서에서 안 보입니다.\n\n그래도 보낼까요?')) return;
-  // 고른 품목은 견적서가 열리면서 체크된다 (quote_pro.js 사진진입)
-  location.href = '/quote_pro.html?photos=' + encodeURIComponent(지금방문.현장ID);
+  // 🏢 상가는 상가 견적(품목 이름·단가 직접, 12/15)으로, 주택은 방문견적으로 (고른 품목은 열리면서 체크된다 - quote_pro.js 사진진입)
+  location.href = (상가방문() ? '/shop_quote.html?photos=' : '/quote_pro.html?photos=') + encodeURIComponent(지금방문.현장ID);
 }
 
 /* ---------- 사진 넣기 ---------- */
