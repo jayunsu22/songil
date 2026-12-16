@@ -508,8 +508,10 @@ function 금액줄HTML(l) {
 
 function 줄찾기(key) { return state.줄들.find((l) => l.key === key); }
 
-function bindLineEvents() {
-  $('#lines').querySelectorAll('.row').forEach((row) => {
+// rows 를 주면 그 줄만 묶는다. 한 줄 다시 그릴 때 전체를 다시 묶으면 다른 줄에 같은 동작이 겹겹이 붙어
+// 고칠수록 느려지다 멈췄다 (12/16 광교호수마을 — 소모량 몇 번 바꾸니 한 번에 6초)
+function bindLineEvents(rows) {
+  (rows || $('#lines').querySelectorAll('.row')).forEach((row) => {
     const l = 줄찾기(row.dataset.key);
     if (!l) return;
     row.querySelectorAll('[data-f]').forEach((el) => {
@@ -612,8 +614,9 @@ function 줄다시그리기(l) {
   if (!row) return renderLines();
   const tmp = document.createElement('div');
   tmp.innerHTML = 줄HTML(l);
-  row.replaceWith(tmp.firstElementChild);
-  bindLineEvents();
+  const 새 = tmp.firstElementChild;
+  row.replaceWith(새);
+  bindLineEvents([새]);
 }
 
 function 부가금액HTML(e) {
