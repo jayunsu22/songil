@@ -11,6 +11,8 @@ const VIEW = {
   // [＋ 추가 견적 받기] (2026-10-21, n8n 현장견적_추가견적)
   addonUrl:   'https://primary-production-a6fa.up.railway.app/webhook/pro-addon',
   priceUrl:   'https://primary-production-a6fa.up.railway.app/webhook/pro-addon-price',
+  // ⚠️ 포함 안 된 것 확인 (2026-12-15, n8n 현장견적_제외확인)
+  scopeOkUrl: 'https://primary-production-a6fa.up.railway.app/webhook/pro-quote-scope-ok',
 };
 
 // /q/CODE 또는 /quote_view.html?id=CODE (개발용) 둘 다 받는다
@@ -30,7 +32,8 @@ const 인건비요청 = params.get('w') === '1';
    나눌 수 없어서 전액을 그대로 쓰고 딱지를 붙인다. */
 const 기본몫 = { 자재: !인건비요청, 인건: true };
 const 몫 = Object.assign({}, 기본몫);
-let 나눔 = false;   // 이 견적서를 나눠 보여줄 수 있는지 (한 줄이라도 인건비 몫이 있으면). render() 에서 정한다
+let 나눔 = false;
+let 상가 = false;   // 상가 견적서 (줄마다 상가:true) - render() 에서 정한다   // 이 견적서를 나눠 보여줄 수 있는지 (한 줄이라도 인건비 몫이 있으면). render() 에서 정한다
 const 한쪽만 = () => 나눔 && !(몫.자재 && 몫.인건);
 const 인건비만 = () => 한쪽만() && 몫.인건;
 const 몫바뀜 = () => 나눔 && (몫.자재 !== 기본몫.자재 || 몫.인건 !== 기본몫.인건);
@@ -329,6 +332,8 @@ function 날짜(iso) {
 function render() {
   const d = DATA;
   const H = [];
+  // 🏢 상가 견적 (2026-12-15, shop_quote.js): 품목 이름·단가를 사장님이 직접 넣은 견적. 집 전용 안내(사는 집·추가 견적 받기·빈 집 기준)는 뺀다
+  상가 = (d.라인들 || []).length > 0 && d.라인들.every((l) => l.상가);
 
   // 한 줄이라도 인건비 몫이 저장돼 있어야 나눠 보여준다. 없으면(예전 견적서) 조용히 합산 견적서로
   나눔 = (d.라인들 || []).some(나뉨);
@@ -370,7 +375,7 @@ function render() {
     '<div class="v-headfoot">' +
       (실제 ? '<span class="v-kind">실제 견적서</span>' : '') +
       (d.현장명 ? 현장명그리기(d.현장명) : '') +
-      '<div class="v-meta">인테리어필름 시공 견적서 · ' + 날짜(d.발행일시) +
+      '<div class="v-meta">인테리어필름 시공 견적서' + (상가 ? ' (상가)' : '') + ' · ' + 날짜(d.발행일시) +
         // ✨ 최신 (2026-12-13): 고쳐서 다시 낸 견적(앞견적코드·비교견적코드가 있음) 중 아직 다음 견적이 없는 것.
         // 더 새 견적이 나오면 이 표시는 빠지고 맨 위에 '고친 견적이 있어요' 가 뜬다
         (!d.다음견적코드 && (d.앞견적코드 || d.비교견적코드) ? '<span class="v-new">최신</span>' : '') +
@@ -402,7 +407,7 @@ function render() {
   if (!d.메모 && d.메모_나만 && 내메모) {
     H.push('<div class="v-memo v-memo-me"><b>🔒 내 메모 · 사장님만 보임</b>' + esc(내메모) + '</div>');
   }
-  if (!d.다음견적코드 && !일분) H.push('<div id="vAddon"></div>');
+  if (!d.다음견적코드 && !일분 && !상가) H.push('<div id="vAddon"></div>');
 
   // 📐 도면 견적으로 낸 견적이면 번호를 찍은 도면을 맨 위에 (2026-11-30). 품목 줄의 번호와 같다
   const 도면 = (d.사진들 || []).find((p) => p.url && (p.파일명 === '__도면.jpg' || p.파일명 === '__도면_색.jpg'));
@@ -451,6 +456,8 @@ function render() {
       '<span class="v-amt">' + 금액칸(l) + '</span>' +
       '</div>');
     if (나눔 && 나뉨(l)) H.push('<div class="v-split" data-i="' + i + '">' + 쪼갬글(l) + '</div>');
+    // 🏢 상가 품목 설명 (사장님이 직접 쓴 글, 12/15) - 늘 보인다
+    if (l.상가 && l.설명) H.push('<div class="v-sgdesc">' + esc(l.설명) + '</div>');
     // 종류를 고를 수 있는 줄(샤시 단창/2중창/시스템). 탭을 누르면 금액·설명·합계가 바로 바뀐다
     if (l.부품칸) {
       H.push('<div class="v-parts" data-i="' + i + '">' +
@@ -507,6 +514,8 @@ function render() {
       H.push('<div class="v-shot"><img src="' + esc(사진.url) +
         '" alt="' + esc(l.품목명) + ' 위치" loading="lazy"></div>');
     });
+    // ✅/❌ 시공 범위 (2026-12-15): 하는 것 / 안 하는 것 두 칸 + 유리 테두리 실리콘
+    if (l.시공범위) H.push(범위칸(l.시공범위));
     if (l.모양 && d.연락처 && !일분) {
       const 글 = '[견적서 ' + (d.견적코드 || 코드) + '] ' + l.구역 + ' ' + 줄이름(l) + ' 모양이 달라요. 사진 보냅니다.';
       H.push('<a class="v-shapeask" href="sms:' + esc(String(d.연락처).replace(/[^0-9+]/g, '')) + '?&body=' + encodeURIComponent(글) +
@@ -533,11 +542,15 @@ function render() {
 
   // 추가금액 안내 (사장님 2026-10-30, 시안 B): 모든 견적서 합계 바로 아래에 크게.
   // 메모의 '확인 필요: 사는 집인지·필름' 은 작아서 안 읽힌다 → 금액을 보는 자리에 둔다.
-  H.push('<div class="v-extra"><div class="v-extra-band">아래 두 가지에 해당하면 추가금액 발생</div>' +
+  if (!상가) H.push('<div class="v-extra"><div class="v-extra-band">아래 두 가지에 해당하면 추가금액 발생</div>' +
     '<div class="v-extra-grid">' +
     '<div class="v-extra-box"><b>사는 집</b><span>거주 중 시공</span></div>' +
     '<div class="v-extra-box"><b>한솔 · 매트필름</b><span>고급 필름 선택</span></div>' +
     '</div></div>');
+
+  // ⚠️ 이 견적에 포함 안 된 것 + 확인 체크 (2026-12-15 사장님: 어정쩡하면 꼭 다툼이 나서 손해를 본다)
+  const 안함들 = window.QuoteScope ? QuoteScope.안하는것모음(d.라인들) : [];
+  if (안함들.length) H.push(안함상자(안함들, d));
 
   // 메모는 ?d=1 여부와 무관하게 항상 보여준다. '안방-앞방 연결문 포함' 같은
   // 내용은 업자도 알아야 하므로 설명 토글로 감추면 안 된다.
@@ -576,6 +589,7 @@ function render() {
     'width="1080" height="600"></div>');
 
   $v('#vDoc').innerHTML = H.join('');
+  확인칸연결();
   renderSum();
   추가화면그리기();
   document.querySelectorAll('.v-adddel').forEach((b) => b.addEventListener('click', () => 추가빼기(b.dataset.id, b.dataset.nm)));
@@ -723,7 +737,7 @@ function renderSum() {
   R.push('<div class="v-row total"><span>' + (BASE ? '실제견적 합계' : 합계이름()) +
     '</span><span>' + won(총) +
     (d.부가세_별도표기 ? ' <small>부가세 별도</small>' : '') + '</span></div>');
-  R.push('<div class="v-basis">빈 집 · 기본 솔리드필름 기준</div>');
+  if (!상가) R.push('<div class="v-basis">빈 집 · 기본 솔리드필름 기준</div>');
   if (BASE) {
     const 차 = 총 - 견적총액(BASE);
     R.push('<div class="v-row cmp diff"><span>차이</span><span class="' + (차 > 0 ? 'up' : 'down') + '">' + 부호(차) + '원</span></div>');
@@ -1069,3 +1083,71 @@ async function 추가빼기(id, 이름) {
 }
 
 load();
+
+
+/* ---------- ✅/❌ 시공 범위 · ⚠️ 포함 안 된 것 (2026-12-15) ---------- */
+function 범위칸(r) {
+  const 안 = (r.안함 || []).concat(r.기타 ? [r.기타] : []);
+  const H = [];
+  if ((r.함 || []).length || 안.length) {
+    H.push('<div class="v-scope">' +
+      '<div class="v-sc-y"><b>✅ 시공함</b>' + ((r.함 || []).length ? esc(r.함.join(' · ')) : '<i>위 품목</i>') + '</div>' +
+      '<div class="v-sc-n"><b>❌ 시공 안 함</b>' + (안.length ? esc(안.join(' · ')) : '<i>없음</i>') + '</div></div>');
+  }
+  if (r.실리콘) H.push('<div class="v-sil">🧴 ' + esc(QuoteScope.실리콘글(r.실리콘)) + '</div>');
+  return H.join('');
+}
+
+function 확인때글(v) {
+  const t = Date.parse(v);
+  if (!t) return String(v || '');
+  const k = new Date(t + 9 * 3600 * 1000);
+  return (k.getUTCMonth() + 1) + '/' + k.getUTCDate() + ' ' + k.getUTCHours() + ':' + String(k.getUTCMinutes()).padStart(2, '0');
+}
+
+function 안함상자(안함들, d) {
+  const 사진 = (id) => (d.사진들 || []).find((p) => p.url && (p.파일명 === id + '.jpg' || String(p.파일명 || '').indexOf(id + '__') === 0));
+  const H = ['<div class="v-noinc-wrap"><div class="v-noinc" id="vNoinc"><h3>⚠️ 이 견적에 포함 안 된 것</h3><ul>'];
+  안함들.forEach((x) => {
+    const p = 사진(d.라인들[x.i].체크_ID);
+    H.push('<li>' + (p ? '<img src="' + esc(p.url) + '" alt="" loading="lazy">' : '') +
+      '<span><b>' + esc((x.구역 ? x.구역 + ' ' : '') + x.품목명) + ' — ' + esc(x.것들.join(' · ')) + '</b>' +
+      (x.함.length ? '<small>' + esc(x.함.join(' · ')) + '만 시공합니다</small>' : '') + '</span></li>');
+  });
+  H.push('</ul><p class="v-noinc-note">· 사진에 ✕ 표시한 곳·위에 적은 것은 시공하지 않습니다<br>· 빠진 부분을 더하면 따로 견적이며 금액이 달라집니다</p></div>');
+  if (!일분) {
+    H.push(d.제외확인
+      ? '<div class="v-ok done">✅ 위 <u>시공 안 하는 것</u>을 확인했습니다 <small>' + esc(확인때글(d.제외확인)) + ' 확인</small></div>'
+      : '<label class="v-ok" id="vOk"><input type="checkbox" id="vOkChk"><span>위의 <u>시공 안 하는 것</u>을 확인했습니다</span></label>' +
+        '<button type="button" class="v-okgo" id="vOkGo" disabled>확인했다고 알리기</button>' +
+        '<p class="v-okwhen">누르면 확인한 날짜·시간이 이 견적서에 남습니다</p>');
+  }
+  H.push('</div>');
+  return H.join('');
+}
+
+function 확인칸연결() {
+  const chk = $v('#vOkChk'), go = $v('#vOkGo');
+  if (!chk || !go) return;
+  chk.addEventListener('change', () => { go.disabled = !chk.checked; });
+  go.addEventListener('click', async () => {
+    go.disabled = true;
+    go.textContent = '보내는 중…';
+    try {
+      const res = await fetch(VIEW.scopeOkUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: DATA.견적코드 || 코드 }) });
+      const j = res.ok ? await res.json().catch(() => null) : null;
+      if (!j || !j.ok) throw new Error('fail');
+      DATA.제외확인 = j.제외확인 || new Date().toISOString();
+      const box = $v('#vOk');
+      box.outerHTML = '<div class="v-ok done">✅ 위 <u>시공 안 하는 것</u>을 확인했습니다 <small>' + esc(확인때글(DATA.제외확인)) + ' 확인</small></div>';
+      go.remove();
+      const w = document.querySelector('.v-okwhen');
+      if (w) w.remove();
+    } catch (e) {
+      go.disabled = false;
+      go.textContent = '확인했다고 알리기';
+      alert('보내지 못했습니다. 잠시 후 다시 눌러 주세요.');
+    }
+  });
+}

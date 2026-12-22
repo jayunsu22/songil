@@ -1128,3 +1128,53 @@ header { column-gap: 6px; }
   background: #fff;
   color: var(--accent);
 }
+
+/* ---------- ✅/❌ 시공 범위 · 🏢 상가 구역 (2026-12-15) ---------- */
+.scope { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; margin: 6px 0 2px; padding: 10px; border-radius: 10px; background: #fff; border: 1px dashed #d1d5db; }
+.sc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sc-lb { font-size: 13px; font-weight: 800; color: #4b5563; margin-right: 2px; }
+.sc-need { color: #b91c1c; font-size: 12px; }
+.sc-part { padding: 7px 11px; border-radius: 999px; border: 2px solid #d1d5db; background: #fff; font: inherit; font-size: 14px; font-weight: 800; color: #374151; }
+.sc-part.yes { background: #dcfce7; border-color: #16a34a; color: #166534; }
+.sc-part.no { background: #fee2e2; border-color: #dc2626; color: #991b1b; text-decoration: line-through; text-decoration-thickness: 2px; }
+.sc-seg { display: flex; width: 100%; border: 2px solid #d1d5db; border-radius: 10px; overflow: hidden; }
+.sc-seg button { flex: 1; padding: 9px 4px; border: 0; border-left: 1px solid #e5e7eb; background: #fff; font: inherit; font-size: 13.5px; font-weight: 800; color: #6b7280; }
+.sc-seg button:first-child { border-left: 0; }
+.sc-seg button.on { background: #f59e0b; color: #fff; }
+.sc-more { align-self: flex-start; padding: 6px 10px; border-radius: 8px; border: 1px solid #fca5a5; background: #fff; color: #b91c1c; font: inherit; font-size: 13px; font-weight: 700; }
+.sc-etc { width: 100%; padding: 9px 10px; border: 2px solid #fca5a5; border-radius: 9px; font: inherit; font-size: 15px; box-sizing: border-box; }
+.sg-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 10px 12px 6px; -webkit-overflow-scrolling: touch; }
+.sg-tabs button { flex: 0 0 auto; padding: 7px 12px; border-radius: 9px; border: 0; background: #eef2ff; color: #1d4ed8; font: inherit; font-size: 14px; font-weight: 800; }
+.sg-tabs button.on { background: #1d4ed8; color: #fff; }
+.sg-add { width: 100%; margin: 4px 0 12px; padding: 14px; border-radius: 12px; border: 2px dashed #7c3aed; background: #f5f3ff; color: #6d28d9; font: inherit; font-size: 16px; font-weight: 900; }
+.sg-del { margin: 4px 12px 12px; padding: 6px 10px; border-radius: 8px; border: 1px solid #e5e7eb; background: #fff; color: #9ca3af; font: inherit; font-size: 12.5px; }
+
+/* ---------- 구역 탭 (2026-12-16) — 현장관리 앱 거래처 탭 모양 ---------- */
+.ztabs {
+  position: sticky; top: var(--hdr, 0px); z-index: 15;
+  display: flex; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  height: 46px; background: #e2e8f0; border-bottom: 2px solid #94a3b8;
+}
+.ztabs::-webkit-scrollbar { display: none; }
+.ztab {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 5px;
+  padding: 0 14px; border: none; border-right: 1px solid #cbd5e1; border-radius: 0;
+  background: var(--tt); color: var(--tc); box-shadow: inset 0 -3px 0 var(--tc);
+  font-size: 15px; font-weight: 800; white-space: nowrap;
+}
+.ztab b { min-width: 18px; padding: 1px 6px; border-radius: 999px; background: var(--tc); color: #fff; font-size: 11px; line-height: 16px; text-align: center; }
+.ztab.on { background: var(--tc); color: #fff; box-shadow: none; }
+.ztab.on b { background: #fff; color: var(--tc); }
+.zc0 { --tc: #475569; --tt: #f1f5f9; }
+.zc1 { --tc: #e11d48; --tt: #ffe4e6; }
+.zc2 { --tc: #ea580c; --tt: #ffedd5; }
+.zc3 { --tc: #a16207; --tt: #fef9c3; }
+.zc4 { --tc: #16a34a; --tt: #dcfce7; }
+.zc5 { --tc: #0d9488; --tt: #ccfbf1; }
+.zc6 { --tc: #2563eb; --tt: #dbeafe; }
+.zc7 { --tc: #7c3aed; --tt: #ede9fe; }
+.zc8 { --tc: #db2777; --tt: #fce7f3; }
+/* 구역 안 '✔ 고른 품목 N' / '나머지 품목' 머리 */
+.zsel-h { padding: 8px 14px 4px; font-size: 12.5px; font-weight: 800; color: #1d4ed8; background: var(--card); }
+.zsel-h.rest { color: #94a3b8; border-top: 1px solid var(--line); }
+.zone[hidden] { display: none; }

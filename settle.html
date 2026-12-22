@@ -10,7 +10,7 @@
      계산은 settle_calc.js(SettleCalc), 화면·상태는 settle.js.
      절대경로로 두는 이유는 quote_view.html 주석 참조(/s/ 경로와 같은 저장소라 습관을 맞춘다). -->
 <link rel="stylesheet" href="/quote_style.css">
-<link rel="stylesheet" href="/settle_style.css?v=20261201c">
+<link rel="stylesheet" href="/settle_style.css?v=20261216a">
 </head>
 <body>
 
@@ -49,6 +49,11 @@
 
   <section class="card" id="matCard">
     <h2><span id="matTitle">② 자재비</span> <span class="sum" id="matSum">0원</span></h2>
+    <!-- 🚚 업체 필름 (12/16 사장님): 업체가 필름을 가져오는 현장 — 자재비 0원, 필요한 필름 m 만 계산해 견적서에 보인다 -->
+    <label class="vfbox" id="vfBox"><input type="checkbox" id="vfToggle">
+      <span class="vf-t"><b>🚚 업체 필름</b> <small>(업체가 가져옴)</small>
+        <em id="vfSub">자재비 0원 · 필요한 필름 m 만 계산해요</em></span>
+      <span class="vf-sw" aria-hidden="true"></span></label>
     <div class="allmat">전체 자재
       <select id="allMat" autocomplete="off"></select>
     </div>
@@ -206,7 +211,7 @@
 <script src="/settle_items.js?v=20261212b"></script>
 <script src="/settle_rows.js?v=20261212b"></script>
 <script src="/settle_films.js?v=20261007"></script>
-<script src="/settle.js?v=20261212b"></script>
+<script src="/settle.js?v=20261216d"></script>
 <script src="/app-switcher.js?v=20261020a" data-app-id="settle"></script>
 </body>
 </html>

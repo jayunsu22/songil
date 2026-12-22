@@ -68,10 +68,14 @@
   function 사각돌리기(s, 각) {
     if (!s) return s;
     const a = ((각 % 360) + 360) % 360;
-    if (a === 90) return { x: 1 - s.y - s.h, y: s.x, w: s.h, h: s.w };
-    if (a === 270) return { x: s.y, y: 1 - s.x - s.w, w: s.h, h: s.w };
-    if (a === 180) return { x: 1 - s.x - s.w, y: 1 - s.y - s.h, w: s.w, h: s.h };
-    return { x: s.x, y: s.y, w: s.w, h: s.h };
+    // 색·안함(✕ 안 하는 곳) 같은 표시는 그대로 둔다
+    const 덧 = {};
+    if (s.색) 덧.색 = s.색;
+    if (s.안함) 덧.안함 = true;
+    if (a === 90) return Object.assign({ x: 1 - s.y - s.h, y: s.x, w: s.h, h: s.w }, 덧);
+    if (a === 270) return Object.assign({ x: s.y, y: 1 - s.x - s.w, w: s.h, h: s.w }, 덧);
+    if (a === 180) return Object.assign({ x: 1 - s.x - s.w, y: 1 - s.y - s.h, w: s.w, h: s.h }, 덧);
+    return Object.assign({ x: s.x, y: s.y, w: s.w, h: s.h }, 덧);
   }
   // 사진의 표시 {체크_ID: 네모 | [네모…]} 를 통째로 돌린다 (돌린 뒤엔 늘 배열)
   function 표시돌리기(표시, 각) {
@@ -507,6 +511,8 @@
         ctx.strokeStyle = 'rgba(255,255,255,0.9)';
         ctx.lineWidth = 굵기 * 2;
         ctx.strokeRect(x, y, w, h);
+        // ✕ 안 하는 곳 (2026-12-15): 빨간 빗금 + 큰 ✕ + '시공 안 함' 글씨
+        if (사각.안함) { 안함그리기(ctx, x, y, w, h, 굵기); return; }
         // 업자가 빨간 펜으로 표시해 보낸 평면도에는 파랑으로 친다. 안 그러면 섞인다.
         ctx.strokeStyle = 네모색(사각.색);
         ctx.lineWidth = 굵기;
@@ -518,6 +524,44 @@
     } finally {
       원본.닫기();
     }
+  }
+
+  function 안함그리기(ctx, x, y, w, h, 굵기) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(220,38,38,0.18)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = 'rgba(220,38,38,0.55)';
+    ctx.lineWidth = Math.max(2, 굵기 * 0.8);
+    const 간격 = 굵기 * 5;
+    for (let t = -h; t < w; t += 간격) { ctx.beginPath(); ctx.moveTo(x + t, y + h); ctx.lineTo(x + t + h, y); ctx.stroke(); }
+    ctx.restore();
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 굵기;
+    ctx.strokeRect(x, y, w, h);
+    // 가운데 ✕
+    const r = Math.min(w, h) * 0.22;
+    const cx = x + w / 2, cy = y + h / 2;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+    ctx.lineWidth = 굵기 * 3.2;
+    ctx.beginPath(); ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx + r, cy + r); ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy + r); ctx.stroke();
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 굵기 * 2;
+    ctx.stroke();
+    // '시공 안 함' 딱지
+    const 글크기 = Math.max(14, Math.round(Math.min(w * 0.16, 굵기 * 6)));
+    ctx.font = '900 ' + 글크기 + 'px sans-serif';
+    const 글 = '시공 안 함';
+    const tw = ctx.measureText(글).width;
+    const bx = cx - tw / 2 - 글크기 * 0.4, by = Math.min(y + h - 글크기 * 1.6, cy + r + 굵기 * 2);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(bx, by, tw + 글크기 * 0.8, 글크기 * 1.4);
+    ctx.fillStyle = '#fff';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(글, bx + 글크기 * 0.4, by + 글크기 * 0.7);
   }
 
   // 네모 색. 저장된 값은 '빨강' | '파랑'. 없으면 빨강(예전 데이터).

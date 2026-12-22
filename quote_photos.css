@@ -421,3 +421,30 @@
   border-radius: 10px;
   background: #16a34a; color: #fff; font-weight: 700;
 }
+/* ✕ 안 하는 곳 네모 (2026-12-15) */
+.mk-box.no { border-color: #dc2626; background: repeating-linear-gradient(45deg, rgba(220,38,38,.38) 0 8px, rgba(220,38,38,.12) 8px 16px); }
+.mk-box.no::after { content: '✕'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 34px; font-weight: 900; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+#markSheet #markNo { margin-top: 8px; border: 2px solid #fca5a5; background: #fff; color: #b91c1c; font-weight: 800; }
+#markSheet #markNo.on { background: #dc2626; border-color: #dc2626; color: #fff; }
+
+/* 품목 [사진] 에서 보이는 같은 구역의 다른 사진 (12/15) - 누르면 그 품목에 들어간다 */
+#trayGrid .tray-more { grid-column: 1 / -1; margin: 10px 0 2px; font-size: 14px; font-weight: 800; color: #1d4ed8; }
+#trayGrid .ph.other img { opacity: .75; outline: 2px dashed #93c5fd; outline-offset: -2px; }
+#trayGrid .ph.other .add {
+  position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%);
+  padding: 3px 9px; border-radius: 999px; background: #1d4ed8; color: #fff;
+  font-size: 12.5px; font-weight: 800; white-space: nowrap; pointer-events: none;
+}
+
+/* 태그 화면 아래 '견적에 넣은 다른 구역 품목' (2026-12-16) */
+#tagList .tag-other-h {
+  margin: 14px 0 2px; padding: 6px 8px; border-radius: 6px;
+  background: #eef2f7; color: #475569; font-size: 13px; font-weight: 600;
+}
+#tagList label.other small {
+  display: inline-block; margin-right: 4px; padding: 1px 5px; border-radius: 4px;
+  background: #e2e8f0; color: #475569; font-size: 11px;
+}
+#tagList label.other > span { flex: 1 1 auto; min-width: 0; }
+#tagList label.other small { white-space: nowrap; }
+#tagList label.other .mk { width: auto; }

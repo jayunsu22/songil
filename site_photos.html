@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="현장사진">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="/worker/icon-180.png">
-<link rel="stylesheet" href="/site_photos.css?v=20261209c">
+<link rel="stylesheet" href="/site_photos.css?v=20261216a">
 </head>
 <body>
 
@@ -36,7 +36,10 @@
     <button id="closeToSchedule" type="button" class="hd-btn hd-close" aria-label="닫고 일정으로" hidden>✕</button>
   </header>
   <div class="shoot-row">
-    <button id="shootBtn" type="button" class="big primary">📷 촬영</button>
+    <button id="shootShop" type="button" class="big">🏢 상가 촬영</button>
+    <button id="shootHouse" type="button" class="big">🏠 주택 촬영</button>
+  </div>
+  <div class="shoot-row sub">
     <button id="albumBtn" type="button" class="big">🖼 앨범</button>
     <button id="zoneBtn" type="button" class="big">🧩 구역설정</button>
   </div>
@@ -56,7 +59,11 @@
   <p id="noPhotos" class="empty" hidden>아직 사진이 없습니다. 위의 촬영을 누르세요.</p>
   <div class="bottom-bar">
     <!-- 📤 팀원에게 공유 (11/16 사장님: 방문견적서로 보내기 대신) — 위쪽 [방문견적 →] 으로도 갈 수 있다 -->
-    <button id="shareBtn" type="button" class="big primary">📤 팀원에게 공유하기</button>
+    <!-- 📝 방문견적서로 보내기 다시 (12/15 사장님: 상가 사진 다 찍고 견적서로 보낼 길이 없었다) -->
+    <div class="bb-row">
+      <button id="quoteBtn" type="button" class="big primary">📝 견적서로 보내기</button>
+      <button id="shareBtn" type="button" class="big">📤 팀원 공유</button>
+    </div>
   </div>
   <button id="delVisit" type="button" class="del-visit">이 현장 지우기</button>
 </section>
@@ -66,6 +73,7 @@
 
 <!-- 인앱 카메라: 셔터를 눌러도 화면이 유지돼 연달아 찍는다 -->
 <section id="camSheet" hidden aria-label="촬영">
+  <div id="camSnap" aria-hidden="true"><i>📸</i><span>찰칵!</span></div>
   <video id="camVideo" playsinline muted></video>
   <!-- 지금 찍는 구역. 고른 채로 계속 찍히고, 다음에 카메라를 열어도 그대로다 -->
   <p id="camZoneNow"></p>
@@ -114,7 +122,7 @@
   </div>
   <p class="vw-q">이 현장의 구역 <small id="zsCount"></small></p>
   <p class="hint zs-hint">고른 구역만 촬영할 때 구역 줄에 나옵니다.</p>
-  <p id="zsShopHint" class="hint zs-hint" hidden>상가 구역은 견적서에 없어서 품목이 없습니다. 집에서 견적서 구역으로 옮기면 품목을 고를 수 있습니다.</p>
+  <p id="zsShopHint" class="hint zs-hint" hidden>상가는 고른 구역 이름(추가한 구역 포함) 그대로 견적서에 나갑니다. 품목은 방문견적에서 고릅니다.</p>
   <div class="zs-tools">
     <button id="zsAll" type="button">전체 고르기</button>
     <button id="zsNone" type="button">전체 해제</button>
@@ -140,9 +148,9 @@
 <div id="toast" hidden></div>
 
 <script src="/owner-key.js?v=20261211a"></script>
-<script src="/quote_photos.js?v=20261116a"></script>
+<script src="/quote_photos.js?v=20261215a"></script>
 <script src="/site_photos_core.js?v=20261021a"></script>
-<script src="/site_photos.js?v=20261209d"></script>
+<script src="/site_photos.js?v=20261216a"></script>
 <script src="/app-switcher.js?v=20261020a" data-app-id="sitephotos"></script>
 </body>
 </html>

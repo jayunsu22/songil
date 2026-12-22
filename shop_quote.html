@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 🏢 상가 견적 (2026-12-15 사장님): 상가는 정해진 품목·단가가 없다. 품목 이름·단가를 직접 넣는다.
+     발행·견적서(/q/코드)·사진 올리기·포함 안 된 것 확인은 방문견적과 같은 서버를 쓴다 -->
+<script src="/pin-lock.js?v=20261006c" data-key="settleUnlocked"></script>
+<script src="/owner-key.js?v=20261211a"></script>
+<title>상가 견적 - 섬세한손길</title>
+<link rel="stylesheet" href="shop_quote.css?v=20261216c">
+</head>
+<body>
+
+<header class="sq-top">
+  <a class="sq-back" href="/site_photos.html" aria-label="현장사진으로">‹</a>
+  <input id="sqName" type="text" placeholder="현장 이름" autocomplete="off">
+</header>
+<div class="sq-vrow"><button id="sqVendor" type="button" class="sq-vendor">🏢 업체 선택</button><small id="sqVendorHint">고르면 거래처관리 앱 그 업체의 ‘견적요청 내역’에 들어갑니다</small></div>
+<p class="sq-sub">🏢 상가 견적 · 품목 이름과 단가를 직접 넣습니다 · 견적서엔 단가 없이 수량·금액만</p>
+
+<main id="sqZones"></main>
+<button id="sqAddZone" type="button" class="sq-addzone">＋ 구역 더하기</button>
+
+<section class="sq-more">
+  <label class="sq-lb" for="sqMemo">메모 (견적서에 나감)</label>
+  <textarea id="sqMemo" rows="3" placeholder="예) 야간 작업 · 주차 지원 필요"></textarea>
+  <label class="sq-chk"><input id="sqVat" type="checkbox" checked> 부가세 별도</label>
+  <button id="sqReset" type="button" class="sq-link">이 상가 견적 비우기</button>
+</section>
+
+<footer class="sq-foot">
+  <div><small>합계</small><b id="sqTotal">0원</b></div>
+  <button id="sqPublish" type="button" class="sq-pub">견적서 발행</button>
+</footer>
+
+<!-- 품목 넣기·고치기 -->
+<div id="sqBack" class="sq-dim" hidden></div>
+<section id="sqSheet" class="sq-sheet" hidden aria-label="품목">
+  <h2 id="sqSheetTitle">견적 품목 적기</h2>
+  <label class="sq-lb" for="sqItName">이름 (업체가 부르는 대로)</label>
+  <input id="sqItName" type="text" autocomplete="off" placeholder="예) 양개 철문, 계단실 문틀">
+  <div class="sq-lb">전에 쓴 이름</div>
+  <div id="sqNames" class="sq-chips"></div>
+  <div class="sq-row">
+    <div><label class="sq-lb" for="sqItQty">수량</label><input id="sqItQty" type="number" inputmode="decimal" min="0" step="any"></div>
+    <div><label class="sq-lb" for="sqItPrice">단가 (원)</label><input id="sqItPrice" type="text" inputmode="numeric" autocomplete="off"></div>
+  </div>
+  <div class="sq-lb">단위</div>
+  <div id="sqUnits" class="sq-chips"></div>
+  <p id="sqItAmt" class="sq-amt"></p>
+  <label class="sq-lb" for="sqItDesc">설명 <small>견적서에 이 품목 아래 그대로 나갑니다</small></label>
+  <textarea id="sqItDesc" rows="3" placeholder="예) 문짝 양면 + 문틀 / 손잡이 주변은 마스킹"></textarea>
+  <div class="sq-lb">어디까지? <small>누르면 ✅ 함 → ❌ 안 함 → 안 정함</small></div>
+  <div id="sqParts" class="sq-chips"></div>
+  <div id="sqSilWrap" hidden>
+    <div class="sq-lb">유리 테두리 실리콘 <small class="sq-must">꼭 고르기</small></div>
+    <div id="sqSil" class="sq-seg"></div>
+  </div>
+  <div class="sq-lb">사진 <small>누르면 이 품목에 넣고 네모를 그립니다</small></div>
+  <div id="sqPhotos" class="sq-photos"></div>
+  <div class="sq-sheetbtns">
+    <button id="sqItDel" type="button" class="sq-del">빼기</button>
+    <button id="sqItCancel" type="button">닫기</button>
+    <button id="sqItSave" type="button" class="sq-pub">넣기</button>
+  </div>
+</section>
+
+<!-- 업체 고르기 (방문견적과 같은 업체 목록·백업키) -->
+<section id="sqVSheet" class="sq-sheet" hidden aria-label="업체 선택">
+  <h2>업체 선택</h2>
+  <p class="sq-vnote">고른 업체의 거래처관리 앱 ‘견적요청 내역’에 이 견적서가 저절로 들어갑니다.</p>
+  <div id="sqVKeyWrap" hidden>
+    <label class="sq-lb" for="sqVKey">백업키 <small>거래처관리 앱 ⚙ 설정에 적어 둔 것 · 한 번만</small></label>
+    <div class="sq-row"><div><input id="sqVKey" type="text" autocomplete="off"></div><button id="sqVKeyGo" type="button" class="sq-pub">확인</button></div>
+  </div>
+  <p id="sqVStatus" class="sq-vnote"></p>
+  <div id="sqVList" class="sq-vlist"></div>
+  <div class="sq-sheetbtns">
+    <button id="sqVNone" type="button">업체 없이</button>
+    <button id="sqVClose" type="button" class="sq-pub">닫기</button>
+  </div>
+</section>
+
+<!-- 사진 네모 -->
+<section id="sqMark" class="sq-mark" hidden aria-label="사진에 표시">
+  <h2 id="sqMarkTitle">표시하기</h2>
+  <p class="sq-markhint">손가락으로 끌어서 네모. <b>✕ 안 하는 곳</b>을 켜면 빨간 빗금 네모</p>
+  <div id="sqMarkWrap"><img id="sqMarkImg" alt="현장 사진" draggable="false"><div id="sqMarkBoxes"></div></div>
+  <div class="sq-marktools">
+    <button id="sqMarkNo" type="button">✕ 안 하는 곳 네모</button>
+    <button id="sqMarkUndo" type="button">네모 지우기</button>
+    <button id="sqMarkOff" type="button">이 품목에서 사진 빼기</button>
+  </div>
+  <div class="sq-sheetbtns">
+    <button id="sqMarkClose" type="button">닫기</button>
+    <button id="sqMarkSave" type="button" class="sq-pub">저장</button>
+  </div>
+</section>
+
+<!-- 발행 결과 -->
+<section id="sqDone" class="sq-sheet" hidden aria-label="발행">
+  <h2>견적서 발행</h2>
+  <p id="sqDoneMsg"></p>
+  <p id="sqLink" class="sq-linkbox"></p>
+  <p id="sqUp" class="sq-up"></p>
+  <div class="sq-sheetbtns">
+    <button id="sqCopy" type="button">링크 복사</button>
+    <button id="sqOpen" type="button">견적서 열기</button>
+    <button id="sqDoneClose" type="button" class="sq-pub">닫기</button>
+  </div>
+</section>
+
+<div id="sqToast" hidden></div>
+
+<script src="quote_photos.js?v=20261215a"></script>
+<script src="quote_shapes.js?v=20261213e"></script>
+<script src="quote_scope.js?v=20261215a"></script>
+<script src="shop_quote.js?v=20261216g"></script>
+<script src="/app-switcher.js?v=20261020a" data-app-id="quotepro"></script>
+</body>
+</html>

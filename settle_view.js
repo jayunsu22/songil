@@ -139,14 +139,15 @@ function render(d) {
       if (p.개수 && p.개수 !== 1) 덧.push(p.개수 + '개');
       if (p.길이) 덧.push('길이 ' + p.길이 + 'm');
       if (p.난이도 && p.난이도 !== 1) 덧.push('난이도 ' + Number(p.난이도).toFixed(1));
-      if (p.자재명) 덧.push('필름 ' + p.자재명);   // 🎞 품목마다 고른 필름 (11/17)
+      if (p.자재명) 덧.push('필름 ' + p.자재명);
+      if (s.업체필름 && p.필름m) 덧.push('필름 ' + p.필름m + 'm');   // 🚚 업체 필름 (12/16) — 품목마다 필요한 m   // 🎞 품목마다 고른 필름 (11/17)
       H.push('<div class="v-line"><span class="v-nm">' + esc(p.품목명) +
         (p.시공범위 ? ' <span class="v-scope' + (p.시공범위 === '문+틀 양쪽면 시공' ? '' : ' part') + '">' + esc(p.시공범위) + '</span>' : '') +
         (p.샤시종류 ? ' <span class="v-scope sash">' + esc(p.샤시종류) + '</span>' : '') +   // 🪟 샤시 종류 (12/1)
         (덧.length ? '<small>' + esc(덧.join(' · ')) + '</small>' : '') + '</span>' +
         '<span class="v-amt">' + won(p.금액) +
           // 품목마다 인건비·자재비 (2026-12-01 사장님: 예전처럼 나눠 보이게) — 발행할 때 품목별로 같이 실린다
-          (p.인건비 != null && p.자재비 != null ? '<small class="v-split">인건비 ' + won(p.인건비) + '<br>자재비 ' + won(p.자재비) + '</small>' : '') +
+          (p.인건비 != null && p.자재비 != null ? '<small class="v-split">인건비 ' + won(p.인건비) + '<br>' + (s.업체필름 && !p.자재비 ? '필름 업체 제공' : '자재비 ' + won(p.자재비)) + '</small>' : '') +
           '</span></div>');
     });
     H.push('</div>');
@@ -164,9 +165,17 @@ function render(d) {
   const 품목 = (s.품목 || []).filter((p) => p.종류 !== '금액');
   const 추가금액 = (s.품목 || []).filter((p) => p.종류 === '금액');
   // 품목 견적은 자재비가 품목 금액에 들어 있다 - 직접 추가한 필름 줄이 있을 때만 자재비 표를 낸다
-  if (!(품목방식 && !자재.length && !품목.length)) {
-  H.push('<div class="v-tbl"><h3>' + (품목방식 ? '추가 자재비' : '자재비') + '</h3>');
-  if (자재.length) {
+  if (!(품목방식 && !자재.length && !품목.length && !s.업체필름)) {
+  H.push('<div class="v-tbl"><h3>' + (품목방식 && !s.업체필름 ? '추가 자재비' : '자재비') + '</h3>');
+  if (s.업체필름) {
+    // 🚚 업체 필름 (12/16 사장님): 필름은 업체가 가져와서 자재비 0원 — 필요한 필름 m 는 보여 준다
+    const 필요 = s.필요필름 || {};
+    H.push('<div class="v-vf"><b>🚚 필름은 업체에서 준비해 주셨어요</b>' +
+      '<div class="v-vf-row"><span>필름 · 업체 제공</span><span>0원</span></div>' +
+      (필요.합 ? '<div class="v-vf-row big"><span>필요 필름 (약)</span><span>' + m(필요.합) + '</span></div>' +
+        '<small>' + (품목방식 ? '품목마다 필요한 m 는 위 시공 품목에 적어 두었어요' : '품목마다 필요한 m 는 아래 품목 내역에 있어요') + '</small>' : '') +
+      '</div>');
+  } else if (자재.length) {
     자재.forEach((r) => {
       H.push('<div class="v-line"><span class="v-nm">필름 ' + esc(r.자재명) + '<small>' + won(r.단가) + '/m × ' + m(r.소모량합) + '</small></span>' +
         '<span class="v-amt">' + won(r.금액) + '</span></div>');
@@ -256,7 +265,7 @@ function render(d) {
   const 시공대금 = 합계.시공대금 != null ? 합계.시공대금 : (합계.총액 || 0) - 미수금합;
   H.push('<div class="v-sum">' +
     '<div class="v-row"><span>인건비</span><span>' + won(합계.인건비) + '</span></div>' +
-    '<div class="v-row"><span>자재비</span><span>' + won(합계.자재비) + '</span></div>' +
+    '<div class="v-row"><span>자재비' + (s.업체필름 ? ' <span class="v-why">(🚚 업체 필름' + (s.필요필름 && s.필요필름.합 ? ' ' + m(s.필요필름.합) : '') + ')</span>' : '') + '</span><span>' + won(합계.자재비) + '</span></div>' +
     추가금액.map((p) => '<div class="v-row add"><span>' + esc(p.품목명) + '</span><span>' + won(p.금액) + '</span></div>').join('') +
     (합계.추가 ? '<div class="v-row add"><span>추가 작업</span><span>' + won(합계.추가) + '</span></div>' : '') +
     // 부가 항목은 합계에서도 한 줄로 뭉치지 않고 항목별로 적는다 (부자재비 6만 / 식대 인건비 포함 / 퀵비 없으면 안 나옴)

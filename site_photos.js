@@ -214,6 +214,9 @@ function 구역설정버튼글() {
   const 상가 = 지금방문 && 지금방문.유형 === '상가';
   $('#zoneBtn').textContent = (상가 ? '🏢 상가' : '🧩 구역설정') +
     (Array.isArray(지금방문 && 지금방문.구역설정) ? ' ' + 지금방문.구역설정.length : '');
+  // 지금 유형 쪽 촬영 버튼을 파랗게
+  $('#shootShop').classList.toggle('primary', 상가);
+  $('#shootHouse').classList.toggle('primary', !상가);
 }
 
 // 촬영·사진 보기 구역 줄 끝의 [⚙ 구역설정]
@@ -343,6 +346,9 @@ async function 사진읽기() {
   }
 }
 
+// 🏢 상가 현장 (2026-12-15 사장님): 구역 이름 그대로 견적서 구역이 된다 - [견적서 구역으로 옮기기] 가 필요 없다
+function 상가방문() { return !!(지금방문 && 지금방문.유형 === '상가'); }
+
 async function 사진그리기() {
   await 사진읽기();
   const wrap = $('#groups');
@@ -351,8 +357,8 @@ async function 사진그리기() {
   const 미정 = C.미정수(사진들);
   $('#todo').hidden = !미정;
   $('#todo').textContent = '구역을 안 정한 사진이 ' + 미정 + '장 있습니다. 사진을 눌러 구역을 고르세요.';
-  const 임시 = C.임시수(사진들, 구역들);
-  const 품목수 = 사진들.filter((p) => !C.미정인가(p) && !C.임시구역인가(p.구역, 구역들) && !(p.태그 || []).length).length;
+  const 임시 = 상가방문() ? 0 : C.임시수(사진들, 구역들);
+  const 품목수 = 상가방문() ? 0 : 사진들.filter((p) => !C.미정인가(p) && !C.임시구역인가(p.구역, 구역들) && !(p.태그 || []).length).length;
   if (!미정 && 임시) {
     $('#todo').hidden = false;
     $('#todo').textContent = '견적서에 없는 구역 사진이 ' + 임시 + '장 있습니다. [견적서 구역으로 옮기기] 를 누르세요.';
@@ -363,7 +369,7 @@ async function 사진그리기() {
 
   C.구역별묶기(사진들, 구역들).forEach((g) => {
     const sec = document.createElement('div');
-    const 임시구역 = C.임시구역인가(g.구역, 구역들);
+    const 임시구역 = !상가방문() && C.임시구역인가(g.구역, 구역들);
     sec.className = 'group' + (g.구역 === C.미정 ? ' unset' : '') + (임시구역 ? ' temp' : '');
     sec.innerHTML = '<h2>' + esc(g.구역 === C.미정 ? '구역 미정' : g.구역) + ' <small>' + g.사진들.length + '장</small>' +
       (임시구역 ? '<span class="temp-tag">견적서에 없는 구역</span>' : '') + '</h2>';
@@ -474,13 +480,13 @@ async function 옮기기(대상) {
 function 견적서로보내기() {
   if (!사진들.length) { toast('사진이 없습니다.'); return; }
   const 미정 = C.미정수(사진들);
-  const 임시 = C.임시수(사진들, 구역들);
+  const 임시 = 상가방문() ? 0 : C.임시수(사진들, 구역들);
   if ((미정 || 임시) && !confirm(
     (미정 ? '구역을 안 정한 사진 ' + 미정 + '장\n' : '') +
     (임시 ? '견적서에 없는 구역(상가·추가한 구역) 사진 ' + 임시 + '장\n' : '') +
     '이 사진들은 방문견적서에서 안 보입니다.\n\n그래도 보낼까요?')) return;
-  // 고른 품목은 견적서가 열리면서 체크된다 (quote_pro.js 사진진입)
-  location.href = '/quote_pro.html?photos=' + encodeURIComponent(지금방문.현장ID);
+  // 🏢 상가는 상가 견적(품목 이름·단가 직접, 12/15)으로, 주택은 방문견적으로 (고른 품목은 열리면서 체크된다 - quote_pro.js 사진진입)
+  location.href = (상가방문() ? '/shop_quote.html?photos=' : '/quote_pro.html?photos=') + encodeURIComponent(지금방문.현장ID);
 }
 
 /* ---------- 사진 넣기 ---------- */
@@ -578,6 +584,18 @@ function 카메라닫기() {
   사진그리기();
 }
 
+/* 찰칵 표시 (12/15 사장님): 소리 대신 화면 가운데 큰 📸 찰칵! 이 잠깐 떴다 사라지고 화면이 하얗게 번쩍 */
+function 번쩍() {
+  const sh = $('#camSheet');
+  sh.classList.remove('flash');
+  void sh.offsetWidth;
+  sh.classList.add('flash');
+  const 표시 = $('#camSnap');
+  표시.classList.remove('on');
+  void 표시.offsetWidth;
+  표시.classList.add('on');
+}
+
 let 셔터중 = false;
 $('#camShot').addEventListener('click', async () => {
   const v = $('#camVideo');
@@ -588,6 +606,7 @@ $('#camShot').addEventListener('click', async () => {
     cv.width = v.videoWidth;
     cv.height = v.videoHeight;
     cv.getContext('2d').drawImage(v, 0, 0);
+    번쩍();
     if (navigator.vibrate) navigator.vibrate(30);
     const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.92));
     if (!blob) { toast('사진을 만들지 못했습니다.'); return; }
@@ -621,6 +640,9 @@ function 보기그리기() {
   패널그리기();
 }
 
+let 칩순서 = { 키: '', ids: [], 고른수: 0 };   // 품목 칩 순서 (고른 것 먼저)
+let 칩유지 = false;
+
 /* 구역 줄과 품목 칩만 다시 그린다. 품목을 누를 때마다 사진까지 다시 만들면 깜빡인다. */
 function 패널그리기() {
   const p = 사진들[보는중];
@@ -650,16 +672,36 @@ function 패널그리기() {
     L.innerHTML = '<p class="none">구역을 먼저 고르면 그 구역 품목이 나옵니다.</p>';
     return;
   }
+  if (상가방문() && C.임시구역인가(지금, 구역들)) {
+    L.innerHTML = '<p class="none">상가 구역 ‘' + esc(지금) + '’ 은 이 이름 그대로 견적서에 나갑니다. 품목은 방문견적에서 고릅니다 (문·창·몰딩… 전부 고를 수 있어요).</p>';
+    return;
+  }
   if (C.임시구역인가(지금, 구역들)) {
     L.innerHTML = '<p class="none">‘' + esc(지금) + '’ 은 견적서에 없는 구역이라 품목이 없습니다. 집에서 목록의 [→ 견적서 구역으로 옮기기] 로 옮기면 품목을 고를 수 있습니다.</p>';
     return;
   }
-  const items = C.보이는품목(마스터, 지금, 지금방문.평형 || '확인안됨');
+  let items = C.보이는품목(마스터, 지금, 지금방문.평형 || '확인안됨');
   if (!items.length) {
     L.innerHTML = '<p class="none">' + (마스터 ? '이 구역에 고를 품목이 없습니다.' : '품목 목록을 아직 못 받았습니다. 방문견적을 한 번 열어 주세요.') + '</p>';
     return;
   }
-  items.forEach((it) => {
+  // 고른 품목을 맨 앞으로 (12/16). 칩을 누를 때마다 다시 줄 세우면 손가락 밑 칩이 바뀌니,
+  // 사진을 넘기거나 구역을 바꿀 때만 정하고 칩을 누를 땐 그 순서를 그대로 쓴다.
+  const 키 = p.id + '|' + 지금;
+  if (!(칩유지 && 칩순서.키 === 키)) {
+    const 원 = items.map((it) => it.체크_ID);
+    칩순서 = { 키: 키, ids: 원.filter((id) => 태그.indexOf(id) >= 0).concat(원.filter((id) => 태그.indexOf(id) < 0)), 고른수: 원.filter((id) => 태그.indexOf(id) >= 0).length };
+  }
+  칩유지 = false;
+  const 자리 = {};
+  칩순서.ids.forEach((id, i) => { 자리[id] = i; });
+  items = items.slice().sort((a, b) => (자리[a.체크_ID] ?? 999) - (자리[b.체크_ID] ?? 999));
+  items.forEach((it, i) => {
+    if (i === 칩순서.고른수 && 칩순서.고른수 > 0) {
+      const br = document.createElement('span');
+      br.className = 'chip-br';
+      L.appendChild(br);
+    }
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 태그.indexOf(it.체크_ID) >= 0 ? 'on' : '';
@@ -701,6 +743,7 @@ async function 품목바꿈(체크_ID) {
     return;
   }
   p.태그 = 태그;
+  칩유지 = true;
   패널그리기();
 }
 
@@ -917,7 +960,7 @@ async function 구역글자사진(ph, 구역, 번호, 이름) {
   return f;
 }
 let 공유준비 = null;   // 글자 넣는 데 오래 걸리면 (폰이 '사용자가 누른 직후' 가 아니라며 공유 창을 막는다) 한 번 더 누르게
-function 공유버튼글(t) { $('#shareBtn').textContent = t || '📤 팀원에게 공유하기'; }
+function 공유버튼글(t) { $('#shareBtn').textContent = t || '📤 팀원 공유'; }
 async function 팀원공유() {
   if (!지금방문) return;
   if (공유준비 && 공유준비.현장ID === 지금방문.현장ID) { const r = 공유준비; 공유준비 = null; 공유버튼글(); return 공유창(r.files, r.글); }
@@ -982,7 +1025,19 @@ $('#backList').addEventListener('click', 목록보기);
 $('#renameVisit').addEventListener('click', 이름바꾸기);
 $('#delVisit').addEventListener('click', 방문지우기);
 $('#shareBtn').addEventListener('click', 팀원공유);
-$('#shootBtn').addEventListener('click', 카메라열기);
+$('#quoteBtn').addEventListener('click', 견적서로보내기);
+// 🏢 상가 촬영 / 🏠 주택 촬영 (2026-12-15 사장님): 누른 쪽으로 현장 유형을 바꾸고 그 구역만 카메라에 보인다
+function 유형촬영(유형) {
+  if ((지금방문.유형 || '주택') !== 유형) {
+    유형바꾸기(유형);
+    구역설정버튼글();
+    if (!모든구역().includes(촬영구역)) 촬영구역 = C.미정;
+    사진그리기();
+  }
+  카메라열기();
+}
+$('#shootShop').addEventListener('click', () => 유형촬영('상가'));
+$('#shootHouse').addEventListener('click', () => 유형촬영('주택'));
 $('#albumBtn').addEventListener('click', () => $('#pickFile').click());
 $('#camClose').addEventListener('click', 카메라닫기);
 $('#vwClose').addEventListener('click', 보기닫기);

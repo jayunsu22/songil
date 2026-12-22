@@ -190,6 +190,11 @@ async function 필름불러오기() {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const j = await res.json();
     const 새 = SettleFilms.필름코드들(j && j.sites, 현장ID);
+    // 현장관리 앱에서 '업체가 필름을 가져옴' 을 켠 현장이면, 사장님이 아직 안 고른 견적은 저절로 켠다
+    if (state.업체필름 == null && Array.isArray(j && j.sites) &&
+        j.sites.some((x) => x && x.filmVendor && String(x.adminId || '').trim() === String(현장ID || '').trim())) {
+      state.업체필름 = true; 업체필름자동 = true; save(); 업체필름그리기();
+    }
     const 남길 = SettleFilms.남길코드들(새, state.필름, state.줄들);
     필름안내 = '';
     if (JSON.stringify(남길) !== JSON.stringify(state.필름)) { state.필름 = 남길; save(); }
@@ -259,11 +264,14 @@ function 계산() {
   // 품목 견적: 작업목록 줄은 품목별 금액(SettleItems)으로, 직접 추가 줄·부가·미수금·추가작업은 품수 견적과 똑같이.
   // 인건비 품수는 쓰지 않는다. 품목 금액의 인건비·자재비 몫은 합계의 인건비·자재비에 더한다 (견적서 합계 줄이 그대로 맞게)
   const 품목방식 = state.방식 === '품목';
+  // 🚚 업체 필름 (12/16): 업체가 필름을 가져오면 자재 단가를 0 으로 보고 계산 — 자재비 0원, 필요한 m 은 따로 (필요필름())
+  const 표 = 업체필름() ? 영자재표() : 자재표;
   let r = SettleCalc.합계({ 품수: 품목방식 ? 0 : state.품수, 품단가: 품단가값(),
     줄들: 품목방식 ? state.줄들.filter((l) => l.출처 !== '작업목록') : state.줄들,
-    부가: state.부가, 미수금: state.미수금, 추가작업: state.추가작업 || [] }, 자재표);
+    부가: state.부가, 미수금: state.미수금, 추가작업: state.추가작업 || [] }, 표);
+  if (업체필름()) r = Object.assign({}, r, { 자재소계: [] });
   if (품목방식) {
-    const h = SettleItems.합계(state.줄들, 품목표(), 품목고정(), 줄필름단가);
+    const h = SettleItems.합계(state.줄들, 품목표(), 품목고정(), 업체필름() ? () => 0 : 줄필름단가);
     r = Object.assign({}, r, { 인건비: r.인건비 + h.인건비, 자재비: r.자재비 + h.자재비,
       시공대금: r.시공대금 + h.금액, 총액: r.총액 + h.금액, 품목: h });
   }
@@ -275,6 +283,44 @@ function 계산() {
   }
   return r;
 }
+
+/* 🚚 업체 필름 (12/16 사장님) — 업체가 필름을 가져오는 현장. 켜면 자재비 0원, 줄의 m 는 그대로 세어 '필요 필름 ○○m' 로 보인다.
+   state.업체필름: true/false = 사장님이 고름, 없으면 아직 안 고름 (현장관리 앱에서 '업체가 필름을 가져옴' 켠 현장이면 저절로 켬) */
+const 업체필름 = () => state.업체필름 === true;
+let 업체필름자동 = false;
+function 영자재표() {
+  const o = {};
+  Object.keys(자재표).forEach((k) => { o[k] = Object.assign({}, 자재표[k], { 단가: 0 }); });
+  return o;
+}
+// 품목마다 필요한 필름 m — 품수 견적은 줄 소모량, 품목 견적의 작업목록 줄은 품목 계산의 필름 m × 개수
+function 필요필름() {
+  const 목록 = [];
+  state.줄들.forEach((l) => {
+    if (!l.체크 || is금액줄(l)) return;
+    let m = 0;
+    if (state.방식 === '품목' && l.출처 === '작업목록') {
+      const k = 품목금액(l);
+      const 개수 = Math.max(0, Number((l.품목 || {}).개수) || 1);
+      m = (Number(k.필름m) || 0) * 개수 * (l.반창 ? 0.6 : 1);
+    } else m = SettleCalc.줄소모량(l);
+    m = Math.round(m * 10) / 10;
+    if (m > 0) 목록.push({ 구역: l.출처 === '추가' ? '직접 추가' : l.구역, 품목명: l.품목명, m: m });
+  });
+  return { 합: Math.round(목록.reduce((a, x) => a + x.m, 0) * 10) / 10, 목록: 목록 };
+}
+function 업체필름그리기() {
+  const on = 업체필름();
+  $('#vfToggle').checked = on;
+  $('#vfBox').classList.toggle('on', on);
+  $('#matCard').classList.toggle('vf-on', on);
+  $('#vfSub').textContent = on && 업체필름자동 ? '현장관리 앱에서 켜 둔 현장이라 저절로 켜졌어요' : '자재비 0원 · 필요한 필름 m 만 계산해요';
+}
+$('#vfToggle').addEventListener('change', (ev) => {
+  state.업체필름 = ev.target.checked; 업체필름자동 = false; save();
+  업체필름그리기(); renderTotals();
+  toast(state.업체필름 ? '🚚 업체 필름 — 자재비 0원으로 계산해요' : '자재비를 다시 계산해요');
+});
 
 /* =========================================================================
    렌더
@@ -294,6 +340,7 @@ function renderAll() {
   renderLabor();
   renderLines();
   renderFilms();
+  업체필름그리기();
   renderAddWork();
   renderExtras();
   renderDues();
@@ -420,7 +467,7 @@ function 줄HTML(l) {
     ${nm}
     <button type="button" class="use${소모량 === 0 ? ' zero' : ''}" data-f="use" title="눌러서 소모량 직접 입력">${l.체크 ? 소모량 + 'm' : '—'}${직접 ? '<span class="tag">직접</span>' : ''}</button>
     ${l.체크 && is문(l) ? 시공범위HTML(l) : ''}
-    ${l.체크 ? `<div class="ctl">${ctl}${is샤시(l) ? `<label class="dbl"><input type="checkbox" data-f="이중창"${l.이중창 ? ' checked' : ''}>2중창</label>` : ''}<select class="mat${자재표[l.자재ID] ? '' : ' none'}" data-f="자재ID">${자재옵션(l.자재ID)}</select>${del}</div>` +
+    ${l.체크 ? `<div class="ctl">${ctl}${is샤시(l) ? `<label class="dbl"><input type="checkbox" data-f="이중창"${l.이중창 ? ' checked' : ''}>2중창</label>` : ''}<select class="mat${자재표[l.자재ID] ? '' : ' none'}" data-f="자재ID">${자재옵션(l.자재ID)}</select><span class="vf-tag">🚚 업체 필름</span>${del}</div>` +
       (l.출처 === '추가' ? `<div class="hint">👆 소모량(m)은 오른쪽 위 숫자를 눌러 입력</div>` : '') : ''}
   </div>`;
 }
@@ -461,8 +508,10 @@ function 금액줄HTML(l) {
 
 function 줄찾기(key) { return state.줄들.find((l) => l.key === key); }
 
-function bindLineEvents() {
-  $('#lines').querySelectorAll('.row').forEach((row) => {
+// rows 를 주면 그 줄만 묶는다. 한 줄 다시 그릴 때 전체를 다시 묶으면 다른 줄에 같은 동작이 겹겹이 붙어
+// 고칠수록 느려지다 멈췄다 (12/16 광교호수마을 — 소모량 몇 번 바꾸니 한 번에 6초)
+function bindLineEvents(rows) {
+  (rows || $('#lines').querySelectorAll('.row')).forEach((row) => {
     const l = 줄찾기(row.dataset.key);
     if (!l) return;
     row.querySelectorAll('[data-f]').forEach((el) => {
@@ -565,8 +614,9 @@ function 줄다시그리기(l) {
   if (!row) return renderLines();
   const tmp = document.createElement('div');
   tmp.innerHTML = 줄HTML(l);
-  row.replaceWith(tmp.firstElementChild);
-  bindLineEvents();
+  const 새 = tmp.firstElementChild;
+  row.replaceWith(새);
+  bindLineEvents([새]);
 }
 
 function 부가금액HTML(e) {
@@ -674,13 +724,15 @@ function renderTotals() {
   $('#extraSum').textContent = r.부가 > 0 || state.부가.some((e) => e.인건비포함) ? won(r.부가) : '부가항목 없음';
   $('#dueSum').textContent = r.미수금 > 0 ? won(r.미수금) : '없음';
   $('#addWorkSum').textContent = '+' + won(r.추가) + (r.업체청구 ? ' · 업체 ' + won(r.업체청구) : '');
-  $('#matSubtotals').innerHTML = r.자재소계.map((s) =>
+  const 필요 = 업체필름() ? 필요필름() : null;
+  $('#matSubtotals').innerHTML = (필요 ? `<div class="vf-need"><span>🚚 필요 필름 합계 (업체 제공)</span><b>${필요.합}m</b></div>` : '') +
+    r.자재소계.map((s) =>
     `<div><span>${esc(s.자재명)} · ${won(s.단가)}/m × ${s.소모량합}m</span><b>${won(s.금액)}</b></div>`).join('') +
     금액줄들().map((l) => `<div class="add"><span>➕ ${esc(l.품목명 || '이름 없는 품목')}</span><b>${won(금액값(l))}</b></div>`).join('');
   // 합계 아래에 인건비·자재비 (부가·미수금·추가작업은 자재비 쪽이 아니라 따로라 '시공' 몫만 나눠 보인다)
   const 인 = r.인건비, 자 = r.품목 ? 시공합 - r.인건비 : r.자재비 + r.직접비;
   $('#totalAmount').innerHTML = won(r.총액) + (state.부가세별도 !== false ? '<small>부가세 별도</small>' : '') +
-    (인 > 0 || 자 > 0 ? '<small class="tot-split">인건비 ' + won(인).replace('원', '') + ' · 자재비 ' + won(자).replace('원', '') + '</small>' : '');
+    (인 > 0 || 자 > 0 ? '<small class="tot-split">인건비 ' + won(인).replace('원', '') + ' · 자재비 ' + won(자).replace('원', '') + (업체필름() ? ' (업체 필름)' : '') + '</small>' : '');
   $('#publishBtn').disabled = r.총액 <= 0;
 }
 
@@ -772,7 +824,8 @@ function 스냅샷만들기() {
     const p = l.품목 || {};
     // 자재명: 품목마다 고른 자재 (11/16 — 기사 앱 품목 옆 필름 번호가 이걸 읽는다)
     return Object.assign({ 구역: l.구역, 품목명: l.품목명, 개수: Number(p.개수) || 1, 금액: k.금액, 인건비: k.인건비, 자재비: k.자재비,
-      자재명: 자재표[l.자재ID] ? 자재표[l.자재ID].항목명 : '' },
+      자재명: 업체필름() ? '' : 자재표[l.자재ID] ? 자재표[l.자재ID].항목명 : '' },
+      업체필름() ? { 필름m: (필요필름().목록.find((x) => x.품목명 === l.품목명 && x.구역 === l.구역) || {}).m || 0 } : {},
       is문(l) ? { 시공범위: 시공범위값(l) } : {}, is샤시(l) ? { 샤시종류: SettleRows.샤시표시(l) } : {}, (Number(p.난이도) || 1) !== 1 ? { 난이도: Number(p.난이도) } : {},
       k.단위 === 'm' && k.길이 ? { 길이: k.길이 } : {}, k.고침 ? { 고침: true } : {});
   });
@@ -794,7 +847,7 @@ function 품수스냅샷() {
       수량: l.길이입력 ? null : SettleCalc.수(l.수량),
       길이: l.길이입력 ? SettleCalc.수(l.길이) : null,
       소모량: SettleCalc.줄소모량(l),
-      자재명: 자재표[l.자재ID] ? 자재표[l.자재ID].항목명 : '자재 없음',
+      자재명: 업체필름() ? '업체 제공' : 자재표[l.자재ID] ? 자재표[l.자재ID].항목명 : '자재 없음',
       ...(is이중창(l) ? { 이중창: true } : {}),
       ...(is문(l) ? { 시공범위: 시공범위값(l) } : {}),
     })),
@@ -804,6 +857,7 @@ function 품수스냅샷() {
     미수금: state.미수금.filter((d) => Math.round(SettleCalc.수(d.금액)) !== 0)
       .map((d) => ({ 현장명: String(d.현장명 || '').trim() || '현장 미기재', 금액: Math.round(SettleCalc.수(d.금액)) })),
     추가작업: (state.추가작업 || []).filter((a) => a.포함).map((a) => ({ 품목명: a.품목명, 구분: a.구분, 청구: a.청구, 청구처: a.청구처, 메모: a.메모, 금액: a.금액, 일자: a.일자 })),
+    ...(업체필름() ? { 업체필름: true, 필요필름: 필요필름() } : {}),
     합계: { 인건비: r.인건비, 자재비: r.자재비, 직접비: r.직접비, 부가: r.부가, 추가: r.추가, 업체청구: r.업체청구, 미수금: r.미수금, 시공대금: r.시공대금, 총액: r.총액 },
   };
 }
@@ -817,7 +871,7 @@ function openPublish() {
       '\n\n줄의 [금액 넣기] 를 눌러 금액을 적거나, 길이·필름 m 를 골라 주세요. (넣지 않을 품목은 체크를 빼세요)');
     return;
   }
-  const 자재없음 = SettleCalc.자재없음줄(검사줄, 자재표);
+  const 자재없음 = 업체필름() ? [] : SettleCalc.자재없음줄(검사줄, 자재표);
   if (자재없음.length) {
     alert('자재가 정해지지 않은 품목이 있습니다:\n\n' + 자재없음.map((l) => '· ' + l.품목명).join('\n') + '\n\n줄의 자재를 골라 주세요.');
     return;
@@ -829,10 +883,10 @@ function openPublish() {
   const 영 = 검사줄.filter((l) => l.체크 && !is금액줄(l) && SettleCalc.줄소모량(l) === 0);
   if (영.length && !confirm('소모량이 0m 인 품목이 ' + 영.length + '개 있습니다 (' +
       영.slice(0, 5).map((l) => l.품목명).join(', ') + (영.length > 5 ? ' …' : '') +
-      ').\n자재비 0원으로 견적서에 나갑니다. 그래도 발행할까요?')) return;
+      ').\n' + (업체필름() ? '필요 필름 m 에 안 들어갑니다.' : '자재비 0원으로 견적서에 나갑니다.') + ' 그래도 발행할까요?')) return;
   $('#pubSummary').innerHTML =
     `<div><span>인건비</span><span>${won(r.인건비)}</span></div>` +
-    `<div><span>자재비</span><span>${won(r.자재비)}</span></div>` +
+    `<div><span>자재비${업체필름() ? ' (🚚 업체 필름 ' + 필요필름().합 + 'm)' : ''}</span><span>${won(r.자재비)}</span></div>` +
     금액줄들().map((l) => `<div><span>${esc(l.품목명)}</span><span>${won(금액값(l))}</span></div>`).join('') +
     `<div><span>부가 항목</span><span>${r.부가 > 0 ? won(r.부가) : '없음'}</span></div>` +
     (r.미수금 > 0 ? `<div><span>미수금</span><span>${won(r.미수금)}</span></div>` : '') +
@@ -902,10 +956,25 @@ function b64u(글) {
   bytes.forEach((b) => { bin += String.fromCharCode(b); });
   return btoa(bin).split('+').join('-').split('/').join('_').split('=').join('');
 }
+/* 복사하는 주소 끝에 매번 다른 k= 를 붙인다 (12/16, sitenote 링크 복사와 같은 꼴).
+   카톡은 한 번 읽은 주소의 미리보기를 오래 기억해서, 처음 읽다 실패하면 같은 주소는 제목 없이 주소만 나왔다. */
+function 새주소(u) {
+  return u ? u + (u.includes('?') ? '&' : '?') + 'k=' + Date.now().toString(36).slice(-5) : u;
+}
+/* 발행 시각 → 링크 ?a=MMDDHHmm. 카톡 카드 둘째 줄 '12/15 20:38 발행' 에 쓴다 (partner-og.js, 12/16) */
+function 발행a(때) {
+  const d = new Date(때);
+  if (isNaN(d)) return '';
+  const p2 = (n) => String(n).padStart(2, '0');
+  return p2(d.getMonth() + 1) + p2(d.getDate()) + p2(d.getHours()) + p2(d.getMinutes());
+}
 function 링크() {
   if (!발행결과) return '';
   const p = new URLSearchParams();
   if (발행결과.현장명) p.set('n', b64u(발행결과.현장명));
+  const 지난 = state.마지막발행;
+  const a = 지난 && 지난.견적코드 === 발행결과.견적코드 && 지난.일시 ? 발행a(지난.일시) : '';
+  if (a) p.set('a', a);
   const qs = p.toString();
   return location.origin + '/s/' + 발행결과.견적코드 + (qs ? '?' + qs : '');
 }
@@ -933,10 +1002,10 @@ function 적용열기(앱) {
   if (!w) location.href = u;
 }
 $('#copyLink').addEventListener('click', async () => {
-  toast((await copy(링크())) ? '링크를 복사했습니다' : '복사에 실패했습니다. 링크를 길게 눌러 복사해 주세요.');
+  toast((await copy(새주소(링크()))) ? '링크를 복사했습니다' : '복사에 실패했습니다. 링크를 길게 눌러 복사해 주세요.');
 });
 $('#shareLink').addEventListener('click', async () => {
-  const u = 링크();
+  const u = 새주소(링크());
   if (navigator.share) {
     try { await navigator.share({ title: 발행결과.현장명 + ' 정산 견적서', url: u }); } catch (e) { /* 취소 */ }
   } else {
@@ -1100,6 +1169,7 @@ const 품목m선택지 = Array.from({ length: 14 }, (_, i) => (i + 1) / 2);     
 function 품목표() { return (단가M && 단가M.품목정보) || []; }
 function 품목고정() { try { return JSON.parse(localStorage.getItem(REQ_FIXED_LS) || '{}') || {}; } catch (e) { return {}; } }
 function 줄필름단가(l) {
+  if (업체필름()) return 0;   // 🚚 업체 필름 — 품목 금액에 필름값 안 넣음 (화면 줄·견적서 품목 금액 모두)
   const z = 자재표[l.자재ID] || 자재표[state.전체자재ID];
   return z ? SettleCalc.수(z.단가) : null;
 }
