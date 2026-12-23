@@ -43,7 +43,9 @@
       if (!j || !Array.isArray(j.모양들)) return 0;
       try { localStorage.setItem(새모양키, JSON.stringify(j.모양들)); } catch (e) { /* 가득 참 */ }
       if (j.숨김 && !정리중) { 설정id = j.설정id || ''; 숨김적기(j.숨김); }
-      return Q.새모양넣기(j.모양들);
+      const n = Q.새모양넣기(j.모양들);
+      document.dispatchEvent(new Event('shape-list'));   // 글로 고르는 칸(몰딩·벽·기타)도 새로 채우게
+      return n;
     }).catch(() => 0);
   }
   let 정리중 = false;   // 정리하는 동안엔 서버 것으로 덮지 않는다
@@ -144,7 +146,7 @@
       '<b>' + esc(m.이름) + '</b><span>' + esc(m.설명) + '</span><small>×' + Q.배율글(m.배율) + '</small><i class="spk-tag"></i></button>';
   }
 
-  const 새링크 = (kind, 글) => '<a class="spk-add" href="shape_new.html?kind=' + encodeURIComponent(kind) + '" target="_blank" rel="noopener">＋ ' + 글 + '</a>';
+  const 새링크 = (kind, 글, 품목) => '<a class="spk-add" href="shape_new.html?kind=' + encodeURIComponent(kind) + (품목 ? '&item=' + encodeURIComponent(품목) : '') + '" target="_blank" rel="noopener">＋ ' + 글 + '</a>';
 
   /* o = { 분류 ('문' 기본), 모양, mdf, 손잡이, 고름: (모양 | '', { mdf, 손잡이 }) => {} } */
   function 열기(o) {
@@ -163,7 +165,7 @@
       (가구 ? '<div class="spk-group">① 문짝 모양</div>' : '') +
       묶음들(분류).map((g) => (g.이름 ? '<div class="spk-group">' + esc(g.이름) + '</div>' : '') +
         '<div class="spk-grid' + (샤시 ? ' two' : '') + '">' + g.모양.map((m) => 칸글(분류, m)).join('') + '</div>').join('') +
-      (가구 ? 새링크('가구', '여기 없는 문짝 새로 넣기 (사진으로)') : '') +
+      (가구 ? 새링크('가구', '여기 없는 문짝 새로 넣기 (사진으로)', 분류) : '') +
       (가구 ? '<div class="spk-group">② 손잡이 모양</div><div class="spk-grid">' + Q.손잡이들().map((h) =>
         '<button type="button" class="spk-it spk-h" data-h="' + esc(h.이름) + '">' + Q.손잡이그림(h.이름, 44, 66) +
         '<b>' + esc(h.이름) + '</b><span>' + esc(h.설명) + '</span><small>×' + Q.배율글(h.배율) + '</small><i class="spk-tag"></i></button>').join('') + '</div>' +

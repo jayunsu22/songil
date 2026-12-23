@@ -1,5 +1,5 @@
 /* ＋ 새 모양 추가 (2026-12-23 사장님: 현장마다 새 모양이 나오니 사진을 넣으면 맞는 그림이 만들어지게).
-   ① 품목(문/샤시/가구 문짝)·묶음 → ② 사진 → n8n shape-draw(AI)가 그림 설계(칸·살 수)를 돌려줌
+   ① 품목·묶음 → ② 사진 → n8n shape-draw(AI)가 그림 설계(칸·살 수)를 돌려줌
    → ③ 버튼으로 고치기 → ④ 이름·배율·품목설명에 붙는 글 → shape-save (Airtable 모양목록).
    견적 고르기 창(quote_shape_pick.js)은 shape-list 로 받아 기본 모양 뒤에 붙인다. 그림은 quote_shape_design.js. */
 (function () {
@@ -15,9 +15,23 @@
     샤시: () => ({ 틀: '일반', 줄들: [{ 높이: 1, 칸들: [{ 너비: 1, 종류: '미닫이' }, { 너비: 1, 종류: '미닫이' }] }] }),
   };
 
+  // ① 에서 고르는 품목 [이름, 분류] (12/23 사장님: 모든 품목). 가구 문짝은 어느 품목으로 넣어도 모든 가구에서 같이 쓴다.
+  // 몰딩·벽·기타(Q.글분류)는 견적에서도 글로 고르는 품목이라 그림 없이 이름·배율만
+  const 품목들 = [['문', '문'], ['샤시', '샤시'], ['싱크대', '가구'], ['붙박이장', '가구'], ['신발장', '가구'], ['수납장', '가구'], ['냉장고장', '가구'], ['화장대', '가구'],
+    ['가구 손잡이', '손잡이'], ['몰딩 · 걸레받이', '몰딩'], ['벽 · 아트월', '벽'], ['그 밖의 품목', '기타']];
+  const 글로 = () => Q.글분류.includes(st.분류);
+  const 첫품목 = (분류) => (분류 === '가구' ? '붙박이장' : 품목들.find((x) => x[1] === 분류)[0]);
+  function 품목맞추기(분류, 글) {
+    const t = Q.분류(글) === '싱크대' || /상부장|하부장/.test(글 || '') ? '싱크대' : 글 || '';
+    const p = 품목들.find((x) => x[1] === 분류 && t.includes(x[0]));
+    return p ? p[0] : 첫품목(분류);
+  }
+
   const qs = new URLSearchParams(location.search);
-  const st = { 분류: ['문', '샤시', '가구', '손잡이'].includes(qs.get('kind')) ? qs.get('kind') : '문', 묶음: '', 사진: null, 설계: null, 배율: 1.0, AI: false };
-  st.묶음 = 묶음표[st.분류][0] || '';
+  const st = { 분류: 품목들.some((x) => x[1] === qs.get('kind')) ? qs.get('kind') : '문', 묶음: '', 사진: null, 설계: null, 배율: 1.0, AI: false };
+  st.품목 = 품목맞추기(st.분류, qs.get('item'));
+  st.묶음 = (묶음표[st.분류] || [])[0] || '';
+  $('kindChips').innerHTML = 품목들.map((x) => '<button type="button" data-k="' + x[1] + '" data-item="' + x[0] + '">' + x[0] + '</button>').join('');
 
   function toast(t) {
     const el = $('toast'); el.textContent = t; el.hidden = false;
@@ -26,17 +40,24 @@
 
   /* ① 품목·묶음 */
   function 칩그리기() {
-    document.querySelectorAll('#kindChips button').forEach((b) => b.classList.toggle('on', b.dataset.k === st.분류));
-    const g = 묶음표[st.분류];
+    document.querySelectorAll('#kindChips button').forEach((b) => b.classList.toggle('on', b.dataset.item === st.품목));
+    const g = 묶음표[st.분류] || [];
+    const 말 = st.분류 === '가구' ? '가구 문짝은 모든 가구에서 같이 써요. 한 번 넣으면 싱크대, 붙박이장, 신발장, 화장대에 다 나와요.'
+      : 글로() ? '이 품목은 그림 없이 이름과 배율로 골라요. 사진은 필요 없어요.' : '';
+    $('kindMsg').textContent = 말; $('kindMsg').hidden = !말;
+    $('drawCard').hidden = $('quickChips').hidden = 글로();
+    $('infoNo').textContent = 글로() ? '2' : '4';
     $('groupBox').hidden = !g.length;
     $('workBox').hidden = st.분류 === '손잡이';   // 손잡이는 품목설명에 글을 붙이지 않는다
-    $('rateLab').textContent = st.분류 === '손잡이' ? '문짝 배율에 곱하기' : '민자보다 시공 시간';
+    $('rateLab').textContent = st.분류 === '손잡이' ? '문짝 배율에 곱하기' : 글로() ? '\'' + Q.모양표[st.분류][0].이름 + '\'보다 시공 시간' : '민자보다 시공 시간';
     $('groupChips').innerHTML = g.map((x) => '<button type="button" data-g="' + esc(x) + '"' + (x === st.묶음 ? ' class="on"' : '') + '>' + esc(x) + '</button>').join('');
   }
   $('kindChips').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.k === st.분류) return;
-    st.분류 = b.dataset.k; st.묶음 = 묶음표[st.분류][0] || '';
+    const 같은분류 = b.dataset.k === st.분류;
+    st.품목 = b.dataset.item;
+    if (같은분류) { 칩그리기(); return; }   // 가구끼리 옮길 때는 그리던 그림을 그대로 둔다
+    st.분류 = b.dataset.k; st.묶음 = (묶음표[st.분류] || [])[0] || '';
     st.설계 = null; st.AI = false;
     칩그리기(); 그림(); 고치기그리기();
   });
@@ -97,6 +118,11 @@
 
   const 손잡이그림 = (설, w, h) => '<svg width="' + w + '" height="' + h + '" viewBox="0 0 60 90">' + D.가구짝({}) + D.손잡이짝(설) + '</svg>';
   function 그림() {
+    if (글로()) {
+      st.설계 = { 품목: st.분류 };
+      $('editCard').hidden = true; $('infoCard').hidden = $('saveBtn').hidden = false;
+      return;
+    }
     $('aiTag').hidden = !st.설계 || !st.AI;
     if (!st.설계) { $('art').innerHTML = '<span style="color:#9ca3af">그림</span>'; $('editCard').hidden = $('infoCard').hidden = $('saveBtn').hidden = true; return; }
     $('art').innerHTML = st.분류 === '샤시' ? D.샤시그림(st.설계, { w: 200, h: 143 })
@@ -112,7 +138,7 @@
   const 고르기 = (이름, 목록, 값) => '<select data-a="' + 이름 + '">' + 목록.map((x) => '<option' + (x === 값 ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>';
   function 고치기그리기() {
     const el = $('editor');
-    if (!st.설계) { el.innerHTML = ''; return; }
+    if (!st.설계 || 글로()) { el.innerHTML = ''; return; }
     const H = [];
     if (st.분류 === '손잡이') {
       const s = st.설계, 긴 = s.종류 === '막대' || s.종류 === '홈';
@@ -217,9 +243,10 @@
     const btn = $('saveBtn');
     btn.disabled = true; btn.textContent = '저장하는 중…';
     try {
-      const 몸 = { 이름, 분류: st.분류, 묶음: st.묶음, 배율: st.배율, 설명: $('descInput').value.trim(),
+      const 몸 = { 이름, 분류: 글로() ? '가구' : st.분류, 묶음: 묶음표[st.분류] && 묶음표[st.분류].length ? st.묶음 : st.품목,   // 글로 고르는 품목은 설계.품목 이 진짜 (quote_shapes.js 새모양분류)
+        배율: st.배율, 설명: $('descInput').value.trim(),
         작업설명: st.분류 === '손잡이' ? [] : $('workInput').value.split('\n').map((x) => x.trim()).filter(Boolean), 설계: st.설계 };
-      const 있던 = 목록.find((m) => m.이름 === 이름 && m.분류 === st.분류);
+      const 있던 = 목록.find((m) => m.이름 === 이름 && Q.새모양분류(m) === st.분류);
       if (있던) 몸.id = 있던.id;
       const r = await fetch(W + 'shape-save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(몸) });
       if (r.status === 401 || r.status === 403) throw new Error('사장님 열쇠가 있는 폰에서만 저장돼요');
@@ -252,9 +279,10 @@
     const el = $('myList');
     if (!목록.length) { el.innerHTML = '<div class="sn-s">아직 없어요</div>'; return; }
     el.innerHTML = 목록.map((m, i) => {
-      const g = m.분류 === '샤시' ? D.샤시그림(m.설계, { w: 84, h: 60 }) : m.분류 === '손잡이' ? 손잡이그림(m.설계, 40, 60) : m.분류 === '가구'
+      const 분 = Q.새모양분류(m);
+      const g = Q.글분류.includes(분) ? '' : m.분류 === '샤시' ? D.샤시그림(m.설계, { w: 84, h: 60 }) : m.분류 === '손잡이' ? 손잡이그림(m.설계, 40, 60) : m.분류 === '가구'
         ? '<svg width="40" height="60" viewBox="0 0 60 90">' + D.가구짝(m.설계) + '</svg>' : D.문그림(m.설계, { w: 36, h: 66 });
-      return '<div class="sn-it" data-i="' + i + '">' + g + '<b>' + esc(m.이름) + '</b><small>' + esc(m.분류) + ' ×' + Number(m.배율 || 1).toFixed(1) + '</small><br>' +
+      return '<div class="sn-it" data-i="' + i + '">' + g + '<b>' + esc(m.이름) + '</b><small>' + esc(분 === '가구' ? '가구 문짝' : 분 === '손잡이' ? '가구 손잡이' : 분 === '기타' ? '그 밖의 품목' : 분) + ' ×' + Number(m.배율 || 1).toFixed(1) + '</small><br>' +
         '<button type="button" data-x="edit">고치기</button> <button type="button" data-x="hide">숨기기</button></div>';
     }).join('');
   }
@@ -275,8 +303,8 @@
     const b = e.target.closest('button[data-x]'); if (!b) return;
     const m = 목록[Number(b.closest('[data-i]').dataset.i)]; if (!m) return;
     if (b.dataset.x === 'edit') {
-      st.분류 = m.분류; st.묶음 = m.묶음 || 묶음표[m.분류][0] || ''; st.설계 = D.정리(m.분류, m.설계); st.AI = false;
-      st.배율 = m.분류 === '손잡이' ? Q.손잡이배율('가구', m.이름) : Q.배율(m.분류, m.이름);   // 설정 화면에서 고친 배율이 있으면 그것
+      st.분류 = Q.새모양분류(m); st.품목 = 품목맞추기(st.분류, m.묶음); st.묶음 = m.묶음 || (묶음표[st.분류] || [])[0] || ''; st.설계 = 글로() ? null : D.정리(m.분류, m.설계); st.AI = false;
+      st.배율 = m.분류 === '손잡이' ? Q.손잡이배율('가구', m.이름) : Q.배율(st.분류, m.이름);   // 설정 화면에서 고친 배율이 있으면 그것
       $('nameInput').value = m.이름; $('descInput').value = m.설명 || ''; $('workInput').value = (m.작업설명 || []).join('\n');
       칩그리기(); 그림(); 고치기그리기(); 배율그리기(); 칩표시();
       window.scrollTo({ top: 0, behavior: 'smooth' });

@@ -120,7 +120,7 @@
       const 카드 = (k, m, 그림) => '<button type="button" data-k="' + k + '" data-v="' + esc(m.이름) + '" aria-pressed="' + (st[k] === m.이름) + '">' + 그림 + '<span>' + esc(m.이름) + '</span><small>×' + Q.배율글(m.배율) + '</small></button>';
       const 줄 = (k, 분류, 표, 그림) => '<div class="qsd-strip" role="group" data-rail="' + k + '" aria-label="' + (k === '문짝' ? '문짝 모양' : '손잡이') + '">' +
         표.filter((m) => m.이름 === st[k] || !Q.숨겼나(분류, m.이름)).map((m) => 카드(k, m, 그림(m.이름))).join('') +
-        '<a href="shape_new.html?kind=' + encodeURIComponent(k === '문짝' ? '가구' : '손잡이') + '" target="_blank" rel="noopener">＋ 새 ' + (k === '문짝' ? '문짝' : '손잡이') + '<br>사진으로</a></div>';
+        '<a href="shape_new.html?kind=' + encodeURIComponent(k === '문짝' ? '가구' : '손잡이') + '&item=' + encodeURIComponent(o.품목명) + '" target="_blank" rel="noopener">＋ 새 ' + (k === '문짝' ? '문짝' : '손잡이') + '<br>사진으로</a></div>';
       const 손 = st.문짝 === '오픈 선반' ? '' : st.손잡이;
       return '<div class="qsd-h">문짝 모양<small>' + esc(st.문짝 + (손 ? ' + ' + 손 : '')) + ' ×' + Q.배율(o.분류, st.문짝, 손) + '</small></div>' +
         줄('문짝', o.분류, Q.모양들(o.분류), (n) => Q.그림(o.분류, n, { w: 44, h: 66 })) +

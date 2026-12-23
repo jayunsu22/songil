@@ -664,8 +664,7 @@ function buildItem(item, 구역) {
   if (모양분류) {
     모양칸 = document.createElement('select');
     모양칸.className = 'shape';
-    모양칸.innerHTML = '<option value="">모양 고르기</option>' + QuoteShapes.모양들(모양분류).map((m) =>
-      '<option value="' + esc(m.이름) + '">' + esc(m.이름) + ' ×' + QuoteShapes.배율글(m.배율) + '</option>').join('');
+    모양칸.innerHTML = 모양선택지(모양분류);
     body.appendChild(모양칸);
   }
   // 🚪 문은 그림 12가지에서 고른다 (12/13 사장님: 사진은 각도가 달라 그림이 정확). 고르면 숨긴 모양칸을 바꿔 아래 change 가 그대로 돈다
@@ -858,6 +857,20 @@ function buildItem(item, 구역) {
   syncRow(row);
   return box;
 }
+
+function 모양선택지(분) {
+  return '<option value="">모양 고르기</option>' + QuoteShapes.모양들(분).map((m) =>
+    '<option value="' + esc(m.이름) + '">' + esc(m.이름) + ' ×' + QuoteShapes.배율글(m.배율) + '</option>').join('');
+}
+// 새로 넣은 모양을 받으면(새 모양 추가에서 돌아왔을 때) 이미 그려진 줄의 고르기 칸에도 넣는다. 고른 값은 그대로 (12/23)
+document.addEventListener('shape-list', () => {
+  ROWS.forEach((row) => {
+    if (!row.shape) return;
+    const v = row.shape.value;
+    row.shape.innerHTML = 모양선택지(QuoteShapes.분류(row.item.표시_품목명));
+    row.shape.value = v;
+  });
+});
 
 /* 순서·배율 설정(quote_shape_set.js)을 저장하면, 지금 쓰던 견적에서 그 모양의 배율 그대로인 줄만 새 배율로 맞춘다.
    난이도를 손으로 고쳤거나 금액을 고정한 줄은 그대로 둔다 (12/23 사장님) */

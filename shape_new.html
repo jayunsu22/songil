@@ -7,7 +7,7 @@
 <script src="/pin-lock.js?v=20261006c" data-key="settleUnlocked"></script>
 <script src="/owner-key.js?v=20261223a"></script>
 <title>새 모양 추가 - 섬세한손길</title>
-<link rel="stylesheet" href="shape_new.css?v=20261223a">
+<link rel="stylesheet" href="shape_new.css?v=20261223m">
 </head>
 <body>
 <header class="sn-h"><a href="quote_pro.html" class="sn-back" aria-label="방문견적으로">‹</a><b>＋ 새 모양 추가</b></header>
@@ -16,18 +16,15 @@
   <section class="sn-card">
     <div class="sn-t"><span class="sn-n">1</span>어떤 품목인가요?</div>
     <div class="sn-chips" id="kindChips">
-      <button type="button" data-k="문">문</button>
-      <button type="button" data-k="샤시">샤시</button>
-      <button type="button" data-k="가구">가구 문짝</button>
-      <button type="button" data-k="손잡이">가구 손잡이</button>
     </div>
+    <div class="sn-s" id="kindMsg" hidden></div>
     <div id="groupBox">
       <div class="sn-s">고르기 창 어느 줄에 넣을까요?</div>
       <div class="sn-chips" id="groupChips"></div>
     </div>
   </section>
 
-  <section class="sn-card">
+  <section class="sn-card" id="drawCard">
     <div class="sn-t"><span class="sn-n">2</span>현장 사진 넣기 → 그림이 만들어져요</div>
     <label class="sn-photo-btn">📷 사진 찍기 · 고르기<input id="photoInput" type="file" accept="image/*" hidden></label>
     <div class="sn-two">
@@ -48,7 +45,7 @@
   </section>
 
   <section class="sn-card" id="infoCard" hidden>
-    <div class="sn-t"><span class="sn-n">4</span>이름 · 배율 · 품목설명</div>
+    <div class="sn-t"><span class="sn-n" id="infoNo">4</span>이름 · 배율 · 품목설명</div>
     <label class="sn-lab">이름<input id="nameInput" maxlength="20" placeholder="예: 블라인드 유리 + 루바"></label>
     <label class="sn-lab">짧은 설명<input id="descInput" maxlength="24" placeholder="예: 위 블라인드 · 아래 루바"></label>
     <div class="sn-line"><span id="rateLab">민자보다 시공 시간</span>
@@ -76,7 +73,7 @@
 
 <script src="quote_shape_art.js?v=20261222a"></script>
 <script src="quote_shape_design.js?v=20261223b"></script>
-<script src="quote_shapes.js?v=20261223k"></script>
-<script src="shape_new.js?v=20261223k"></script>
+<script src="quote_shapes.js?v=20261223n"></script>
+<script src="shape_new.js?v=20261223m"></script>
 </body>
 </html>
