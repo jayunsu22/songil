@@ -888,13 +888,11 @@ const CONFIG = {
             return bubble;
         }
 
-        // 카운트다운 바는 30초부터 시작(시각적 스케일). 단, 실제 결과 공개는 MIN_LOADING_MS를
-        // 최소로 보장함 - 서버가 그보다 일찍 응답해도 최소 20초는 채우고 나서 보여줌(광고 노출 확보).
-        // 서버가 더 늦게 오면 그냥 응답 오는 대로 보여주고(바는 계속 30초까지 돌아감), 그동안
-        // AD_ROTATE_MS(10초) 주기로 광고가 계속 교체 노출됨.
-        const TOTAL_LOADING_SEC = 30;
-        const MIN_LOADING_MS = 20000;
-        const AD_ROTATE_MS = 10000; // 광고 여러 개 등록시 이 주기로 교체 노출
+        // 카운트다운 바는 10초부터 (2026-12-24 사장님: 30초 → 10초, 최대한 빨리 나오게).
+        // 전에는 광고 노출 때문에 서버가 빨리 답해도 최소 20초를 채웠는데 없앴다 - 답이 오면 바로 보여 준다.
+        // 10초보다 늦으면 '0초' 로 멈춰 있지 않고 '거의 다 됐어요' 로 바뀐다 (updateLoadingTimer).
+        const TOTAL_LOADING_SEC = 10;
+        const AD_ROTATE_MS = 5000; // 광고 여러 개 등록시 이 주기로 교체 노출
 
         function showFullscreenLoading() {
             const existing = document.querySelector('.estimate-loading-overlay');
@@ -990,27 +988,19 @@ const CONFIG = {
             if (loading && loading.parentNode) loading.parentNode.removeChild(loading);
         }
 
-        // 서버 응답이 로딩 시작 후 MIN_LOADING_MS보다 빨리 왔다면, 남은 시간만큼 더 기다렸다가
-        // 결과를 보여줌 (광고를 최소 노출시간만큼은 보게 하려는 의도 - 응답이 느리면 그냥 바로 진행됨)
-        async function waitMinLoadingTime(startedAt) {
-            const remain = MIN_LOADING_MS - (Date.now() - startedAt);
-            if (remain > 0) await new Promise(r => setTimeout(r, remain));
-        }
-
         function updateLoadingTimer(overlay, sec) {
             const fill = overlay.querySelector('.loading-bar-fill');
             const track = overlay.querySelector('.loading-bar-track');
             const numEl = overlay.querySelector('.loading-bar-num');
             if (!fill || !track || !numEl) return;
 
-            const pct = Math.max(sec / TOTAL_LOADING_SEC * 100, 4); // 완전히 0%로 사라지지 않게 최소폭 유지
-            fill.style.width = `${pct}%`;
-
             if (sec > 0) {
+                fill.style.width = `${Math.max(sec / TOTAL_LOADING_SEC * 100, 4)}%`; // 완전히 0%로 사라지지 않게 최소폭 유지
                 numEl.innerText = sec;
-                track.classList.remove('bar-finishing');
-            } else {
-                numEl.innerText = '0';
+            } else if (!track.classList.contains('bar-finishing')) {
+                // 서버가 10초보다 늦을 때: 막대를 다시 채우고 글을 바꾼다 (빈 막대에 흰 글씨는 안 보인다)
+                fill.style.width = '100%';
+                overlay.querySelector('.loading-bar-text').textContent = '거의 다 됐어요!';
                 track.classList.add('bar-finishing');
             }
         }
@@ -1291,7 +1281,6 @@ const CONFIG = {
             sendButton.disabled = true;
 
             let sec = TOTAL_LOADING_SEC;
-            const loadStartedAt = Date.now();
             const loading = showFullscreenLoading();
             const timer = setInterval(() => {
                 sec--;
@@ -1342,7 +1331,6 @@ const CONFIG = {
                     body: JSON.stringify(payload)
                 });
 
-                await waitMinLoadingTime(loadStartedAt);
                 clearInterval(timer);
                 hideFullscreenLoading(loading);
 
@@ -1769,7 +1757,7 @@ const CONFIG = {
                 };
             }
         };
-        const HOUSE_ROTATE_MS = 5000;   // 20초 로딩 동안 4장이 다 돌도록
+        const HOUSE_ROTATE_MS = 2500;   // 10초 로딩 동안 4장이 다 돌도록
         function houseAdHtml(h) {
             const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
             const br = (t) => esc(t).replace(/\n/g, '<br>');
@@ -3431,7 +3419,6 @@ const CONFIG = {
             sendButton.disabled = true;
 
             let sec = TOTAL_LOADING_SEC;
-            const loadStartedAt = Date.now();
             const loading = showFullscreenLoading();
             const timer = setInterval(() => {
                 sec--;
@@ -3450,7 +3437,6 @@ const CONFIG = {
                     body: JSON.stringify(payload)
                 });
 
-                await waitMinLoadingTime(loadStartedAt);
                 clearInterval(timer);
                 hideFullscreenLoading(loading);
 
