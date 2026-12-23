@@ -570,9 +570,8 @@ function render() {
           '<small>' + won(줄금액(모양곱(l, i, m.이름))) + '</small></button>').join('') +
         '</div>');
     }
-    if (설명포함 && (l.품목설명 || l.종류들)) {
-      H.push('<div class="v-desc" data-i="' + i + '"' + (l.품목설명 ? '' : ' hidden') + '>' + esc(l.품목설명) + '</div>');
-    }
+    // 카드 안 순서 (12/23 사장님): 모양 고르기 → 3D → 견적기준 → 품목설명 → 사진
+    if (l.옆면) H.push(옆면칸(i));
     // 이 품목을 짚어주는 사진. 네모를 쳤으면 이미 사진에 박혀 있다.
     // 파일명이 체크_ID.jpg 라서 라인과 이어진다. 같은 품목 사진이 여럿이면
     // 체크_ID__2.jpg, __3.jpg 로 온다 - 전부 보여준다.
@@ -598,7 +597,9 @@ function render() {
           '" alt="' + esc(l.모양) + ' ' + esc(QuoteShapes.분류글(l.모양분류)) + ' 근거 사진" loading="lazy"></div>');
       });
     }
-    if (l.옆면) H.push(옆면칸(i));
+    if (설명포함 && (l.품목설명 || l.종류들)) {
+      H.push('<div class="v-desc" data-i="' + i + '"' + (l.품목설명 ? '' : ' hidden') + '>' + esc(l.품목설명) + '</div>');
+    }
     사진들.forEach((사진) => {
       H.push('<div class="v-shot"><img src="' + esc(사진.url) +
         '" alt="' + esc(l.품목명) + ' 위치" loading="lazy"></div>');
