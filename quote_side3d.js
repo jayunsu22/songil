@@ -213,7 +213,7 @@
       cam.aspect = w / h;
       cam.updateProjectionMatrix();
     }
-    return { cam: cam, 그리기: 그리기, 시점: 시점, 맞추기: 맞추기, 찍기: () => R.render(sc, cam), 주소: () => cv.toDataURL('image/jpeg', 0.88),
+    return { cam: cam, 그리기: 그리기, 시점: 시점, 맞추기: 맞추기, 찍기: () => R.render(sc, cam), 끊김: () => R.getContext().isContextLost(), 주소: () => cv.toDataURL('image/jpeg', 0.88),
              끄기: () => { R.dispose(); R.forceContextLoss(); } };
   }
 
@@ -263,18 +263,24 @@
     });
   }
 
-  // 견적서에 장이 여러 개여도 화면 하나로 차례로 찍고 끈다 (폰은 3D 화면을 몇 개까지만 열 수 있다)
-  let 차례 = Promise.resolve();
+  // 견적서에 장이 여러 개여도 화면 하나로 차례로 찍는다 (폰은 3D 화면을 몇 개까지만 열 수 있다).
+  // 화면을 새로 여는 데가 가장 오래 걸려서, 이어서 찍는 동안은 열어 두고 4초 쉬면 끈다
+  let 차례 = Promise.resolve(), 찍는무대 = null, 끌때 = 0;
+  function 무대끄기() { clearTimeout(끌때); if (찍는무대) 찍는무대.끄기(); 찍는무대 = null; }
   function 사진(장, 너비, 높이) {
     const 일 = 차례.then(준비).then(() => {
-      const m = 무대(document.createElement('canvas'));
+      clearTimeout(끌때);
       try {
+        const m = 찍는무대 || (찍는무대 = 무대(document.createElement('canvas')));
         m.맞추기(너비, 높이, 2);
         m.그리기(장);
         m.시점('비스듬히');
         m.찍기();
+        // 폰이 화면을 거둬 가면 까만 그림이 나온다 - 버리고 다음엔 새로 연다
+        if (m.끊김()) throw new Error('3D 화면이 끊겼어요');
+        끌때 = setTimeout(무대끄기, 4000);
         return m.주소();
-      } finally { m.끄기(); }
+      } catch (e) { 무대끄기(); throw e; }
     });
     차례 = 일.catch(() => {});
     return 일;
