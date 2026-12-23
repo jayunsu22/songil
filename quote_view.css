@@ -546,7 +546,7 @@ body.view { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); backg
 
 /* ---------- 🧊 붙박이장 옆면 3D (2026-12-23) ---------- */
 .v-side { margin-top: 10px; padding: 10px 12px 12px; background: #fbf6ee; border-radius: 10px; font-size: 14px; line-height: 1.5; color: #4a3416; word-break: keep-all; }
-.v-side3d { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #bdb6ab; aspect-ratio: 6 / 5; font-family: inherit; cursor: pointer; }
+.v-side3d { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #bdb6ab; aspect-ratio: 4 / 3; font-family: inherit; cursor: pointer; }
 .v-side3d[hidden] { display: none; }
 .v-side3d img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .v-side3d > span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13.5px; color: #3f3a33; }
@@ -587,11 +587,9 @@ button.v-shapepic.d3 img { display: block; }
 .v-sheetf span b { display: block; font-size: 20px; color: #b4510d; font-variant-numeric: tabular-nums; }
 .v-sheetf .ok { min-height: 50px; padding: 0 26px; border: 0; border-radius: 12px; background: #7c400f; color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
 /* 가구·싱크대 3D 는 카드 폭만큼 크게 */
-.v-3d { position: relative; }
-.v-3d .v-pick { position: absolute; left: 8px; right: 8px; bottom: 8px; margin: 0; }
-.v-3d .v-pickb { min-height: 50px; padding: 5px 4px; border: 0; background: rgba(255, 252, 246, .94); box-shadow: 0 2px 8px rgba(40, 26, 10, .28); font-size: 14.5px; }
+.v-3d .v-pick { margin-top: 8px; }
+.v-3d .v-pickb { min-height: 50px; padding: 5px 4px; border-color: #dccdb4; font-size: 14.5px; }
 .v-3d .v-pickb small { margin-top: 1px; font-size: 13px; }
-.v-3d.none .v-pick { position: static; }
 .v-shapewhy.wide .v-3d { margin-bottom: 10px; }
-.v-shapewhy.wide .v-shapepic { width: 100%; aspect-ratio: 6 / 5; align-items: center; justify-content: center; background: #ded5c7; }
+.v-shapewhy.wide .v-shapepic { width: 100%; aspect-ratio: 4 / 3; align-items: center; justify-content: center; background: #ded5c7; }
 .v-shapewhy.wide .v-shapepic img { width: 100%; height: 100%; object-fit: cover; }

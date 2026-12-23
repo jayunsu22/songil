@@ -210,14 +210,13 @@ function 옆면고름(i, 쪽, 이름) {
   금액다시쓰기();
   renderSum();
 }
-// 카드 3D 그림 크기. 아래 = 버튼이 겹치는 바닥
-const 그림칸 = { w: 360, h: 300, 아래: 66 };
+const 그림칸 = { w: 360, h: 270 };   // 카드 3D 그림 크기
 function 옆면찍기(i) {
   const b = document.querySelector('.v-side3d[data-i="' + i + '"]');
   if (!b) return;
-  QuoteSide3D.사진(옆면장(i), 그림칸.w, 그림칸.h, 그림칸.아래).then((src) => {
+  QuoteSide3D.사진(옆면장(i), 그림칸.w, 그림칸.h).then((src) => {
     b.querySelector('img, span').outerHTML = '<img src="' + src + '" alt="' + esc(줄이름(DATA.라인들[i])) + ' 3D 그림">';
-  }).catch(() => { b.hidden = true; b.parentElement.classList.add('none'); });   // 3D 를 못 여는 기기는 글만
+  }).catch(() => { b.hidden = true; });   // 3D 를 못 여는 기기는 글만
 }
 function 옆면연결() {
   document.querySelectorAll('.v-pickb').forEach((b) => b.addEventListener('click', () => 고르기창(+b.dataset.i, b.dataset.w)));
@@ -249,7 +248,7 @@ function 모양3D찍기(i) {
   const 칸 = document.querySelector('.v-shapepic[data-3d="' + i + '"]');
   if (!칸) return;
   const 장 = 모양장(i), 키 = JSON.stringify(장);
-  if (!모양3D찍음.has(키)) 모양3D찍음.set(키, QuoteSide3D.사진(장, 그림칸.w, 그림칸.h, 그림칸.아래));
+  if (!모양3D찍음.has(키)) 모양3D찍음.set(키, QuoteSide3D.사진(장, 그림칸.w, 그림칸.h));
   모양3D찍음.get(키).then((src) => {
     if (JSON.stringify(모양장(i)) !== 키) return;   // 그새 다른 모양을 눌렀다
     칸.classList.add('d3');
@@ -673,7 +672,7 @@ function render() {
       const 탭모양 = l.모양들.length > 4 ? l.모양들.filter((m, k) => m.이름 === l.모양 || k === 0) : l.모양들;
       if (탭모양.length > 1) H.push('<div class="v-seg v-shapes" role="group" aria-label="모양 고르기" data-i="' + i + '">' + 탭모양.map((m) => 모양단추(i, m)).join('') + '</div>');
     }
-    if (!옆면칸있음(l) && !모양3D인가(l)) H.push(고르기버튼칸(i));   // 3D 가 있는 줄은 그림 안에 (12/23 사장님)
+    if (!옆면칸있음(l) && !모양3D인가(l)) H.push(고르기버튼칸(i));   // 3D 가 있는 줄은 그림 바로 밑에 (12/23 사장님)
     // 카드 안 순서 (12/23 사장님): 모양 고르기 → 3D → 견적기준 → 품목설명 → 사진
     if (옆면칸있음(l)) H.push(옆면칸(i));
     // 이 품목을 짚어주는 사진. 네모를 쳤으면 이미 사진에 박혀 있다.
