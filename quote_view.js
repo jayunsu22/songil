@@ -134,13 +134,17 @@ function 모양근거(i) {
   const 새 = (l.모양들 || []).find((x) => x.이름 === m);
   // 모양분류가 없는 줄은 12/13 처음 낸 문 견적서다
   return QuoteShapes.근거글(m, 모양선택[i] && 새 ? 새.배율 : l.난이도, l.모양분류 || '문', ((l.모양들 || [])[0] || {}).이름,
-    l.MDF && !모양선택[i]);
+    l.MDF && !모양선택[i], l.손잡이);
 }
 // 🚪 문 모양 그림 (12/13 그림 고르기). 문이 아니거나 그림이 없는 모양은 ''
 function 모양그림(i) {
   const l = DATA.라인들[i];
-  if ((l.모양분류 || '문') !== '문') return '';
-  return QuoteShapes.문그림(모양선택[i] || l.모양, { w: 40, h: 72, mdf: !!l.MDF && !모양선택[i] });
+  const 분 = l.모양분류 || '문';
+  const m = 모양선택[i] || l.모양;
+  if (분 === '문') return QuoteShapes.문그림(m, { w: 40, h: 72, mdf: !!l.MDF && !모양선택[i] });
+  // 12/22 가구(문짝 + 손잡이, 2짝 장)·샤시 그림
+  if (분 === '샤시') return QuoteShapes.그림('샤시', m, { w: 84, h: 60 });
+  return QuoteShapes.그림(분, m, { two: true, 손잡이: l.손잡이, w: 80, h: 60 });
 }
 // 판넬문 → MDF 막기 → 필름 마감 3단계 그림
 function MDF단계(모양) {

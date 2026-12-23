@@ -752,13 +752,13 @@ function 요청줄카드(줄) {
     ms.innerHTML = '<option value="">모양 고르기</option>' + QuoteShapes.모양들(분).map((m) =>
       '<option value="' + esc(m.이름) + '"' + (m.이름 === 줄.모양 ? ' selected' : '') + '>' + esc(m.이름) + ' ×' + QuoteShapes.배율글(m.배율) + '</option>').join('');
     ms.addEventListener('change', () => {
-      if (!ms.value) { 바꿈({ 모양: undefined, 난이도: 1 }); return; }
-      const 배율 = QuoteShapes.기본배율(분, ms.value);
+      if (!ms.value) { 바꿈({ 모양: undefined, 손잡이: undefined, 난이도: 1 }); return; }
+      const 배율 = QuoteShapes.배율(분, ms.value, 줄.손잡이);
       let n = 0;
       if (분 !== '기타') {
         요청줄들().forEach((x) => {
           if (x === 줄 || x.직접 || x.모양 || QuoteShapes.분류(x.품목명) !== 분) return;
-          x.모양 = ms.value; x.난이도 = 배율; n++;
+          x.모양 = ms.value; x.난이도 = 배율; if (줄.손잡이) x.손잡이 = 줄.손잡이; n++;
         });
       }
       if (n) toast('다른 ' + QuoteShapes.분류글(분) + ' ' + n + '줄에도 ' + ms.value + ' 모양을 넣었어요');
@@ -766,15 +766,18 @@ function 요청줄카드(줄) {
     });
     row2.appendChild(ms);
     // 🚪 문은 그림 12가지에서 고른다 (12/13). 고르면 숨긴 ms 를 바꿔 위 change 가 그대로 돈다 (판넬문은 MDF 막기도)
-    if (분 === '문' && window.ShapePick) {
+    // 12/22 가구(문짝 × 손잡이)·샤시도 그림으로
+    if (QuoteShapes.그림분류(분) && window.ShapePick) {
       ms.hidden = true;
       if (줄.모양) ms.value = QuoteShapes.지금이름(분, 줄.모양);
       const pb = document.createElement('button');
       pb.type = 'button';
       pb.className = 'spk-btn' + (줄.모양 ? '' : ' empty');
-      pb.innerHTML = ShapePick.버튼글(줄.모양, 줄.MDF);
-      pb.addEventListener('click', () => ShapePick.열기({ 모양: 줄.모양, mdf: 줄.MDF, 고름: (m, mdf) => {
+      pb.innerHTML = ShapePick.버튼글(분, 줄.모양, 줄.MDF, 줄.손잡이);
+      pb.addEventListener('click', () => ShapePick.열기({ 분류: 분, 모양: 줄.모양, mdf: 줄.MDF, 손잡이: 줄.손잡이, 고름: (m, x) => {
+        const mdf = x.mdf;
         줄.MDF = mdf || undefined;
+        줄.손잡이 = x.손잡이 || undefined;
         if (mdf) 요청줄들().forEach((x) => { if (x !== 줄 && !x.직접 && !x.모양 && QuoteShapes.분류(x.품목명) === 분) x.MDF = true; });
         ms.value = m;
         ms.dispatchEvent(new Event('change'));
@@ -1063,6 +1066,7 @@ async function 요청넣기() {
         // 🪟 모양은 방문견적 품목이 같은 종류일 때만 옮긴다 (견적서 모양 탭은 이 난이도를 기준으로 금액 비를 낸다)
         모양: 줄.모양 && QuoteShapes.분류(it.표시_품목명) === QuoteShapes.분류(줄.품목명) ? 줄.모양 : undefined,
         MDF: 줄.모양 && 줄.MDF && QuoteShapes.분류(it.표시_품목명) === QuoteShapes.분류(줄.품목명) ? true : undefined,
+        손잡이: 줄.모양 && 줄.손잡이 && QuoteShapes.분류(it.표시_품목명) === QuoteShapes.분류(줄.품목명) ? 줄.손잡이 : undefined,
         고정: {
           금액: r.합, 인건비: r.인건비, 자재비: r.자재비,
           범위: (줄.시공범위 && 줄.시공범위 !== RequestPrice.시공범위들[0]) ? 줄.시공범위 : '',
@@ -1078,7 +1082,7 @@ async function 요청넣기() {
     새.push({
       id: 줄.id,
       // 🪟 모양 - 직접 품목 줄로 들어가도 견적서에 모양 탭·근거 글이 나오게 (금액은 고정이라 난이도는 비 계산에만 쓴다)
-      모양: 줄.모양 || undefined, MDF: 줄.모양 && 줄.MDF ? true : undefined, 모양분류: 줄.모양 ? QuoteShapes.분류(줄.품목명) : undefined, 난이도: 줄.모양 ? (Number(줄.난이도) || 1) : undefined,
+      모양: 줄.모양 || undefined, MDF: 줄.모양 && 줄.MDF ? true : undefined, 손잡이: 줄.모양 && 줄.손잡이 ? 줄.손잡이 : undefined, 모양분류: 줄.모양 ? QuoteShapes.분류(줄.품목명) : undefined, 난이도: 줄.모양 ? (Number(줄.난이도) || 1) : undefined,
       구역: 요청방문구역(줄.미정 ? '' : p.구역),
       품목명: 줄.품목명 + (줄.미정 ? ' (구역 미정)' : '') + (덧.length ? ' (' + 덧.join(' · ') + ')' : ''),
       인건비: r.인건비, 자재비: r.자재비, 금액: r.합,

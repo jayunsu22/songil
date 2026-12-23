@@ -24,10 +24,11 @@ test('가구·싱크대·화장대·샤시 분류', () => {
   ['싱크대', '싱크대 상부장', '싱크대 하부장'].forEach((n) => assert.strictEqual(S.분류(n), '싱크대', n));
   assert.strictEqual(S.분류('화장대'), '화장대');
   ['샤시1 (샤시(단창))', '시스템샤시', '상가샤시(한쪽시공)', '샤시(2중창)'].forEach((n) => assert.strictEqual(S.분류(n), '샤시', n));
-  assert.strictEqual(S.기본배율('싱크대', '손잡이홈'), 1.2);
-  assert.strictEqual(S.기본배율('샤시', '격자창'), 1.5);
+  assert.strictEqual(S.기본배율('싱크대', '테두리 음각'), 1.3);
+  assert.strictEqual(S.기본배율('싱크대', '판넬'), 1.3);   // 옛 이름
+  assert.strictEqual(S.기본배율('샤시', '일반 2중창 + 레일'), 1.2);
   assert.strictEqual(S.근거글('세로홈', 1.5, '싱크대', '민자'), '세로홈 싱크대 기준 · 민자보다 시공 시간 1.5배');
-  assert.strictEqual(S.근거글('격자창', 1.5, '샤시', '일반'), '격자창 샤시 기준 · 일반보다 시공 시간 1.5배');
+  assert.strictEqual(S.근거글('일반 2중창 + 레일', 1.2, '샤시', '일반 단창'), '일반 2중창 + 레일 샤시 기준 · 일반 단창보다 시공 시간 1.2배');
 });
 
 test('깔기는 같은 분류끼리만', () => {
@@ -103,4 +104,20 @@ test('문 모양 12가지 그림 · 판넬문 MDF 막기 (12/13)', () => {
   const 선택 = { a: { 난이도: 2, 모양: '6판 판넬', MDF: true }, b: { 난이도: 1 } };
   Q.같은분류에깔기(선택, (id) => ({ a: '방1문', b: '욕실문' }[id]), 'a', '6판 판넬', true);
   assert.deepStrictEqual(선택.b, { 난이도: 2, 모양: '6판 판넬', MDF: true });
+});
+
+test('가구 문짝 × 손잡이, 샤시 그림 12가지 (12/22)', () => {
+  assert.strictEqual(S.모양들('가구').length, 8);
+  assert.strictEqual(S.모양들('샤시').length, 12);
+  assert.strictEqual(S.배율('가구', '테두리 음각', '바 손잡이'), 1.43);
+  assert.strictEqual(S.배율('문', '세로홈', '바 손잡이'), 1.5);   // 문엔 손잡이 안 곱함
+  assert.ok(S.그림분류('싱크대') && S.그림분류('샤시') && S.그림분류('문') && !S.그림분류('몰딩'));
+  S.모양들('가구').forEach((m) => assert.ok(S.그림('가구', m.이름, { 손잡이: '노브' }).indexOf('<svg') === 0, m.이름));
+  S.모양들('샤시').forEach((m) => assert.ok(S.그림('샤시', m.이름).indexOf('<svg') === 0, m.이름));
+  S.손잡이표.forEach((h) => assert.ok(S.손잡이그림(h.이름).indexOf('<svg') === 0, h.이름));
+  assert.ok(S.그림('가구', '민자', { two: true }).indexOf('scale(-1,1)') > 0);
+  assert.strictEqual(S.근거글('루바', 1.98, '가구', '민자', false, '바 손잡이'), '루바 · 바 손잡이 가구 기준 · 민자보다 시공 시간 2.0배');
+  const 선택 = { a: { 난이도: 1.43, 모양: '테두리 음각', 손잡이: '바 손잡이' }, b: { 난이도: 1 } };
+  S.같은분류에깔기(선택, (id) => ({ a: '붙박이장', b: '신발장' }[id]), 'a', '테두리 음각', false, '바 손잡이');
+  assert.deepStrictEqual(선택.b, { 난이도: 1.43, 모양: '테두리 음각', 손잡이: '바 손잡이' });
 });
