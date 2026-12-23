@@ -85,7 +85,7 @@ test('업체가 모양 탭을 누르면 금액이 배율 비로 바뀐다 (손 �
 
 test('문 모양 12가지 그림 · 판넬문 MDF 막기 (12/13)', () => {
   const Q = require('../quote_shapes.js');
-  const 문 = Q.모양들('문');
+  const 문 = Q.모양들('문', '방1문');   // 중문·현관문 모양은 그 품목에만
   assert.strictEqual(문.length, 13);
   assert.strictEqual(문[0].이름, '민자');
   문.forEach((m) => assert.ok(Q.문그림(m.이름).indexOf('<svg') === 0, m.이름 + ' 그림'));
@@ -107,12 +107,13 @@ test('문 모양 12가지 그림 · 판넬문 MDF 막기 (12/13)', () => {
 });
 
 test('가구 문짝 × 손잡이, 샤시 그림 12가지 (12/22)', () => {
-  assert.strictEqual(S.모양들('가구').length, 8);
+  const 원래 = S.모양들('가구').filter((m) => !m.그림);
+  assert.strictEqual(원래.length, 8);
   assert.strictEqual(S.모양들('샤시').length, 12);
   assert.strictEqual(S.배율('가구', '테두리 음각', '바 손잡이'), 1.43);
   assert.strictEqual(S.배율('문', '세로홈', '바 손잡이'), 1.5);   // 문엔 손잡이 안 곱함
   assert.ok(S.그림분류('싱크대') && S.그림분류('샤시') && S.그림분류('문') && !S.그림분류('몰딩'));
-  S.모양들('가구').forEach((m) => assert.ok(S.그림('가구', m.이름, { 손잡이: '노브' }).indexOf('<svg') === 0, m.이름));
+  원래.forEach((m) => assert.ok(S.그림('가구', m.이름, { 손잡이: '노브' }).indexOf('<svg') === 0, m.이름));
   S.모양들('샤시').forEach((m) => assert.ok(S.그림('샤시', m.이름).indexOf('<svg') === 0, m.이름));
   S.손잡이표.forEach((h) => assert.ok(S.손잡이그림(h.이름).indexOf('<svg') === 0, h.이름));
   assert.ok(S.그림('가구', '민자', { two: true }).indexOf('scale(-1,1)') > 0);
@@ -120,6 +121,32 @@ test('가구 문짝 × 손잡이, 샤시 그림 12가지 (12/22)', () => {
   const 선택 = { a: { 난이도: 1.43, 모양: '테두리 음각', 손잡이: '바 손잡이' }, b: { 난이도: 1 } };
   S.같은분류에깔기(선택, (id) => ({ a: '붙박이장', b: '신발장' }[id]), 'a', '테두리 음각', false, '바 손잡이');
   assert.deepStrictEqual(선택.b, { 난이도: 1.43, 모양: '테두리 음각', 손잡이: '바 손잡이' });
+});
+
+test('더 넣은 모양 59가지: 그 품목에만, 그림 파일, 지우기 (12/23)', () => {
+  const fs = require('fs'), path = require('path');
+  const 새 = (분, 품목) => S.모양들(분, 품목).filter((m) => m.그림).length;
+  assert.deepStrictEqual([새('가구', '붙박이장'), 새('가구', '신발장'), 새('가구', '냉장고장'), 새('싱크대', '싱크대'), 새('화장대', '화장대')], [10, 10, 10, 10, 0]);
+  assert.deepStrictEqual([새('문', '중문'), 새('문', '현관문'), 새('문', '방1문'), 새('문', '욕실문')], [10, 9, 0, 0]);
+  // 상부장만 하는 품목에 '하부장' 모양이 나오지 않는다
+  assert.ok(!S.모양들('가구', '싱크대 상부장').some((m) => m.이름 === '서랍 많은 하부장'));
+  assert.ok(!S.모양들('가구', '싱크대 하부장').some((m) => m.이름 === '가로로 긴 상부장 2단'));
+  const 모두 = Object.values(S.더모양).flat(), 이름들 = 모두.map((m) => m.이름);
+  assert.strictEqual(모두.length, 59);
+  assert.strictEqual(new Set(이름들).size, 59);
+  모두.forEach((m) => assert.ok(fs.existsSync(path.join(__dirname, '..', 'shape_img', m.그림 + '.webp')), m.이름 + ' 그림 파일'));
+  assert.ok(S.그림('문', '간살문', { w: 40, h: 72 }).startsWith('<img src="/shape_img/mid7.webp'));
+  // 중문에 고른 모양이 방문·현관문에 깔리지 않는다
+  const 선택 = { a: { 난이도: 1.8, 모양: '간살문' }, b: { 난이도: 1 }, c: { 난이도: 1 } };
+  assert.deepStrictEqual(S.같은분류에깔기(선택, (id) => ({ a: '중문', b: '방1문', c: '현관문' }[id]), 'a', '간살문'), []);
+  // 지우면 견적서에 안 실리고, 고른 것은 남는다. 배율 설정은 문에도
+  const 전 = S.숨김목록();
+  S.숨김넣기({ 문: ['간살문', '3연동 통유리'], 아일랜드: ['의자 놓는 홈바'], 배율: { 문: { '3단 몰딩': 1.7 } } });
+  const 실린 = S.견적모양들('문', '간살문', '', '중문').map((m) => m.이름);
+  assert.ok(실린.includes('간살문') && !실린.includes('3연동 통유리'));
+  assert.ok(S.숨겼나('아일랜드', '의자 놓는 홈바'));
+  assert.strictEqual(S.배율('문', '3단 몰딩'), 1.7);
+  S.숨김넣기(전);
 });
 
 test('새 모양 추가: 설계로 그림·배율·작업설명 (12/23)', () => {

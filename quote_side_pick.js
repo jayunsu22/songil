@@ -133,7 +133,7 @@
       왼: 처음.왼 || '없음', 오른: 처음.오른 || '없음',
       거울칸: 처음.거울칸 || '없음', 거울자리: 처음.거울자리 || 0, 문수: 처음.문수 || 0,
       배치: 처음.배치 || '일자', 꺾1: 처음.꺾1 || 0, 꺾2: 처음.꺾2 || 0, 뒤집기: !!처음.뒤집기,
-      식탁: 처음.식탁 || '없음', 식탁폭: 처음.식탁폭 || 1.5, 냉장고장: !!처음.냉장고장, 키큰장: !!처음.키큰장,
+      식탁: 처음.식탁 || '없음', 식탁폭: 처음.식탁폭 || 1.5, 이음: 처음.이음 || '', 냉장고장: !!처음.냉장고장, 키큰장: !!처음.키큰장,
       문짝: Q.지금이름(o.분류, o.모양 || '') || '민자',
     };
     let 문바뀜 = false;
@@ -150,7 +150,7 @@
     const dim = document.createElement('div');
     dim.className = 'qsd-dim';
     dim.innerHTML = '<div class="qsd-sheet" role="dialog" aria-label="' + 낱말 + ' 고르기">' +
-      '<div class="qsd-top"><b>' + esc(o.품목명) + ' ' + 낱말 + ' 고르기</b><button type="button" class="qsd-set">순서 · 배율 설정</button><button type="button" class="qsd-x" aria-label="닫기">✕</button></div>' +
+      '<div class="qsd-top"><b>' + esc(o.품목명) + ' ' + 낱말 + ' 고르기</b><button type="button" class="qsd-set">순서 · 배율 · 지우기</button><button type="button" class="qsd-x" aria-label="닫기">✕</button></div>' +
       '<div class="qsd-scroll"><div class="qsd-view"><p>3D 그림을 불러오고 있어요…</p></div>' +
       '<div class="qsd-at"></div><div class="qsd-body"></div></div>' +
       '<div class="qsd-foot"><div class="qsd-sum"></div><div class="qsd-go"><button type="button" class="off">' + (장인가 ? '옆면' : 종류 === '상부장' ? '배치' : '배치 · 식탁') + ' 빼기</button><button type="button" class="ok">이대로 넣기</button></div></div></div>';
@@ -169,6 +169,14 @@
           Q.그림(o.분류, m.이름, { w: 44, h: 66 }) + '<span>' + esc(m.이름) + '</span><small>×' + Q.배율글(m.배율) + '</small></button>').join('') +
         '<a href="shape_new.html?kind=' + encodeURIComponent('가구') + '&item=' + encodeURIComponent(o.품목명) + '" target="_blank" rel="noopener">＋ 새 문짝<br>사진으로</a></div>';
     }
+    // 싱크대에 이어진 아일랜드 생김새 10가지 (12/23 사장님). 고르면 붙은 식탁이 되고 배치도 그 모양으로
+    function 이음칸() {
+      const 고른 = st.식탁 === '붙은' ? st.이음 : '', 표 = Q.모양들('아일랜드').filter((m) => m.이름 === 고른 || !Q.숨겼나('아일랜드', m.이름));
+      return !표.length ? '' : '<div class="qsd-h">싱크대에 이어진 아일랜드' + (고른 ? '<small>' + esc(고른) + '</small>' : '') + '</div><div class="qsd-strip" role="group" data-rail="이음" aria-label="싱크대에 이어진 아일랜드">' +
+        표.map((m) => '<button type="button" data-k="이음" data-v="' + esc(m.이름) + '" aria-pressed="' + (고른 === m.이름) + '">' + Q.그림('아일랜드', m.이름, { w: 72, h: 72 }) + '<span>' + esc(m.이름) + '</span></button>').join('') + '</div>';
+    }
+    // 정해진 생김새라 문짝 수·거울 칸을 안 고르는 모양
+    const 정한모양 = () => { const m = Q.모양들(o.분류).find((x) => x.이름 === st.문짝); return m && m.품목들 && m.그림 ? m.품목들[0] : ''; };
     // 싱크대: 배치 → 길이 → 식탁 → 큰 장. 길이를 나눠도 앞면 길이(금액)는 그대로다
     function 싱크칸() {
       const 옆 = 지금() || {}, 꺾수 = 옆.배치 === 'ㄷ자' ? 2 : 옆.배치 === 'ㄱ자' ? 1 : 0;
@@ -180,7 +188,7 @@
       if (꺾수 && !o.폭고정) for (let i = 1; i <= 꺾수; i++) H += 길이눈금('꺾' + i, 꺾수 === 2 ? 좌우[i - 1] + ' 꺾인 쪽' : '꺾인 쪽', 목록(i), 옆['꺾' + i]);
       if (꺾수) H += '<p class="qsd-note">가운데 벽 ' + (st.폭 - 옆.꺾1 - (옆.꺾2 || 0)) + 'm + 꺾인 쪽 ' + 옆.꺾1 + 'm' + (옆.꺾2 ? ' + ' + 옆.꺾2 + 'm' : '') + ' = 앞면 ' + st.폭 + 'm. 나누기만 해서 금액은 그대로예요.</p>';
       if (종류 !== '상부장') {
-        H += 고르기('식탁', '아일랜드 · 식탁', S.식탁표);
+        H += 고르기('식탁', '아일랜드 · 식탁', S.식탁표) + 이음칸();
         if (st.식탁 !== '없음') H += 길이눈금('식탁폭', '식탁 길이', S.식탁폭들, st.식탁폭);
         if (st.식탁 === '붙은' || st.식탁 === '섬') H += '<p class="qsd-note">식탁은 주방 쪽 앞면, 뒷판, 보이는 옆판을 따로 더해요. 문짝 모양 배율은 주방 쪽 문짝에만 곱해요. 앞면 길이에는 넣지 마세요.</p>';
         H += '<div class="qsd-h">큰 장</div><div class="qsd-g">' + S.큰장표.map((t) => 단추(t.이름, st[t.이름] ? '0' : '1', t.이름 + (st[t.이름] ? ' 있음' : ' 없음'), st[t.이름])).join('') + '</div>';
@@ -198,13 +206,14 @@
         '<div class="qsd-h">' + (장인가 ? '앞면 폭' : '앞면 길이 (벽 쪽 모두 더해서)') + '<output>' + st.폭 + 'm</output></div>' +
         (o.폭고정 ? '<p class="qsd-note">이 품목은 평형에 맞춰 폭이 정해져 있어요.</p>'
           : '<div class="qsd-rail" role="group" data-rail="폭" aria-label="앞면 폭">' + 폭목록.map((v) => 단추('폭', v, v + 'm', st.폭 === v)).join('') + '</div>') +
-        '<div class="qsd-h">' + (옆.꺾1 ? '가운데 벽' : '앞면') + ' 문짝 수</div><div class="qsd-g four">' + 문수들.map((v) => 단추('문수', v, v + '짝', n === v).replace('<button', v > 최대 ? '<button disabled' : '<button')).join('') + '</div>' +
-        (최대 < 12 ? '<p class="qsd-note">이 폭에서는 ' + 최대 + '짝까지 돼요. 문짝 한 짝을 20cm보다 좁게는 안 만들어요.</p>' : '') +
+        (정한모양() === '냉장고장' || 정한모양() === '싱크대' ? '' : '<div class="qsd-h">' + (옆.꺾1 ? '가운데 벽' : '앞면') + ' 문짝 수</div><div class="qsd-g four">' + 문수들.map((v) => 단추('문수', v, v + '짝', n === v).replace('<button', v > 최대 ? '<button disabled' : '<button')).join('') + '</div>' +
+        (최대 < 12 ? '<p class="qsd-note">이 폭에서는 ' + 최대 + '짝까지 돼요. 문짝 한 짝을 20cm보다 좁게는 안 만들어요.</p>' : '')) +
         문짝칸() +
+        (정한모양() === '냉장고장' ? '<p class="qsd-note">이 모양의 3D 그림은 보통 크기로 정해져 있어요. 금액은 고른 앞면 폭으로 계산해요.</p>' : '') +
         (장인가 ? '' : 싱크칸()) +
         (가림.왼 ? '' : 고르기('왼', 장인가 ? '왼쪽 옆면' : '왼쪽 끝 옆판', 규격.옆면표)) + (가림.오른 ? '' : 고르기('오른', 장인가 ? '오른쪽 옆면' : '오른쪽 끝 옆판', 규격.옆면표)) +
-        (장인가 ? 고르기('거울칸', '앞면 거울 칸', S.거울표) : '') +
-        (st.거울칸 === '없음' ? '' : '<div class="qsd-h">거울을 넣을 칸 (왼쪽부터)</div><div class="qsd-g four">' +
+        (장인가 && 정한모양() !== '냉장고장' ? 고르기('거울칸', '앞면 거울 칸', S.거울표) : '') +
+        (st.거울칸 === '없음' || 정한모양() === '냉장고장' ? '' : '<div class="qsd-h">거울을 넣을 칸 (왼쪽부터)</div><div class="qsd-g four">' +
           Array.from({ length: n }, (_, i) => 단추('거울자리', i, (i + 1) + '번째', 자리 === i)).join('') + '</div>') +
         '<p class="qsd-note">' + (장인가 ? '높이 2.3m, 옆면 폭 65cm, 칸 깊이 30cm로 계산해요. 거울 칸은 그림에만 나오고 금액은 바뀌지 않아요.'
           : '보통 싱크대 크기로 계산해요. ' + (종류 === '하부장' ? '' : '상부장 높이 70cm · 깊이 32cm. ') + (종류 === '상부장' ? '' : '하부장 높이 82cm · 깊이 58cm.') + (st.식탁 === '섬' ? ' 아일랜드 깊이 80cm.' : st.식탁 === '붙은' ? ' 식탁 깊이 60cm.' : '')) + '</p>';
@@ -261,7 +270,7 @@
       if (움직임) { 움직임 = false; return; }
       if (e.target === dim || e.target.closest('.qsd-x')) { 닫기(); return; }
       if (e.target.closest('.qsd-set')) {
-        window.ShapeSet.열기({ 닫음: (바뀜) => { if (바뀜) 다시그리기(); } });
+        window.ShapeSet.열기({ 품목명: o.품목명, 닫음: (바뀜) => { if (바뀜) 다시그리기(); } });
         return;
       }
       if (e.target.closest('.ok')) { const v = 지금(), 문 = 고른문(); 닫기(); o.고름(st.폭, v, 문); return; }
@@ -274,7 +283,12 @@
       dim.querySelectorAll('[data-rail]').forEach((r) => { 앞눈금[r.dataset.rail] = r.scrollLeft; });
       const 켜기 = k === '뒤집기' || k === '냉장고장' || k === '키큰장';
       st[k] = 켜기 ? v === '1' : ['폭', '거울자리', '문수', '꺾1', '꺾2', '식탁폭'].indexOf(k) >= 0 ? Number(v) : v;
-      if (k === '문짝') 문바뀜 = true;
+      if (k === '문짝') { 문바뀜 = true; if (정한모양() === '냉장고장') st.거울칸 = '없음'; }
+      if (k === '이음') {
+        if (st.식탁 !== '붙은') { st.식탁 = '붙은'; st.식탁폭 = Math.max(2, st.식탁폭); }
+        const 배치 = Q.모양들('아일랜드').find((m) => m.이름 === v).배치;
+        if ((배치 === '일자') !== (st.배치 === '일자')) { st.배치 = 배치; st.꺾1 = 0; st.꺾2 = 0; st.문수 = 0; }
+      }
       if (k === '배치') { st.꺾1 = 0; st.꺾2 = 0; st.문수 = 0; }   // 길이에 맞춰 다시 나눈다
       if (k === '폭' || k === '꺾1' || k === '꺾2') st.문수 = 0;   // 폭을 바꾸면 문짝 수는 폭에 맞춰 다시
       그리기();

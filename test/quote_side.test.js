@@ -142,3 +142,21 @@ test('싱크대 옆판도 견적서에서 고른다 - 식탁이 붙은 끝은 �
   assert.deepStrictEqual(S.고를옆면(원).map((k) => k.쪽), ['오른']);
   assert.strictEqual(S.옆면바꾼줄(원, { 왼: '없음', 오른: '평평' }).표시금액, 낸줄({ 식탁: '붙은', 식탁폭: 1.5, 오른: '평평' }).표시금액);
 });
+
+test('싱크대에 이어진 아일랜드 생김새 (12/23)', () => {
+  const S = require('../quote_side.js');
+  const 옆 = (이음, 더) => S.줄칸(Object.assign({ 식탁: '붙은', 식탁폭: 2, 이음 }, 더), 3, '싱크대', 1).옆면;
+  const 기본 = 옆(undefined);
+  assert.strictEqual(기본.이음, undefined);
+  assert.strictEqual(옆('없는 이름').이음, undefined);
+  // 생김새만 다르면 금액은 붙은 식탁 그대로
+  assert.strictEqual(옆('의자 놓는 홈바').셈m, 기본.셈m);
+  // 뒷판이 28cm 높으면 그 넓이만큼, 거실 쪽도 문짝이면 문짝 모양 배율이 양쪽에
+  assert.ok(Math.abs(옆('뒷판이 높은 가림형').넓이 - 기본.넓이 - 0.56) < 0.002);
+  const 배 = (이음) => S.줄칸({ 식탁: '붙은', 식탁폭: 2, 이음 }, 3, '싱크대', 1.5).옆면.셈m - 기본.셈m;
+  assert.ok(Math.abs(배('거실 쪽도 문짝') - 2 * 배(undefined)) < 0.11);
+  assert.strictEqual(S.고른값(옆('의자 놓는 홈바')).이음, '의자 놓는 홈바');
+  assert.ok(S.글들(옆('의자 놓는 홈바'))[0].includes('의자 놓는 홈바'));
+  // 떨어진 아일랜드로 바꾸면 빠진다
+  assert.strictEqual(S.정리({ 식탁: '섬', 이음: '의자 놓는 홈바' }, 3, '싱크대').이음, undefined);
+});

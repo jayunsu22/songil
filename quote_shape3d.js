@@ -204,6 +204,7 @@
     return S;
   }
   function cabinet(o, M) {
+    const 더 = root.Shape3DMore && root.Shape3DMore.찾기(o.문짝), 더문 = 더 && 더.분류 === '붙박이장' ? 더.번 : 0;   // 손잡이까지 한 모양인 문짝 (quote_shape3d_more.js)
     const G = new T.Group(), W = o.폭, H = o.높이, D = o.깊이, t = .018, F = M.film;
     const { L, W1, bw, hh, low, m } = bays(o), open = o.문짝 === '오픈 선반', seen = open || o.문짝 === '유리 문짝' || !!o.문짝설계 && o.문짝설계.칸들.some(k => k.종류 === '유리' || k.종류 === '블라인드'), y0 = BASE, n = o.문수;
     const e = .0006, x = L + e, w1 = W1 - 2 * e;
@@ -229,6 +230,7 @@
         }
         continue;
       }
+      if (더문) { root.Shape3DMore.장문(더문, G, bx, bw, y0, hh, D, i, M); continue; }
       if (seen) for (let s = 1; s < 6; s++) G.add(box(bx, y0 + hh * s / 6, -D, bw, t, D - .025, F)); else dark(i, hh);
       if (!open) { const h = hh - .004 - J; put(h, o.문짝설계 ? designSpec(o.문짝설계, w, h) : furnitureSpec(o.문짝, w, h), hand, y0 + .002); }
     }
@@ -242,6 +244,8 @@
   const 상부y = 1.45;
   function kitchen(o, M) {
     if (o.모양) return layout(o, M);
+    const 더 = root.Shape3DMore && root.Shape3DMore.찾기(o.문짝);
+    if (더 && 더.분류 === '싱크대') return root.Shape3DMore.싱크줄(더.번, o, M);
     const G = new T.Group(), W = o.폭, n = o.문수, bw = W / n, t = .018, F = M.film, open = o.문짝 === '오픈 선반';
     const seen = open || o.문짝 === '유리 문짝' || !!o.문짝설계 && o.문짝설계.칸들.some(k => k.종류 === '유리' || k.종류 === '블라인드');
     const J = o.손잡이 === '손잡이 없음' && !open ? .03 : 0, 손 = o.손잡이설계 || 기본손[o.손잡이];
@@ -282,15 +286,16 @@
     const G = new T.Group(), s = o.모양, S = o.싱크, 위 = o.종류 !== '하부장', 아래 = o.종류 !== '상부장', F = M.film;
     const D = S.하부.깊이, H = S.하부.높이, UD = S.상부.깊이, UH = S.상부.높이, t = .018;
     const ㄷ = s.배치 === 'ㄷ자', A = s.배치 && s.배치 !== '일자' ? s.꺾1 : 0, B = ㄷ ? s.꺾2 : 0, W = Math.max(.5, o.폭 - A - B);
-    const 줄 = (폭, 꺾임줄) => kitchen(Object.assign({}, o, { 모양: null, 폭, 꺾임줄, 문수: 꺾임줄 ? Math.max(1, Math.round(폭 / .45)) : Math.min(o.문수, Math.max(1, Math.floor(폭 / .2))) }), M).group;
-    G.add(줄(W, false));
+    const 더 = root.Shape3DMore, 이음 = root.QuoteShapes.더모양.아일랜드.findIndex((x) => x.이름 === s.이음) + 1;
+    const 줄 = (폭, 꺾임줄, 불만) => kitchen(Object.assign({}, o, { 모양: null, 폭, 꺾임줄: 꺾임줄 || 불만, 문수: 꺾임줄 ? Math.max(1, Math.round(폭 / .45)) : Math.min(o.문수, Math.max(1, Math.floor(폭 / .2))) }), M).group;
+    G.add(줄(W, false, 이음 === 6 && s.식탁 === '붙은'));   // 싱크볼이 아일랜드에 있으면 벽 쪽은 전기레인지만
     const 팔 = (길이, 왼) => {
       const g = 줄(길이, true);
       g.rotation.y = 왼 ? Math.PI / 2 : -Math.PI / 2; g.position.set(왼 ? 0 : W, 0, 왼 ? 길이 : 0); G.add(g);
       const x = 왼 ? -D : W;   // 모서리: 상판과 상부장 막음판
       if (아래) G.add(box(x, 0, -D, D, H, D - .0005, F), box(x, H, -D, D, .035, D + .001, M.top));
       if (아래 && M.tile) G.add(box(x, H + .035, -D, D, 상부y - H - .035, .006, M.tile), box(왼 ? -D : W + D - .006, H + .035, -D, .006, 상부y - H - .035, D, M.tile));
-      if (위) G.add(box(x, 상부y, -D, D, UH, UD, F), box(왼 ? -D : W + D - UD, 상부y, UD - D, UD, UH, D - UD, F));
+      if (위 && !(더 && 더.위없음(o.문짝))) G.add(box(x, 상부y, -D, D, UH, UD, F), box(왼 ? -D : W + D - UD, 상부y, UD - D, UD, UH, D - UD, F));
     };
     if (A) 팔(A, true);
     if (B) 팔(B, false);
@@ -300,7 +305,7 @@
     const 모양문 = (w, h, i, 자리) => {
       if (o.문짝 === '오픈 선반') return leaf(w, h, {}, M);
       const 손 = o.손잡이설계 || 기본손[o.손잡이];
-      return leaf(w, h, o.문짝설계 ? designSpec(o.문짝설계, w, h) : furnitureSpec(o.문짝, w, h), M,
+      return leaf(w, h, o.문짝설계 ? designSpec(o.문짝설계, w, h) : furnitureSpec(더 ? 더.바탕(o.문짝) : o.문짝, w, h), M,
         { name: o.손잡이, side: i % 2 && o.손잡이 !== '세로 라인' ? 'left' : 'right', 설계: 손 ? Object.assign({}, 손, { 자리 }) : null });
     };
     // 문짝 두 겹 사이에 어두운 틈을 둔 통짜 장 한 칸 (앞 = z 0)
@@ -330,6 +335,8 @@
       if (식 === '다리') {
         g.add(box(0, .72, 0, L, .035, 깊, M.top));
         [.08, 깊 - .12].forEach(z => g.add(box(L - .12, 0, z, .04, .72, .04, M.metal)));
+      } else if (식 === '붙은' && 이음 && 더) {
+        더.아일랜드단(이음, g, L, 깊, M, (w, h, i) => 모양문(w, h, i, '위'));
       } else {
         g.add(box(0, 0, .02, L, H, 깊 - .02, F), box(-.01, H, -.01, L + .02, .035, 깊 + .02, M.top));
         const n = Math.max(2, Math.round(L / .5)), b = new T.Group();   // 주방 쪽 문짝
@@ -367,5 +374,5 @@
     }
     return { front, frontN, mirror, side: R.area + L.area, flat: R.flat + L.flat, sideN: R.n + L.n, right: R.area, left: L.area };
   }
-  root.Shape3D = { door, cabinet, kitchen, measure, box, leaf, plate, cutPath, rectPath, furnitureSpec, three: () => T, 쓰기(three) { T = three; } };
+  root.Shape3D = { door, cabinet, kitchen, measure, sideUnit, box, leaf, plate, cutPath, rectPath, furnitureSpec, three: () => T, 쓰기(three) { T = three; } };
 })(self);

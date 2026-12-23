@@ -5,7 +5,7 @@
    ShapePick.버튼글(분류, 모양, mdf, 전에 고른 손잡이) = 고르기 버튼 안에 넣을 HTML (손잡이는 배율에만)
    ShapePick.열기({ 분류, 품목명, 모양, mdf, 고름: (모양 | '', { mdf }) => {} }) = 아래에서 올라오는 고르기 창
    12/23 사장님이 '새 모양 추가'(shape_new.html)로 넣은 모양도 서버 목록(shape-list)에서 받아 같이 보인다 (폰에도 저장해 둠).
-   12/23 [목록 정리]: 안 쓰는 모양을 숨기고 다시 보이게 한다 (서버에 저장, 이미 낸 견적서 그림은 그대로). */
+   12/23 [모양 지우기]: 안 쓰는 모양을 목록에서 빼고(숨김) 다시 보이게 한다 (서버에 저장, 이미 낸 견적서 그림은 그대로). */
 (function () {
   const Q = window.QuoteShapes;
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -138,7 +138,8 @@
       if (!g) out.push(g = { 이름: 이름, 모양: [] });
       g.모양.push(m);
     });
-    return out;
+    // 중문·현관문은 그 문의 모양 묶음을 먼저 (민자가 든 묶음은 바로 다음)
+    return out.filter((g) => g.모양[0].품목들 && g.이름).concat(out.filter((g) => !(g.모양[0].품목들 && g.이름)));
   }
 
   function 칸글(분류, m) {
@@ -161,7 +162,7 @@
     const dim = document.createElement('div');
     dim.className = 'spk-dim';
     dim.innerHTML = '<div class="spk-sheet" role="dialog" aria-label="' + esc(제목) + '">' +
-      '<div class="spk-top"><b>' + esc(제목) + '</b>' + (가구 && window.ShapeSet ? '<button type="button" class="spk-set">순서 · 배율</button>' : '') + '<button type="button" class="spk-edit">목록 정리</button><button type="button" class="spk-x" aria-label="닫기">×</button></div><p class="spk-help" hidden></p>' +
+      '<div class="spk-top"><b>' + esc(제목) + '</b>' + ((가구 || 분류 === '문') && window.ShapeSet ? '<button type="button" class="spk-set">순서 · 배율</button>' : '') + '<button type="button" class="spk-edit">모양 지우기</button><button type="button" class="spk-x" aria-label="닫기">×</button></div><p class="spk-help" hidden></p>' +
       묶음들(분류, o.품목명, 모양).map((g) => (g.이름 ? '<div class="spk-group">' + esc(g.이름) + '</div>' : '') +
         '<div class="spk-grid' + (샤시 ? ' two' : '') + '">' + g.모양.map((m) => 칸글(분류, m)).join('') + '</div>').join('') +
       (가구 ? 새링크('가구', '여기 없는 문짝 새로 넣기 (사진으로)', o.품목명 || 분류) : '') +
@@ -174,7 +175,7 @@
         '<div class="spk-stepbox"></div><p>' + esc(Q.MDF글) + '</p></div>' : '') +
       (가구 ? '' : 새링크(분류, '여기 없는 모양 새로 넣기 (사진으로)')) +
       '<button type="button" class="spk-ok">이 모양으로</button>' +
-      '<button type="button" class="spk-clear">모양 지우기</button></div>';
+      '<button type="button" class="spk-clear">고른 모양 빼기</button></div>';
     document.body.appendChild(dim);
     const 닫기 = () => { 정리중 = false; dim.remove(); };
     let 정리 = false;
@@ -182,13 +183,13 @@
     const 숨김표시 = () => dim.querySelectorAll('.spk-it').forEach((b) => {
       const k = 칸이름(b), 숨 = Q.숨겼나(k[0], k[1]), 고른 = k[1] === 모양;
       b.classList.toggle('hid', 숨 && (정리 || !고른));   // 지금 고른 것은 숨겼어도 보인다
-      b.querySelector('.spk-tag').textContent = k[1] === '민자' ? '' : 숨 ? '다시 보이기' : '숨기기';
+      b.querySelector('.spk-tag').textContent = k[1] === '민자' ? '' : 숨 ? '다시 넣기' : '지우기';
       b.querySelector('.spk-tag').hidden = k[1] === '민자';
     });
     const 안내 = (t) => { const p = dim.querySelector('.spk-help'); p.hidden = !t; p.textContent = t || ''; };
     const 숨김바꾸기 = (b) => {
       const k = 칸이름(b), 칸 = Q.손잡이있음(k[0]) ? '가구' : k[0];
-      if (k[1] === '민자') return 안내('민자는 배율 기준이라 숨길 수 없어요.');
+      if (k[1] === '민자') return 안내('민자는 배율 기준이라 지울 수 없어요.');
       const 전 = Q.숨김목록(), 새 = Q.숨김목록();
       새[칸] = Q.숨겼나(k[0], k[1]) ? 새[칸].filter((n) => n !== k[1]) : (새[칸] || []).concat(k[1]);
       Q.숨김넣기(새); 숨김표시();
@@ -196,7 +197,7 @@
     };
     // 순서·배율을 저장하고 오면 고르던 모양 그대로 창을 새로 그린다
     const 설정단추 = dim.querySelector('.spk-set');
-    if (설정단추) 설정단추.addEventListener('click', () => window.ShapeSet.열기({ 탭: '가구', 닫음: (바뀜) => {
+    if (설정단추) 설정단추.addEventListener('click', () => window.ShapeSet.열기({ 품목명: o.품목명 || 분류, 닫음: (바뀜) => {
       if (!바뀜) return;
       닫기(); 열기(Object.assign({}, o, { 모양: 모양, mdf: mdf }));
     } }));
@@ -206,8 +207,8 @@
       const 바꿈 = () => {
         정리 = !정리; 정리중 = 정리;
         dim.querySelector('.spk-sheet').classList.toggle('edit', 정리);
-        btn.textContent = 정리 ? '정리 끝' : '목록 정리'; btn.disabled = false;
-        안내(정리 ? '누르면 숨겨지고, 다시 누르면 보여요. 이미 낸 견적서 그림은 그대로예요.' : '');
+        btn.textContent = 정리 ? '다 지웠어요' : '모양 지우기'; btn.disabled = false;
+        안내(정리 ? '누르면 목록에서 빠지고, 다시 누르면 돌아와요. 이미 낸 견적서는 그대로예요.' : '');
         숨김표시();
       };
       if (정리) return 바꿈();

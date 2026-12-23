@@ -664,7 +664,7 @@ function buildItem(item, 구역) {
   if (모양분류) {
     모양칸 = document.createElement('select');
     모양칸.className = 'shape';
-    모양칸.innerHTML = 모양선택지(모양분류);
+    모양칸.innerHTML = 모양선택지(모양분류, item.표시_품목명);
     body.appendChild(모양칸);
   }
   // 🚪 문은 그림 12가지에서 고른다 (12/13 사장님: 사진은 각도가 달라 그림이 정확). 고르면 숨긴 모양칸을 바꿔 아래 change 가 그대로 돈다
@@ -872,8 +872,8 @@ function buildItem(item, 구역) {
   return box;
 }
 
-function 모양선택지(분) {
-  return '<option value="">모양 고르기</option>' + QuoteShapes.모양들(분).map((m) =>
+function 모양선택지(분, 품목명) {
+  return '<option value="">모양 고르기</option>' + QuoteShapes.모양들(분, 품목명).map((m) =>
     '<option value="' + esc(m.이름) + '">' + esc(m.이름) + ' ×' + QuoteShapes.배율글(m.배율) + '</option>').join('');
 }
 // 새로 넣은 모양을 받으면(새 모양 추가에서 돌아왔을 때) 이미 그려진 줄의 고르기 칸에도 넣는다. 고른 값은 그대로 (12/23)
@@ -881,7 +881,7 @@ document.addEventListener('shape-list', () => {
   ROWS.forEach((row) => {
     if (!row.shape) return;
     const v = row.shape.value;
-    row.shape.innerHTML = 모양선택지(QuoteShapes.분류(row.item.표시_품목명));
+    row.shape.innerHTML = 모양선택지(QuoteShapes.분류(row.item.표시_품목명), row.item.표시_품목명);
     row.shape.value = v;
   });
 });
@@ -951,9 +951,10 @@ function 큰장같이체크(구역, 옆면, 싱크줄) {
       장.수량 = 1;
       // 3D 에 싱크대와 같은 문짝으로 그려지니 금액도 같은 모양으로 (오픈 선반은 큰 장엔 안 그린다)
       if (싱크줄.모양 && 싱크줄.모양 !== '오픈 선반' && !장.모양) {
-        장.모양 = 싱크줄.모양;
+        const 장분 = QuoteShapes.분류(it.표시_품목명);
+        장.모양 = QuoteShapes.모양들(장분, it.표시_품목명).some((m) => m.이름 === 싱크줄.모양) ? 싱크줄.모양 : '민자';   // 싱크대에만 있는 모양이면 민자로
         if (싱크줄.손잡이) 장.손잡이 = 싱크줄.손잡이;
-        장.난이도 = QuoteShapes.배율(QuoteShapes.분류(it.표시_품목명), 장.모양, 장.손잡이);
+        장.난이도 = QuoteShapes.배율(장분, 장.모양, 장.손잡이);
       }
       syncRow(r); 넣음.push(k.이름 === k.품목 ? k.이름 : k.이름 + '(수납장)'); }
   });

@@ -749,7 +749,7 @@ function 요청줄카드(줄) {
   if (분) {
     const ms = document.createElement('select');
     ms.className = 'req-shape';
-    ms.innerHTML = '<option value="">모양 고르기</option>' + QuoteShapes.모양들(분).map((m) =>
+    ms.innerHTML = '<option value="">모양 고르기</option>' + QuoteShapes.모양들(분, 줄.품목명).map((m) =>
       '<option value="' + esc(m.이름) + '"' + (m.이름 === 줄.모양 ? ' selected' : '') + '>' + esc(m.이름) + ' ×' + QuoteShapes.배율글(m.배율) + '</option>').join('');
     ms.addEventListener('change', () => {
       if (!ms.value) { 바꿈({ 모양: undefined, 손잡이: undefined, 난이도: 1 }); return; }

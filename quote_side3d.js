@@ -147,22 +147,24 @@
       R.shadowMap.needsUpdate = true;
       sun.position.set(2.6 * 쪽, 4.1, 3.4);
       sun.target.position.set(0, 0.9, -0.3);
-      if (장.종류 === '더보기') {   // 중문·현관문·냉장고장·싱크대 새 모양 (quote_shape3d_more.js)
-        const d = root.Shape3DMore.만들기(장.분류, 장.모양이름, M), w = d.w, 천 = Math.max(2.4, d.h + 0.05);
+      // 정해진 크기로 그리는 새 모양: 중문·현관문·냉장고장 (quote_shape3d_more.js). 냉장고장은 고른 옆면 선반도 붙인다
+      const 더 = root.Shape3DMore && root.Shape3DMore.찾기(o.문짝);
+      if (더 && (o.종류 === '문' ? 더.분류 === '중문' || 더.분류 === '현관문' : o.종류 === '장' && 더.분류 === '냉장고장')) {
+        const d = root.Shape3DMore.만들기(더.분류, 더.번, M), 천 = Math.max(2.4, d.h + 0.05);
+        let w = d.w, x0 = 0;
+        const 끝 = o.안깊이 + 0.03, 옆 = (이름) => root.Shape3D.sideUnit(Object.assign({}, o, { 폭: 끝, 깊이: d.d }), 이름, M), 칸있나 = (이름) => 이름 === '사진' || 이름 === '선반';
         G.add(d.group);
+        if (o.종류 === '장') {
+          if (칸있나(o.왼옆면)) { const g = 옆(o.왼옆면); g.scale.x = -1; G.add(g); x0 = -끝; }
+          if (칸있나(o.옆면)) { const g = 옆(o.옆면); g.position.x = w; G.add(g); w += 끝; }
+        }
         if (d.벽 === '구멍') G.add(B(-2.4, 0, -0.13, 2.4 - d.틀, 천, 0.13, wall), B(w + d.틀, 0, -0.13, 2.4 - d.틀, 천, 0.13, wall), B(-d.틀, d.h, -0.13, w + 2 * d.틀, 천 - d.h, 0.13, wall),
           B(-2.4, 0, -2.6, w + 4.8, 천, 0.05, wall), B(-3, -0.05, -2.6, w + 6, 0.05, 7, floor), B(-2.4, 0, 0, 2.4 - d.틀, 0.07, 0.012, skirt), B(w + d.틀, 0, 0, 2.4 - d.틀, 0.07, 0.012, skirt));
-        else G.add(B(-1.6, 0, -d.d - 0.1, w + 3.2, 천, 0.1, wall), B(-2.6, -0.05, -d.d - 0.1, w + 5.2, 0.05, d.d + 3.4 + (d.앞 || 0), floor));
-        if (d.왼벽) G.add(B(-0.1, 0, -d.d, 0.1, 천, d.d + d.왼벽, wall));
+        else G.add(B(x0 - 1.6, 0, -d.d - 0.1, w - x0 + 3.2, 천, 0.1, wall), B(x0 - 2.6, -0.05, -d.d - 0.1, w - x0 + 5.2, 0.05, d.d + 3.4, floor));
         if (d.벽 === '구석') G.add(B(-0.1, 0, -d.d, 0.1, 천, d.d, wall));
-        G.position.x = -w / 2;
+        G.position.x = -(w + x0) / 2;
         sc.add(G);
-        크기 = { W: w + 0.15, D: d.벽 === '구멍' ? 0.1 : d.d, H: d.h, y0: 0, 쪽: 1, 각: d.벽 === '구석' ? 0.75 : 0.45 };
-        if (d.벽 === '주방') {   // 앞으로 나온 아일랜드까지 재고, 조금 위에서 내려다본다
-          Object.assign(크기, { 앞: d.앞, 앞높이: 1.15, 위: 1.5, 각: 0.6, 볼곳: [d.볼곳[0] - w / 2, d.볼곳[1], d.볼곳[2]] });
-          sun.position.set(2.2, 3, d.앞 + 3.6);
-          sun.target.position.set(0, 0.9, d.앞 / 2);
-        }
+        크기 = { W: w - x0 + 0.15, D: d.벽 === '구멍' ? 0.1 : d.d, H: d.h, y0: 0, 쪽: o.종류 === '장' && 쪽 < 0 ? -1 : 1, 각: d.벽 === '구석' ? 0.75 : 0.45 };
         return;
       }
       if (o.종류 === '문') {
@@ -211,9 +213,8 @@
     function 시점(이름) {
       const b = 크기, a = cam.aspect, tan = Math.tan(cam.fov * Math.PI / 360);
       if (이름 === '가까이') {
-        const t = new T.Vector3(b.벽가운데 || 0, Math.max(b.y0 + 0.35, Math.min(1.2, (b.y0 + b.H) / 2)), 0), r = b.볼곳 ? 2.3 : 1.75, 각 = b.볼곳 ? b.각 : 0.4;
-        if (b.볼곳) t.set(...b.볼곳);
-        cam.position.set(t.x + Math.sin(각) * r * b.쪽, t.y + (b.볼곳 ? 0.8 : 0.25), t.z + Math.cos(각) * r);
+        const t = new T.Vector3(b.벽가운데 || 0, Math.max(b.y0 + 0.35, Math.min(1.2, (b.y0 + b.H) / 2)), 0), r = 1.75;
+        cam.position.set(t.x + Math.sin(0.4) * r * b.쪽, t.y + 0.25, Math.cos(0.4) * r);
         cam.lookAt(t);
         cam.updateMatrixWorld();
         return { t: t, 거리: r };
@@ -227,7 +228,7 @@
       };
       // 장의 여덟 모서리가 화면 안에 다 들어올 때까지 조금씩 물러난다
       const 들어옴 = () => [-1, 1].every((x) => [b.y0, b.H].every((y) => [b.앞 || 0, -b.D].every((z) => {
-        const p = new T.Vector3(x * b.W / 2, b.앞높이 && y === b.H && z > 0 ? b.앞높이 : y, z).project(cam);
+        const p = new T.Vector3(x * b.W / 2, y, z).project(cam);
         return Math.abs(p.x) < 0.96 && Math.abs(p.y) < 0.96 && p.z < 1;
       })));
       let 거리 = (b.H - b.y0 + 0.1) / 2 / tan * Math.max(1, 0.8 / a);
