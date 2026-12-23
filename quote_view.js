@@ -69,7 +69,7 @@ function 줄다시그리기(i) {
   const MDF칸 = document.querySelector('.v-mdf[data-i="' + i + '"]');
   if (MDF칸) MDF칸.hidden = !!모양선택[i];
   const 옆면돈 = document.querySelector('.v-side[data-i="' + i + '"] .v-sideamt');
-  if (옆면돈) 옆면돈.textContent = 옆면금액글(l);
+  if (옆면돈) { 옆면돈.textContent = 옆면금액글(l); 옆면돈.previousElementSibling.textContent = QuoteSide.근거글(l.옆면); }
   const 쪼갬 = document.querySelector('.v-split[data-i="' + i + '"]');
   if (쪼갬) { 쪼갬.innerHTML = 쪼갬글(l); 쪼갬.hidden = !쪼갬.innerHTML; }
   const 설명 = document.querySelector('.v-desc[data-i="' + i + '"]');
@@ -113,7 +113,10 @@ const 모양선택 = {};
 // 고객이 고른 모양 비를 곱한 줄 (고르지 않았으면 그대로)
 function 모양곱(l, i, 모양) {
   const m = 모양 !== undefined ? 모양 : 모양선택[i];
-  return QuoteShapes.비곱한줄(l, QuoteShapes.금액비(DATA.라인들[i], m));
+  const 원 = DATA.라인들[i];
+  if (!m || m === 원.모양) return l;
+  const 새 = (원.모양들 || []).find((x) => x.이름 === m);
+  return QuoteShapes.비곱한줄(새 ? QuoteSide.문배율바꾼줄(l, QuoteSide.식탁문배율(m, 새.배율)) : l, QuoteShapes.금액비(원, m));
 }
 
 // 고객이 종류를 바꿨으면 그 종류의 이름·금액·설명을 덮어쓴 줄
@@ -868,7 +871,7 @@ function 금액다시쓰기() {
   });
   document.querySelectorAll('.v-shapeb').forEach((b) => {
     const i = +b.dataset.i;
-    b.querySelector('small').textContent = won(줄금액(QuoteShapes.비곱한줄(종류만줄(i), QuoteShapes.금액비(DATA.라인들[i], b.dataset.m))));
+    b.querySelector('small').textContent = won(줄금액(모양곱(종류만줄(i), i, b.dataset.m)));
   });
   document.querySelectorAll('.v-part').forEach((lab) => {
     const c = lab.querySelector('.v-partc'), l = DATA.라인들[+c.dataset.i];
