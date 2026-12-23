@@ -1770,9 +1770,14 @@
 
       // 글자로 훑기. 브랜드를 뗀 나머지로 본다 — '영림 PS010' 도 되게.
       var 낮 = (쪼갬.나머지 || 글자).toLowerCase();
+      var 낮열쇠 = 맞춰보기(쪼갬.나머지 || 글자);
       var 다맞은것 = 후보.filter(function (p) {
-        return (p.코드 && p.코드.toLowerCase().indexOf(낮) >= 0) ||
-               (p.색상명 && p.색상명.toLowerCase().indexOf(낮) >= 0);
+        if (p.코드 && p.코드.toLowerCase().indexOf(낮) >= 0) return true;
+        if (낮열쇠) {
+          var 열쇠 = 코드열쇠들(p);
+          for (var i = 0; i < 열쇠.length; i++) if (열쇠[i].indexOf(낮열쇠) >= 0) return true;
+        }
+        return !!(p.색상명 && p.색상명.toLowerCase().indexOf(낮) >= 0);
       });
       var 목 = 자르기(다맞은것.slice());
 
@@ -1883,6 +1888,15 @@
       b.appendChild(img);
     }
 
+    // 제조사 목록에서 내려간 제품은 표를 단다. 숨기지는 않는다 -
+    // 재고가 남아 있거나 기존 시공분을 맞춰야 할 때 그걸 찾아야 하기 때문이다.
+    if (p.판매상태) {
+      var 표 = document.createElement('span');
+      표.className = '단종표';
+      표.textContent = p.판매상태;
+      b.appendChild(표);
+    }
+
     var 몸 = document.createElement('div');
     몸.className = '몸';
     몸.innerHTML =
@@ -1969,6 +1983,31 @@
   // 대소문자·공백·기호를 걷어내고 비교한다. 'ZX145(XP105)' 같은 값이 섞여 있다.
   function 맞춰보기(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 
+  /* 한 제품이 여러 이름으로 불린다. 코드 그대로만 훑으면 못 찾는 것이 있다.
+
+     삼성은 우리 DB 에 'SG/SF 315' 로 들어와 있다 - 일반(SG)과 방염(SF)을 한 줄에 묶어
+     적은 것이다. 그런데 2026-11 에 새로 만든 삼성 사이트는 'SG 315' 로만 적고,
+     업자들도 그렇게 부른다. 'SG 325' 를 쳐도 안 나오면 없는 제품인 줄 안다.
+     빗금 앞뒤를 각각 떼어 둘 다 열쇠로 둔다.
+
+     띄어쓰기·빗금을 뗀 'SG315' 로 치는 사람도 있어서, 열쇠는 영문·숫자만 남겨 둔다.
+
+     제품마다 한 번만 만들어 제품 객체에 달아 둔다. 글자 하나 칠 때마다 2,205건을
+     훑으므로 매번 정규식을 돌리면 느리다. */
+  function 코드열쇠들(p) {
+    if (p.__코드열쇠) return p.__코드열쇠;
+    var 목 = [];
+    var 넣기 = function (v) {
+      var k = 맞춰보기(v);
+      if (k && 목.indexOf(k) < 0) 목.push(k);
+    };
+    넣기(p.코드);
+    var m = String(p.코드 || '').match(/^([A-Za-z]+)\/([A-Za-z]+)(.*)$/);
+    if (m) { 넣기(m[1] + m[3]); 넣기(m[2] + m[3]); }
+    p.__코드열쇠 = 목;
+    return 목;
+  }
+
   // 코드미확인 14건은 코드 자리에 제품명이 들어 있다. 그걸 코드처럼 보여주면 안 된다.
   function 제목(p) { return p.코드미확인 ? (p.색상명 || p.코드) : p.코드; }
   var 제목표시 = 제목;
@@ -2019,6 +2058,15 @@
     el.appendChild(단);
 
     // 사용자가 알아야 할 한계를 숨기지 않는다.
+    if (p.판매상태 === '단종확정') {
+      el.appendChild(주의만들기(
+        '제조사가 단종을 확인한 제품입니다. 새로 주문할 수 없습니다. ' +
+        '기존 시공분을 맞추실 때 참고용으로만 보세요.'));
+    } else if (p.판매상태) {
+      el.appendChild(주의만들기(
+        '제조사 제품 목록에서 내려간 제품입니다. ' +
+        '단종일 수도 있고 재고만 남겨둔 것일 수도 있으니 주문 전에 대리점에 확인하세요.'));
+    }
     if (p.코드미확인) {
       el.appendChild(주의만들기(
         '제조사가 아직 제품 코드를 공개하지 않은 신제품입니다. ' +
