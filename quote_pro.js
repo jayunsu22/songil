@@ -669,7 +669,7 @@ function buildItem(item, 구역) {
   }
   // 🚪 문은 그림 12가지에서 고른다 (12/13 사장님: 사진은 각도가 달라 그림이 정확). 고르면 숨긴 모양칸을 바꿔 아래 change 가 그대로 돈다
   let 모양그림 = null;
-  // 12/22 가구(문짝 × 손잡이)·싱크대·화장대·샤시도 그림으로
+  // 12/22 가구·싱크대·화장대·샤시도 그림으로
   if (QuoteShapes.그림분류(모양분류) && window.ShapePick) {
     모양칸.hidden = true;
     모양그림 = document.createElement('button');
@@ -678,9 +678,9 @@ function buildItem(item, 구역) {
     모양그림.addEventListener('click', () => {
       const s = state.선택[item.체크_ID];
       if (!s) return;
-      ShapePick.열기({ 분류: 모양분류, 품목명: item.표시_품목명, 모양: s.모양, mdf: s.MDF, 손잡이: s.손잡이, 고름: (m, x) => {
+      ShapePick.열기({ 분류: 모양분류, 품목명: item.표시_품목명, 모양: s.모양, mdf: s.MDF, 고름: (m, x) => {
         if (x.mdf) s.MDF = true; else delete s.MDF;
-        if (x.손잡이) s.손잡이 = x.손잡이; else delete s.손잡이;
+        delete s.손잡이;   // 손잡이는 이제 고르지 않는다 (12/23 사장님). 전에 고른 줄은 모양을 다시 고를 때 빠진다
         모양칸.value = m;
         모양칸.dispatchEvent(new Event('change'));
       } });
@@ -903,8 +903,8 @@ function 옆면고르기(item, 구역, row, 평형별) {
   const s = state.선택[item.체크_ID];
   if (!s) return;
   const 분 = QuoteShapes.분류(item.표시_품목명);
-  // 창에서 문짝·손잡이를 바꿨으면 그 배율로 (안 바꿨으면 손으로 고친 난이도 그대로)
-  const 문칸 = (문) => (문 ? { 모양: 문.모양, 손잡이: 문.손잡이, 난이도: QuoteShapes.배율(분, 문.모양, 문.손잡이) } : {});
+  // 창에서 문짝을 바꿨으면 그 배율로 (안 바꿨으면 손으로 고친 난이도 그대로)
+  const 문칸 = (문) => (문 ? { 모양: 문.모양, 손잡이: undefined, 난이도: QuoteShapes.배율(분, 문.모양) } : {});
   QuoteSidePick.열기({
     품목명: item.표시_품목명, 종류: QuoteSide.종류(item.표시_품목명, item.단위), 폭: s.수량, 최대폭: item.최대수량, 폭고정: 평형별, 옆면: s.옆면,
     분류: 분, 모양: s.모양, 손잡이: s.손잡이,
@@ -917,14 +917,14 @@ function 옆면고르기(item, 구역, row, 평형별) {
     },
     고름: (폭, 옆면, 문) => {
       // 창에 보이던 민자 그대로 [이대로 넣기] 하면 민자를 고른 것 (손으로 고친 난이도·고정 금액이 있으면 안 건드린다)
-      if (!문 && !s.모양 && !s.고정 && (s.난이도 || 1) === 1) 문 = { 모양: '민자', 손잡이: '' };
+      if (!문 && !s.모양 && !s.고정 && (s.난이도 || 1) === 1) 문 = { 모양: '민자' };
       if (!문 && 폭 === s.수량 && !옆면 && !s.옆면) return;   // 바뀐 게 없으면 고정 금액을 풀지 않는다
       delete s.고정;
       s.수량 = 폭;
       if (옆면) s.옆면 = QuoteSide.고른값(옆면);
       else delete s.옆면;
       if (문) {   // '모양 고르기' 에서 고른 것과 똑같이 (난이도, 같은 분류에 깔기까지)
-        if (문.손잡이) s.손잡이 = 문.손잡이; else delete s.손잡이;
+        delete s.손잡이;
         row.shape.value = 문.모양;
         row.shape.dispatchEvent(new Event('change'));
       }

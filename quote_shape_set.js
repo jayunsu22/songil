@@ -1,8 +1,8 @@
-/* ⚙ 모양 순서 · 배율 설정 (2026-12-23 사장님). 가구 문짝 모양과 손잡이의 순서를 끌어서 바꾸고 배율을 1.0~3.0 으로 고친다.
+/* ⚙ 모양 순서 · 배율 설정 (2026-12-23 사장님). 가구 문짝 모양의 순서를 끌어서 바꾸고 배율을 1.0~3.0 으로 고친다.
    3D 고르기 창(quote_side_pick.js)·모양 고르기 창(quote_shape_pick.js)의 [순서 · 배율] 에서 연다.
    [저장] 을 눌러야 바뀐다. 서버의 '고르기 숨김' 한 줄에 숨김과 같이 저장되고(ShapePick.설정저장), 이미 낸 견적서는 그대로다.
    저장되면 document 에 'shape-setting' 을 알린다 (detail.전 = 바꾸기 전 설정) - 방문견적이 고른 품목 난이도를 새 배율로 맞춘다.
-   ShapeSet.열기({ 탭: '가구' | '손잡이', 닫음: (바뀜) => {} }) */
+   ShapeSet.열기({ 닫음: (바뀜) => {} }) */
 (function () {
   const Q = window.QuoteShapes;
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,9 +18,6 @@
 .sst-x{min-width:48px;min-height:48px;border:0;background:none;font-size:22px}
 .sst-body{flex:1;min-height:0;overflow:auto;padding:12px 14px 20px}
 .sst-body>p{margin:0 0 12px;font-size:14px;line-height:1.5;color:#4b5563}
-.sst-tabs{display:flex;gap:6px;margin-bottom:10px}
-.sst-tabs button{flex:1;min-height:46px;border:1px solid #d0d4da;border-radius:10px;background:#fff;font-size:15px;font-weight:700}
-.sst-tabs button[aria-pressed=true]{border:2px solid #2563eb;background:#eff4ff;color:#1e40af}
 .sst-rows{display:grid;gap:6px}
 .sst-row{position:relative;border:1px solid #dfe2e7;border-radius:12px;background:#fff}
 .sst-row.drag{z-index:3;border-color:#2563eb;box-shadow:0 8px 24px rgba(0,0,0,.22)}
@@ -55,11 +52,11 @@
   function 열기(o) {
     스타일();
     o = o || {};
-    let 탭 = o.탭 === '손잡이' ? '손잡이' : '가구', 열린 = '', 고침 = false, 닫을까 = false, 저장함 = false, 잡 = null, 일 = false;
-    const 목록 = { 가구: [], 손잡이: [] };   // 저장 전에 고치는 사본 [{ 이름, 배율, 처음, 숨김 }]
-    const 원 = (k) => (k === '가구' ? Q.모양들('가구') : Q.손잡이들());
-    const 사본 = () => ['가구', '손잡이'].forEach((k) => {
-      목록[k] = 원(k).map((m) => ({ 이름: m.이름, 배율: m.배율, 처음: Q.처음배율(k, m.이름), 숨김: Q.숨겼나(k, m.이름) }));
+    const 탭 = '가구';   // 손잡이는 고르지 않게 돼서 문짝만 (12/23 사장님). 서버에 저장된 손잡이 설정은 안 건드린다
+    let 열린 = '', 고침 = false, 닫을까 = false, 저장함 = false, 잡 = null, 일 = false;
+    const 목록 = { 가구: [] };   // 저장 전에 고치는 사본 [{ 이름, 배율, 처음, 숨김 }]
+    const 사본 = () => [탭].forEach((k) => {
+      목록[k] = Q.모양들(k).map((m) => ({ 이름: m.이름, 배율: m.배율, 처음: Q.처음배율(k, m.이름), 숨김: Q.숨겼나(k, m.이름) }));
     });
     사본();
 
@@ -67,7 +64,7 @@
     dim.className = 'sst';
     dim.innerHTML = '<div class="sst-in" role="dialog" aria-label="모양 순서와 배율"><div class="sst-top"><b>모양 순서와 배율</b><button type="button" class="sst-x" aria-label="닫기">✕</button></div>' +
       '<div class="sst-body"><p>왼쪽 줄 세 개를 잡고 위아래로 끌면 순서가 바뀌어요. 파란 숫자를 누르면 배율을 고쳐요. 이미 보낸 견적서 금액은 그대로예요.</p>' +
-      '<div class="sst-tabs"></div><div class="sst-rows"></div></div>' +
+      '<div class="sst-rows"></div></div>' +
       '<div class="sst-foot"><p class="sst-msg" role="status"></p><div><button type="button" class="undo">처음 값으로</button><button type="button" class="ok">저장</button></div></div></div>';
     document.body.appendChild(dim);
     const $ = (q) => dim.querySelector(q), 몸 = $('.sst-body'), 줄칸 = $('.sst-rows');
@@ -75,11 +72,10 @@
     const 줄 = (n) => [...줄칸.children].find((r) => r.dataset.n === n);
 
     function 그리기() {
-      $('.sst-tabs').innerHTML = [['가구', '문짝 모양'], ['손잡이', '손잡이']].map((t) => '<button type="button" data-t="' + t[0] + '" aria-pressed="' + (t[0] === 탭) + '">' + t[1] + '</button>').join('');
       줄칸.innerHTML = 목록[탭].map((m) => {
-        const n = esc(m.이름), 기준 = 탭 === '가구' && m.이름 === '민자', 폄 = !기준 && 열린 === m.이름;
+        const n = esc(m.이름), 기준 = m.이름 === '민자', 폄 = !기준 && 열린 === m.이름;
         return '<div class="sst-row" data-n="' + n + '"><div><button type="button" class="sst-grip" aria-label="' + n + ' 순서 옮기기 (위아래 화살표)"><i></i></button>' +
-          (탭 === '가구' ? Q.그림('가구', m.이름, { w: 32, h: 48 }) : Q.손잡이그림(m.이름, 32, 48)) + '<b>' + n + (m.숨김 ? '<small>숨긴 모양</small>' : '') + '</b>' +
+          Q.그림('가구', m.이름, { w: 32, h: 48 }) + '<b>' + n + (m.숨김 ? '<small>숨긴 모양</small>' : '') + '</b>' +
           (기준 ? '<span class="sst-fix"><strong>×1.0</strong><br>기준</span>'
             : '<button type="button" class="sst-mul" aria-expanded="' + 폄 + '" aria-label="' + n + ' 배율 고치기">' + 배율글(m.배율) + '</button>') + '</div>' +
           (폄 ? '<div class="sst-adj"><button type="button" data-d="-1" aria-label="0.1 내리기">−</button><input type="range" min="1" max="3" step="0.1" value="' + m.배율 + '" aria-label="' + n + ' 배율"><button type="button" data-d="1" aria-label="0.1 올리기">＋</button></div>' : '') + '</div>';
@@ -116,7 +112,7 @@
 
     async function 저장() {
       const 전 = Q.숨김목록(), 새 = Q.숨김목록();
-      ['가구', '손잡이'].forEach((k) => {
+      [탭].forEach((k) => {
         새.순서[k] = 목록[k].map((m) => m.이름);
         새.배율[k] = {};
         목록[k].forEach((m) => { if (m.배율 !== m.처음) 새.배율[k][m.이름] = m.배율; });
@@ -134,15 +130,14 @@
     dim.addEventListener('click', (e) => {
       if (e.target === dim || e.target.closest('.sst-x')) { 닫기(); return; }
       if (일) return;
-      const t = e.target.closest('[data-t]'), r = e.target.closest('.sst-row');
-      if (t) { 탭 = t.dataset.t; 열린 = ''; 그리기(); return; }
+      const r = e.target.closest('.sst-row');
       if (e.target.closest('.ok')) { 저장(); return; }
       if (e.target.closest('.undo')) {
         목록[탭].forEach((m) => { m.배율 = m.처음; });
         const 처음순서 = Q.처음순서(탭);
         목록[탭].sort((a, b) => 처음순서.indexOf(a.이름) - 처음순서.indexOf(b.이름));
         열린 = ''; 그리기(); 고쳤다();
-        말((탭 === '가구' ? '문짝 모양' : '손잡이') + '을 처음 순서와 배율로 돌렸어요. 저장을 눌러야 바뀌어요.');
+        말('문짝 모양을 처음 순서와 배율로 돌렸어요. 저장을 눌러야 바뀌어요.');
         return;
       }
       if (!r) return;

@@ -767,7 +767,7 @@ function 요청줄카드(줄) {
     });
     row2.appendChild(ms);
     // 🚪 문은 그림 12가지에서 고른다 (12/13). 고르면 숨긴 ms 를 바꿔 위 change 가 그대로 돈다 (판넬문은 MDF 막기도)
-    // 12/22 가구(문짝 × 손잡이)·샤시도 그림으로
+    // 12/22 가구·샤시도 그림으로
     if (QuoteShapes.그림분류(분) && window.ShapePick) {
       ms.hidden = true;
       if (줄.모양) ms.value = QuoteShapes.지금이름(분, 줄.모양);
@@ -775,10 +775,10 @@ function 요청줄카드(줄) {
       pb.type = 'button';
       pb.className = 'spk-btn' + (줄.모양 ? '' : ' empty');
       pb.innerHTML = ShapePick.버튼글(분, 줄.모양, 줄.MDF, 줄.손잡이);
-      pb.addEventListener('click', () => ShapePick.열기({ 분류: 분, 품목명: 줄.품목명, 모양: 줄.모양, mdf: 줄.MDF, 손잡이: 줄.손잡이, 고름: (m, x) => {
+      pb.addEventListener('click', () => ShapePick.열기({ 분류: 분, 품목명: 줄.품목명, 모양: 줄.모양, mdf: 줄.MDF, 고름: (m, x) => {
         const mdf = x.mdf;
         줄.MDF = mdf || undefined;
-        줄.손잡이 = x.손잡이 || undefined;
+        줄.손잡이 = undefined;   // 손잡이는 이제 고르지 않는다 (12/23)
         if (mdf) 요청줄들().forEach((x) => { if (x !== 줄 && !x.직접 && !x.모양 && QuoteShapes.분류(x.품목명) === 분) x.MDF = true; });
         ms.value = m;
         ms.dispatchEvent(new Event('change'));

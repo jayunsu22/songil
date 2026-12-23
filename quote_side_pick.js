@@ -2,10 +2,11 @@
    위에 3D 그림(아래로 내리면 같이 올라간다, 12/23 사장님), 아래에서 앞면 폭(1~5m, 옆으로 미는 눈금)·보이는 옆면·거울 칸·문짝 수를 고른다. 금액 규칙은 quote_side.js.
    QuoteSidePick.버튼그리기(버튼, { 품목명, 폭, 분류, 모양, 손잡이, 난이도, 옆면, 더한금액, 종류 }) = 품목 칸의 작은 3D 그림 + 요약 버튼
      (12/23 사장님: 길이·모양·난이도 칸이 이 창과 겹쳐서 품목 칸에는 이 버튼 하나만 둔다)
-   문짝 모양 × 손잡이도 이 창에서 고른다 (12/23 사장님) - 모양·배율은 quote_shapes.js 한 곳, '모양 고르기' 와 같은 값.
+   문짝 모양도 이 창에서 고른다 (12/23 사장님) - 모양·배율은 quote_shapes.js 한 곳, '모양 고르기' 와 같은 값.
+   손잡이는 견적에 큰 영향이 없어 고르지 않는다 (12/23 사장님). 전에 고른 줄은 문짝을 다시 고를 때까지 금액 그대로 둔다.
    QuoteSidePick.열기({ 품목명, 종류, 폭, 최대폭, 폭고정, 분류, 모양, 손잡이, 옆면,
      금액: (폭, 옆면, 문) => { 앞면, 옆면 }, 고름: (폭, 옆면 | null, 문) => {} })
-     문 = { 모양, 손잡이 }, 창에서 바꾸지 않았으면 null */
+     문 = { 모양 }, 창에서 바꾸지 않았으면 null */
 (function () {
   const S = window.QuoteSide, Q = window.QuoteShapes;
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -81,7 +82,6 @@
   function 버튼글(o, 이름) {
     const 배율 = 이름 ? Q.배율(o.분류, 이름, o.손잡이) : 1;
     const 줄 = ['<b>' + o.폭 + 'm' + (이름 ? ' · ' + esc(이름) : '') + (배율 !== 1 ? ' <small>×' + Q.배율글(배율) + '</small>' : '') + '</b>'];
-    if (이름 && o.손잡이) 줄.push(esc(o.손잡이));
     if ((o.난이도 || 1) !== 배율) 줄.push('난이도 ' + o.난이도 + '로 고쳐 둠');
     // 좁은 칸이라 앞말은 줄인다
     const 글 = S.글들(o.옆면).map((t) => esc(t.replace(/^(싱크대 모양|함께 있는 장): /, '').replace('옆면: ', '옆면 ').replace(/ \+ /g, '+')));
@@ -116,12 +116,11 @@
       if (보임) 보임.observe(b);
     }
     b.lastChild.innerHTML = 버튼글(o, 이름);
-    const 키 = JSON.stringify({ 종류: o.종류, 폭: o.폭, 문짝: 이름 || '민자', 손잡이: o.손잡이 || '', 문짝설계: Q.새모양설계(o.분류, 이름 || '민자'),
-      손잡이설계: o.손잡이 ? Q.손잡이설계(o.손잡이) : null, 옆면: o.옆면 || { 문수: S.기본문수(o.폭, o.종류) } });
+    const 키 = JSON.stringify({ 종류: o.종류, 폭: o.폭, 문짝: 이름 || '민자', 문짝설계: Q.새모양설계(o.분류, 이름 || '민자'), 옆면: o.옆면 || { 문수: S.기본문수(o.폭, o.종류) } });
     if (b._키 === 키) return;
     b._키 = 키;
     // 3D 그림이 이미 있으면 새 그림이 올 때까지 그대로 둔다 (깜빡이지 않게)
-    if (!b.firstChild.querySelector('img')) b.firstChild.innerHTML = Q.그림(o.분류, 이름 || '민자', { w: 44, h: 72, 손잡이: o.손잡이 });
+    if (!b.firstChild.querySelector('img')) b.firstChild.innerHTML = Q.그림(o.분류, 이름 || '민자', { w: 44, h: 72 });
     if (b._보임) 찍기(b);
   }
 
@@ -135,10 +134,10 @@
       거울칸: 처음.거울칸 || '없음', 거울자리: 처음.거울자리 || 0, 문수: 처음.문수 || 0,
       배치: 처음.배치 || '일자', 꺾1: 처음.꺾1 || 0, 꺾2: 처음.꺾2 || 0, 뒤집기: !!처음.뒤집기,
       식탁: 처음.식탁 || '없음', 식탁폭: 처음.식탁폭 || 1.5, 냉장고장: !!처음.냉장고장, 키큰장: !!처음.키큰장,
-      문짝: Q.지금이름(o.분류, o.모양 || '') || '민자', 손잡이: o.손잡이 || '',
+      문짝: Q.지금이름(o.분류, o.모양 || '') || '민자',
     };
     let 문바뀜 = false;
-    const 고른문 = () => (문바뀜 ? { 모양: st.문짝, 손잡이: st.문짝 === '오픈 선반' ? '' : st.손잡이 } : null);
+    const 고른문 = () => (문바뀜 ? { 모양: st.문짝 } : null);
     const 낱말 = 장인가 ? '옆면' : '모양';
     // 싱크대는 꺾인 쪽까지 더한 길이라 10m 까지 (장은 5m)
     const 폭목록 = (장인가 ? S.폭들 : Array.from({ length: 19 }, (_, i) => 1 + i / 2)).filter((v) => v <= (o.최대폭 || 5));
@@ -146,7 +145,7 @@
     폭목록.sort((a, b) => a - b);
     const 지금 = () => S.정리(st, st.폭, 종류);
     const 문수 = () => (지금() || {}).문수 || Math.min(S.최대문수(st.폭, st), S.기본문수(st.폭, 종류));
-    const 장 = () => ({ 종류: 종류, 폭: st.폭, 문짝: st.문짝, 손잡이: st.손잡이, 문짝설계: Q.새모양설계(o.분류, st.문짝), 손잡이설계: st.손잡이 ? Q.손잡이설계(st.손잡이) : null, 옆면: 지금() || { 문수: 문수() } });
+    const 장 = () => ({ 종류: 종류, 폭: st.폭, 문짝: st.문짝, 문짝설계: Q.새모양설계(o.분류, st.문짝), 옆면: 지금() || { 문수: 문수() } });
 
     const dim = document.createElement('div');
     dim.className = 'qsd-dim';
@@ -162,16 +161,13 @@
     const 단추 = (k, v, 글, 켬) => '<button type="button" data-k="' + k + '" data-v="' + esc(v) + '" aria-pressed="' + !!켬 + '">' + esc(글) + '</button>';
     const 고르기 = (k, 제목, 표) => '<div class="qsd-h">' + 제목 + '</div><div class="qsd-g">' + 표.map((t) => 단추(k, t.이름, t.글, st[k] === t.이름)).join('') + '</div>';
     const 길이눈금 = (k, 제목, 표, 값) => '<div class="qsd-h">' + 제목 + '<output>' + 값 + 'm</output></div><div class="qsd-rail" role="group" data-rail="' + k + '" aria-label="' + 제목 + '">' + 표.map((v) => 단추(k, v, v + 'm', 값 === v)).join('') + '</div>';
-    // 문짝 모양 × 손잡이. 숨긴 모양은 빼되 지금 고른 것은 보인다
+    // 문짝 모양. 숨긴 모양은 빼되 지금 고른 것은 보인다. 전에 손잡이까지 고른 줄은 바꾸기 전까지 그 배율
     function 문짝칸() {
-      const 카드 = (k, m, 그림) => '<button type="button" data-k="' + k + '" data-v="' + esc(m.이름) + '" aria-pressed="' + (st[k] === m.이름) + '">' + 그림 + '<span>' + esc(m.이름) + '</span><small>×' + Q.배율글(m.배율) + '</small></button>';
-      const 줄 = (k, 분류, 표, 그림) => '<div class="qsd-strip" role="group" data-rail="' + k + '" aria-label="' + (k === '문짝' ? '문짝 모양' : '손잡이') + '">' +
-        표.filter((m) => m.이름 === st[k] || !Q.숨겼나(분류, m.이름)).map((m) => 카드(k, m, 그림(m.이름))).join('') +
-        '<a href="shape_new.html?kind=' + encodeURIComponent(k === '문짝' ? '가구' : '손잡이') + '&item=' + encodeURIComponent(o.품목명) + '" target="_blank" rel="noopener">＋ 새 ' + (k === '문짝' ? '문짝' : '손잡이') + '<br>사진으로</a></div>';
-      const 손 = st.문짝 === '오픈 선반' ? '' : st.손잡이;
-      return '<div class="qsd-h">문짝 모양<small>' + esc(st.문짝 + (손 ? ' + ' + 손 : '')) + ' ×' + Q.배율(o.분류, st.문짝, 손) + '</small></div>' +
-        줄('문짝', o.분류, Q.모양들(o.분류).filter((m) => m.이름 === st.문짝 || Q.품목에맞나(m, o.품목명)), (n) => Q.그림(o.분류, n, { w: 44, h: 66 })) +
-        (st.문짝 === '오픈 선반' ? '' : '<div class="qsd-h">손잡이</div>' + 줄('손잡이', '손잡이', Q.손잡이들(), (n) => Q.손잡이그림(n, 44, 66)));
+      const 표 = Q.모양들(o.분류).filter((m) => m.이름 === st.문짝 || (Q.품목에맞나(m, o.품목명) && !Q.숨겼나(o.분류, m.이름)));
+      return '<div class="qsd-h">문짝 모양<small>' + esc(st.문짝) + ' ×' + Q.배율글(Q.배율(o.분류, st.문짝, 문바뀜 ? '' : o.손잡이)) + '</small></div>' +
+        '<div class="qsd-strip" role="group" data-rail="문짝" aria-label="문짝 모양">' + 표.map((m) => '<button type="button" data-k="문짝" data-v="' + esc(m.이름) + '" aria-pressed="' + (st.문짝 === m.이름) + '">' +
+          Q.그림(o.분류, m.이름, { w: 44, h: 66 }) + '<span>' + esc(m.이름) + '</span><small>×' + Q.배율글(m.배율) + '</small></button>').join('') +
+        '<a href="shape_new.html?kind=' + encodeURIComponent('가구') + '&item=' + encodeURIComponent(o.품목명) + '" target="_blank" rel="noopener">＋ 새 문짝<br>사진으로</a></div>';
     }
     // 싱크대: 배치 → 길이 → 식탁 → 큰 장. 길이를 나눠도 앞면 길이(금액)는 그대로다
     function 싱크칸() {
@@ -276,10 +272,9 @@
       if (!b) return;
       const k = b.dataset.k, v = b.dataset.v, 앞눈금 = {};
       dim.querySelectorAll('[data-rail]').forEach((r) => { 앞눈금[r.dataset.rail] = r.scrollLeft; });
-      const 전 = st[k], 켜기 = k === '뒤집기' || k === '냉장고장' || k === '키큰장';
+      const 켜기 = k === '뒤집기' || k === '냉장고장' || k === '키큰장';
       st[k] = 켜기 ? v === '1' : ['폭', '거울자리', '문수', '꺾1', '꺾2', '식탁폭'].indexOf(k) >= 0 ? Number(v) : v;
-      if (k === '손잡이' && 전 === v) st.손잡이 = '';   // 고른 손잡이를 한 번 더 누르면 뺀다
-      if (k === '문짝' || k === '손잡이') 문바뀜 = true;
+      if (k === '문짝') 문바뀜 = true;
       if (k === '배치') { st.꺾1 = 0; st.꺾2 = 0; st.문수 = 0; }   // 길이에 맞춰 다시 나눈다
       if (k === '폭' || k === '꺾1' || k === '꺾2') st.문수 = 0;   // 폭을 바꾸면 문짝 수는 폭에 맞춰 다시
       그리기();
