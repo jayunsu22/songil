@@ -30,6 +30,7 @@ const 필드 = {
   상세페이지URL:'fldpKqI6nsYJZ5pYt',
   특성:        'fldZcNNFq9jmw5eik',
   질감:        'fldWToao3Y7vbV6Bu',   // 손으로 채우는 칸. 비면 film_texture.json 의 규칙이 쓰인다.
+  판매상태:    'fldsXi4XCTSoyku3e',   // 판매중 / 단종의심 / 단종확정. 비면 판매중으로 본다.
 };
 
 // .env 를 읽는다. dotenv 를 쓰지 않는 이유는 이 저장소에 빌드 의존성을 늘리지 않기 위해서다.
@@ -100,6 +101,7 @@ function 정리(rec) {
     상세페이지URL: 값(필드.상세페이지URL),
     특성:     값(필드.특성),
     질감:     값(필드.질감),
+    판매상태: 값(필드.판매상태),
   };
 }
 
