@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 사장님 전용 화면 — 방문견적과 같은 암호 -->
+<script src="/pin-lock.js?v=20261006c" data-key="settleUnlocked"></script>
+<script src="/owner-key.js?v=20261223a"></script>
+<title>새 모양 추가 - 섬세한손길</title>
+<link rel="stylesheet" href="shape_new.css?v=20261223a">
+</head>
+<body>
+<header class="sn-h"><a href="quote_pro.html" class="sn-back" aria-label="방문견적으로">‹</a><b>＋ 새 모양 추가</b></header>
+
+<main>
+  <section class="sn-card">
+    <div class="sn-t"><span class="sn-n">1</span>어떤 품목인가요?</div>
+    <div class="sn-chips" id="kindChips">
+      <button type="button" data-k="문">문</button>
+      <button type="button" data-k="샤시">샤시</button>
+      <button type="button" data-k="가구">가구 문짝</button>
+    </div>
+    <div id="groupBox">
+      <div class="sn-s">고르기 창 어느 줄에 넣을까요?</div>
+      <div class="sn-chips" id="groupChips"></div>
+    </div>
+  </section>
+
+  <section class="sn-card">
+    <div class="sn-t"><span class="sn-n">2</span>현장 사진 넣기 → 그림이 만들어져요</div>
+    <label class="sn-photo-btn">📷 사진 찍기 · 고르기<input id="photoInput" type="file" accept="image/*" hidden></label>
+    <div class="sn-two">
+      <div class="sn-ph" id="photoBox"><span>사진</span></div>
+      <span class="sn-arrow">→</span>
+      <div class="sn-art" id="artBox"><span class="sn-ai" id="aiTag" hidden>AI가 그림</span><div id="art"></div></div>
+    </div>
+    <div class="sn-row2">
+      <button type="button" id="drawBtn" class="sn-main" disabled>🤖 AI로 그림 만들기</button>
+      <button type="button" id="blankBtn" class="sn-sub">직접 그리기</button>
+    </div>
+    <div class="sn-s" id="drawMsg">사진을 넣고 [AI로 그림 만들기]를 누르세요. 그림이 다르면 아래에서 고쳐요.</div>
+  </section>
+
+  <section class="sn-card" id="editCard" hidden>
+    <div class="sn-t"><span class="sn-n">3</span>그림 고치기</div>
+    <div id="editor"></div>
+  </section>
+
+  <section class="sn-card" id="infoCard" hidden>
+    <div class="sn-t"><span class="sn-n">4</span>이름 · 배율 · 품목설명</div>
+    <label class="sn-lab">이름<input id="nameInput" maxlength="20" placeholder="예: 블라인드 유리 + 루바"></label>
+    <label class="sn-lab">짧은 설명<input id="descInput" maxlength="24" placeholder="예: 위 블라인드 · 아래 루바"></label>
+    <div class="sn-line"><span>민자보다 시공 시간</span>
+      <span class="sn-step"><button type="button" data-r="-1">−</button><b id="rateVal">×1.0</b><button type="button" data-r="1">＋</button></span></div>
+    <div class="sn-lab">품목설명에 붙는 글 <small>(이 모양을 고르면 견적서 품목설명 끝에 붙어요)</small></div>
+    <div class="sn-chips sn-quick" id="quickChips">
+      <button type="button">유리 테두리 실리콘 작업 필요</button>
+      <button type="button">창살도 같이 작업</button>
+      <button type="button">문틀까지 같이 작업</button>
+      <button type="button">유리 부분은 필름 안 함</button>
+    </div>
+    <textarea id="workInput" rows="3" placeholder="한 줄에 하나씩 적어요"></textarea>
+  </section>
+
+  <button type="button" id="saveBtn" class="sn-save" hidden>이 모양 저장하기</button>
+
+  <section class="sn-card">
+    <div class="sn-t">지금까지 넣은 새 모양</div>
+    <div id="myList" class="sn-list"><div class="sn-s">불러오는 중…</div></div>
+  </section>
+</main>
+<div id="toast" class="sn-toast" hidden></div>
+
+<script src="quote_shape_art.js?v=20261222a"></script>
+<script src="quote_shape_design.js?v=20261223a"></script>
+<script src="quote_shapes.js?v=20261223a"></script>
+<script src="shape_new.js?v=20261223a"></script>
+</body>
+</html>

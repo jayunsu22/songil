@@ -3,10 +3,27 @@
    판넬문(사각 몰딩 판넬·6판 판넬)을 고르면 [판넬 그대로] / [MDF로 막고 시공] 을 고른다 - 금액은 같다.
    12/22 가구(문짝 × 손잡이)·샤시도 같은 창으로.
    ShapePick.버튼글(분류, 모양, mdf, 손잡이) = 고르기 버튼 안에 넣을 HTML
-   ShapePick.열기({ 분류, 모양, mdf, 손잡이, 고름: (모양 | '', { mdf, 손잡이 }) => {} }) = 아래에서 올라오는 고르기 창 */
+   ShapePick.열기({ 분류, 모양, mdf, 손잡이, 고름: (모양 | '', { mdf, 손잡이 }) => {} }) = 아래에서 올라오는 고르기 창
+   12/23 사장님이 '새 모양 추가'(shape_new.html)로 넣은 모양도 서버 목록(shape-list)에서 받아 같이 보인다 (폰에도 저장해 둠). */
 (function () {
   const Q = window.QuoteShapes;
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* 새 모양 목록: 폰에 저장해 둔 것을 먼저 넣고(바로 그림이 보이게), 서버 것으로 새로 고친다 */
+  const 새모양키 = 'quote_shapes_custom_v1';
+  const 목록주소 = 'https://primary-production-a6fa.up.railway.app/webhook/shape-list';
+  try { Q.새모양넣기(JSON.parse(localStorage.getItem(새모양키) || '[]')); } catch (e) { /* 처음 */ }
+  function 새모양받기() {
+    if (typeof fetch !== 'function') return Promise.resolve(0);
+    return fetch(목록주소).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (!j || !Array.isArray(j.모양들)) return 0;
+      try { localStorage.setItem(새모양키, JSON.stringify(j.모양들)); } catch (e) { /* 가득 참 */ }
+      return Q.새모양넣기(j.모양들);
+    }).catch(() => 0);
+  }
+  새모양받기();
+  // 새 모양 넣는 창(다른 탭)에서 돌아오면 다시 받는다
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') 새모양받기(); });
 
   const css = `
 .spk-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:2px 10px 2px 4px;border:1px solid #d0d4da;border-radius:10px;background:#fff;font:inherit;font-size:13px;color:#1c1e21;cursor:pointer}
@@ -37,6 +54,8 @@
 .spk-steps i{font-style:normal;color:#2563eb;font-weight:700;font-size:18px}
 .spk-mdf p{margin:0;font-size:12px;color:#374151}
 .spk-ok{min-height:52px;border:0;border-radius:12px;background:#2563eb;color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.spk-new{position:absolute;top:4px;right:4px;font-size:10px;font-weight:800;color:#fff;background:#7c3aed;border-radius:8px;padding:1px 6px}
+.spk-add{display:block;margin:4px 0 12px;padding:12px;border:1px dashed #7c3aed;border-radius:12px;color:#7c3aed;font-weight:700;text-align:center;text-decoration:none;font-size:14px}
 .spk-clear{min-height:44px;border:0;background:none;color:#6b7280;font:inherit;font-size:13px;cursor:pointer}
 `;
   let 붙임 = false;
@@ -81,7 +100,7 @@
 
   function 칸글(분류, m) {
     const 그림 = 분류 === '샤시' ? Q.그림('샤시', m.이름, { w: 120, h: 86 }) : Q.그림(분류, m.이름, { w: 44, h: 분류 === '문' ? 80 : 66 });
-    return '<button type="button" class="spk-it" data-m="' + esc(m.이름) + '">' + 그림 +
+    return '<button type="button" class="spk-it" style="position:relative" data-m="' + esc(m.이름) + '">' + (m.새 ? '<i class="spk-new">새</i>' : '') + 그림 +
       '<b>' + esc(m.이름) + '</b><span>' + esc(m.설명) + '</span><small>×' + Q.배율글(m.배율) + '</small></button>';
   }
 
@@ -112,6 +131,7 @@
         '<div class="spk-two"><button type="button" data-mdf="0">판넬 그대로<small>홈마다 필름</small></button>' +
         '<button type="button" data-mdf="1">MDF로 막고 시공<small>자재+작업 포함 · 같은 금액</small></button></div>' +
         '<div class="spk-stepbox"></div><p>' + esc(Q.MDF글) + '</p></div>' : '') +
+      '<a class="spk-add" href="shape_new.html?kind=' + encodeURIComponent(가구 ? '가구' : 분류) + '" target="_blank" rel="noopener">＋ 여기 없는 모양 새로 넣기 (사진으로)</a>' +
       '<button type="button" class="spk-ok">이 모양으로</button>' +
       '<button type="button" class="spk-clear">모양 지우기</button></div>';
     document.body.appendChild(dim);
@@ -156,5 +176,5 @@
     그리기();
   }
 
-  window.ShapePick = { 버튼글: 버튼글, 열기: 열기, 단계글: 단계글 };
+  window.ShapePick = { 버튼글: 버튼글, 열기: 열기, 단계글: 단계글, 새모양받기: 새모양받기 };
 })();

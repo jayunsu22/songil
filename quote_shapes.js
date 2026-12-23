@@ -214,6 +214,40 @@
     return Math.round(기본배율(분류이름, 모양) * 손잡이배율(분류이름, 손잡이) * 100) / 100;
   }
 
+  /* 12/23 새 모양 추가 (shape_new.html): 사장님이 현장 사진으로 만든 모양. 서버 '모양 목록'에서 받아 여기 넣으면
+     고르기 창·배율·그림 모두 기본 모양처럼 쓴다. 그림은 설계(칸·살 수)로 quote_shape_design.js 가 그린다.
+     m = { 이름, 분류: 문|샤시|가구, 묶음, 배율, 설명, 설계 } */
+  function 새모양넣기(목록) {
+    let n = 0;
+    (목록 || []).forEach(function (m) {
+      if (!m || !m.이름 || !m.설계) return;
+      const 분들 = m.분류 === '가구' ? 장분류 : (m.분류 === '문' || m.분류 === '샤시') ? [m.분류] : [];
+      분들.forEach(function (분) {
+        const 표 = 모양표[분];
+        const 있던 = 표.find(function (x) { return x.이름 === m.이름; });
+        if (있던 && !있던.새) return;   // 기본 모양 이름은 덮지 않는다
+        const 새것 = { 이름: String(m.이름), 배율: Number(m.배율) || 1, 설명: String(m.설명 || '새로 넣은 모양'),
+          묶음: m.분류 === '가구' ? undefined : (m.묶음 || (분 === '샤시' ? '새로 넣은 샤시' : '유리 없는 문')), 새: true, 설계: m.설계,
+          작업설명: (Array.isArray(m.작업설명) ? m.작업설명 : []).map(String).filter(Boolean).slice(0, 6) };
+        if (있던) Object.assign(있던, 새것); else { 표.push(새것); n++; }
+      });
+    });
+    return n;
+  }
+  // 이 모양일 때 같이 하는 작업 (12/23 사장님: '실리콘 작업 필요', '창살도 같이 작업') - 견적서 견적기준 아래
+  function 작업설명(분류이름, 모양) {
+    const m = (모양표[분류이름] || []).find(function (x) { return x.이름 === 모양; });
+    return m && m.작업설명 ? m.작업설명.slice() : [];
+  }
+  function 새모양설계(분류이름, 모양) {
+    const m = (모양표[분류이름] || []).find(function (x) { return x.이름 === 모양 && x.새; });
+    return m ? m.설계 : null;
+  }
+  function 설계모듈() {
+    if (typeof self !== 'undefined' && self.ShapeDesign) return self.ShapeDesign;
+    try { return require('./quote_shape_design.js'); } catch (e) { return null; }
+  }
+
   /* 문 모양 그림 (SVG 글). 그림이 없는 분류·모양은 ''. opts.mdf = MDF 로 막고 필름 마감한 모습,
      opts.w/h = 크기 (기본 54×98) */
   const 선 = '#5b4a36', 유리 = '#cfe3ef';
@@ -244,7 +278,10 @@
   function 문그림(모양, opts) {
     opts = opts || {};
     const 속 = 문속[지금이름('문', 모양)];
-    if (!속) return '';
+    if (!속) {
+      const 설 = opts.설계 || 새모양설계('문', 모양), D = 설 && 설계모듈();
+      return D ? D.문그림(설, opts) : '';
+    }
     const w = opts.w || 54, h = opts.h || 98;
     const 판 = '<rect x="10" y="4" width="40" height="102" rx="1.5" fill="' + (opts.mdf ? '#c9a27a' : '#efe6d8') + '" stroke="' + 선 + '" stroke-width="2"/>';
     const 손잡이 = '<path d="M43 57h5" stroke="' + 선 + '" stroke-width="2.4" stroke-linecap="round"/>';
@@ -264,12 +301,19 @@
     const 이름 = 지금이름(분류이름, 모양);
     if (분류이름 === '샤시') {
       const g = A.샤시[이름];
-      if (!g) return '';
+      if (!g) {
+        const 설 = opts.설계 || 새모양설계('샤시', 이름), D = 설 && 설계모듈();
+        return D ? D.샤시그림(설, opts) : '';
+      }
       return '<svg width="' + (opts.w || 84) + '" height="' + (opts.h || 60) + '" viewBox="0 0 140 100" role="img" aria-label="' + 이름 + '">' + g + '</svg>';
     }
     if (!손잡이있음(분류이름)) return '';
-    const 문짝 = A.문짝[이름];
-    if (!문짝) return '';
+    let 문짝 = A.문짝[이름];
+    if (!문짝) {
+      const 설 = opts.설계 || 새모양설계(분류이름, 이름), D = 설 && 설계모듈();
+      if (!D) return '';
+      문짝 = D.가구짝(설);
+    }
     const 손 = 이름 === '오픈 선반' ? '' : (opts.손잡이 && A.손잡이[opts.손잡이]) || '';
     const 한짝 = 문짝 + 손;
     const 이름글 = 이름 + (opts.손잡이 ? ' · ' + opts.손잡이 : '');
@@ -308,6 +352,7 @@
     모양표: 모양표, 배율목록: 배율목록, 분류: 분류, 모양들: 모양들, 기본배율: 기본배율, 배율글: 배율글,
     근거글: 근거글, 분류글: 분류글, 같은분류에깔기: 같은분류에깔기, 근거사진ID: 근거사진ID, 금액비: 금액비, 비곱한줄: 비곱한줄,
     MDF가능: MDF가능, MDF글: MDF글, 지금이름: 지금이름, 문그림: 문그림, MDF단계그림: MDF단계그림,
+    새모양넣기: 새모양넣기, 새모양설계: 새모양설계, 작업설명: 작업설명,
     손잡이표: 손잡이표, 손잡이있음: 손잡이있음, 손잡이배율: 손잡이배율, 그림분류: 그림분류, 배율: 배율, 그림: 그림, 손잡이그림: 손잡이그림, 레일그림: 레일그림,
   };
 });

@@ -1,0 +1,429 @@
+{
+  "name": "모양_추가 (shape-draw / shape-save / shape-list)",
+  "nodes": [
+    {
+      "id": "w1",
+      "name": "그림요청",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "8d2f4a61-5c3e-4b7a-9e10-3f6a2c8d1b47",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "shape-draw",
+        "responseMode": "responseNode",
+        "authentication": "headerAuth",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Tm4pgTszEk1zUiQ8",
+          "name": "사장님 열쇠"
+        }
+      }
+    },
+    {
+      "id": "p",
+      "name": "프롬프트",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 모양_추가 › 프롬프트: 현장 사진 한 장을 보고 '단순 그림 설계'를 Gemini 에게 묻는다 (2026-12-23 사장님: 사진 넣으면 맞는 모양 그림).\n// 받는 것: { 분류: 문|샤시|가구, 사진: { mime, data(base64) }, 메모 }\n// AI 는 그림을 직접 그리지 않고 칸·살 수만 돌려준다 - 그림은 폰(quote_shape_design.js)이 그린다.\nconst b = $input.first().json.body || {};\nconst 분류 = ['문', '샤시', '가구'].includes(b.분류) ? b.분류 : '';\nconst p = b.사진 || {};\nif (!분류 || !p.data) throw new Error('분류 와 사진 이 필요합니다');\nif (String(p.data).length > 3000000) throw new Error('사진이 너무 큽니다');\nconst 메모 = String(b.메모 || '').slice(0, 300);\n\nconst 문글 = [\n  '사진 속 ' + (분류 === '문' ? '방문(실내 문짝)' : '가구 문짝(싱크대·붙박이장·신발장 문 한 짝)') + ' 을 아주 단순한 그림 설계로 바꾼다.',\n  '문짝을 위에서 아래로 몇 칸으로 나눠 본다. 칸은 1~6개. 칸마다:',\n  '- 높이: 칸끼리의 비율 (예: 위 유리가 아래보다 조금 크면 1.2 와 1)',\n  '- 종류: 민자(평평) | 유리 | 블라인드(유리 안 가로 블라인드) | 판넬(튀어나온 판, 몰딩 테) | 음각(사각 테두리 안이 파임) | 루바(비스듬한 가로 살) | 가로홈(문 겉면 가로 홈) | 세로홈(문 겉면 세로 홈)',\n  '- 가로살: 그 칸 안 가로 줄 수 (유리 가로살, 루바 살 수, 가로홈 수). 없으면 0',\n  '- 세로살: 그 칸 안 세로 줄 수 (유리 세로살, 세로홈 수, 판넬이 옆으로 n개면 n-1). 없으면 0',\n  '문 전체가 평평하면 칸 1개 민자. 홈이 문 전체에 있으면 칸 1개 가로홈/세로홈.',\n  '설계 = { \"칸들\": [ { \"높이\": 1, \"종류\": \"유리\", \"가로살\": 3, \"세로살\": 0 }, ... ], \"손잡이\": true }',\n];\nconst 샤시글 = [\n  '사진 속 샤시(창호)를 정면에서 본 아주 단순한 그림 설계로 바꾼다.',\n  '- 틀: 일반(얇은 미닫이 샤시) | 시스템(두꺼운 틀, 여닫이·틸트) | 상가(알루미늄 상가 창·출입문)',\n  '- 줄들: 위에서 아래로 가로 줄 1~4개. 줄마다 높이(비율)와 칸들(왼쪽→오른쪽 1~6개)',\n  '- 칸마다 너비(비율)와 종류: 고정 | 미닫이 | 여닫이 | 들창(아래·위로 밀어 여는 작은 창)',\n  '- 한 샤시 안의 여는 창은 보통 같은 크기·모양이다 (왼쪽 여닫이와 오른쪽 여닫이 너비를 같게).',\n  '설계 = { \"틀\": \"시스템\", \"줄들\": [ { \"높이\": 3, \"칸들\": [ { \"너비\": 1, \"종류\": \"여닫이\" }, { \"너비\": 2, \"종류\": \"고정\" } ] } ] }',\n];\nconst 묶음글 = 분류 === '문' ? '묶음은 유리 없는 문 | 작은 유리 있는 문 | 유리가 넓거나 많은 문 중 하나.'\n  : 분류 === '샤시' ? '묶음은 일반 샤시 | 시스템 샤시 | 상가 샤시 중 하나.' : '묶음은 빈 글.';\nconst 글 = [\n  '인테리어 필름 시공 견적용이다. 필름을 붙일 면의 모양만 본다. 색·나뭇결·벽·바닥은 무시한다.',\n  ...(분류 === '샤시' ? 샤시글 : 문글),\n  '',\n  '이름: 이 모양을 부를 짧은 한글 이름 (12자 안, 예: \"블라인드 유리 + 루바\").',\n  '설명: 아주 짧은 설명 (16자 안).',\n  묶음글,\n  '작업설명: 이 모양이라 필름과 함께 해야 하는 작업 0~3개 (짧은 글 배열, 예: \"유리 테두리 실리콘 작업 필요\", \"창살도 같이 작업\"). 없으면 [].',\n  '배율: 평평한 민자 문(또는 일반 단창)보다 필름 시공 시간이 몇 배인지 1.0~2.0 (0.1 단위). 홈·살·모서리가 많을수록 크다.',\n  ...(메모 ? ['', '사장님 메모: ' + 메모] : []),\n  '',\n  '답은 JSON 하나만: { \"이름\": \"\", \"설명\": \"\", \"묶음\": \"\", \"배율\": 1.3, \"작업설명\": [], \"설계\": { ... } }',\n].join('\\n');\n\nreturn [{ json: {\n  분류,\n  gemini: {\n    contents: [{ role: 'user', parts: [{ text: 글 }, { inline_data: { mime_type: p.mime || 'image/jpeg', data: p.data } }] }],\n    generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },\n  },\n} }];\n"
+      }
+    },
+    {
+      "id": "g",
+      "name": "Gemini",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "continueOnFail": true,
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.gemini) }}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "DVT2g7GvXhSY4Y4b",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "id": "c",
+      "name": "결과정리",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 모양_추가 › 결과정리: Gemini 답에서 이름·설명·묶음·배율·설계만 꺼낸다. 설계 숫자 범위는 폰(ShapeDesign.정리)이 다시 다듬는다.\nconst g = $input.first().json || {};\nconst 분류 = $('프롬프트').first().json.분류;\nlet t = '';\ntry { t = g.candidates[0].content.parts.map((p) => p.text || '').join(''); } catch (e) { t = ''; }\nlet d = null;\ntry { d = JSON.parse(t); } catch (e) {\n  const m = t.match(/\\{[\\s\\S]*\\}/);\n  if (m) { try { d = JSON.parse(m[0]); } catch (e2) { d = null; } }\n}\nif (!d || typeof d !== 'object' || !d.설계) return [{ json: { ok: false, error: g.error ? 'AI 응답 오류' : '그림을 못 만들었어요' } }];\nconst 글 = (v, n) => String(v == null ? '' : v).replace(/[<>]/g, '').slice(0, n);\nconst 배율 = Math.max(1, Math.min(2, Math.round((Number(d.배율) || 1) * 10) / 10));\nconst 작업설명 = (Array.isArray(d.작업설명) ? d.작업설명 : []).map((x) => 글(x, 40).trim()).filter(Boolean).slice(0, 6);\nreturn [{ json: { ok: true, 분류, 이름: 글(d.이름, 20), 설명: 글(d.설명, 24), 묶음: 글(d.묶음, 20), 배율, 작업설명, 설계: d.설계 } }];\n"
+      }
+    },
+    {
+      "id": "r1",
+      "name": "그림응답",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "w2",
+      "name": "저장요청",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        240
+      ],
+      "webhookId": "2b7e9c15-6a4d-4f3b-8c21-9d5e0a7f3c68",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "shape-save",
+        "responseMode": "responseNode",
+        "authentication": "headerAuth",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Tm4pgTszEk1zUiQ8",
+          "name": "사장님 열쇠"
+        }
+      }
+    },
+    {
+      "id": "s",
+      "name": "저장준비",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        240
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 모양_추가 › 저장준비: 새 모양을 Airtable 모양목록 에 넣거나(새로) 고치거나(id) 숨긴다(숨김:true).\n// 받는 것: { id?, 이름, 분류, 묶음, 배율, 설명, 작업설명: [글], 설계, 숨김? }\nconst b = $input.first().json.body || {};\nconst 글 = (v, n) => String(v == null ? '' : v).replace(/[<>]/g, '').trim().slice(0, n);\nconst id = /^rec[A-Za-z0-9]{14}$/.test(String(b.id || '')) ? b.id : '';\nif (b.숨김 && id) return [{ json: { method: 'PATCH', url: id, body: { fields: { 숨김: true } } } }];\nconst 이름 = 글(b.이름, 20);\nconst 분류 = ['문', '샤시', '가구'].includes(b.분류) ? b.분류 : '';\nif (!이름 || !분류 || !b.설계 || typeof b.설계 !== 'object') throw new Error('이름·분류·설계 가 필요합니다');\nconst 설계 = JSON.stringify(b.설계);\nif (설계.length > 4000) throw new Error('설계가 너무 깁니다');\nconst fields = {\n  이름, 분류, 묶음: 글(b.묶음, 20), 설명: 글(b.설명, 24), 설계,\n  작업설명: (Array.isArray(b.작업설명) ? b.작업설명 : []).map((x) => 글(x, 40)).filter(Boolean).slice(0, 6).join('\\n'),\n  배율: Math.max(1, Math.min(2, Math.round((Number(b.배율) || 1) * 100) / 100)),\n};\nif (!id) fields.만든때 = new Date().toISOString();\nreturn [{ json: { method: id ? 'PATCH' : 'POST', url: id, body: { fields, typecast: true } } }];\n"
+      }
+    },
+    {
+      "id": "a2",
+      "name": "모양_저장",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        240
+      ],
+      "parameters": {
+        "method": "={{ $json.method }}",
+        "url": "=https://api.airtable.com/v0/appAMNZv9V41mNjsY/tblaxFUWBuIBa031t{{ $json.url ? \"/\" + $json.url : \"\" }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "J5wefJCMalpjjm3Q",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      }
+    },
+    {
+      "id": "r2",
+      "name": "저장응답",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        240
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, id: $json.id }) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "w3",
+      "name": "목록요청",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        480
+      ],
+      "webhookId": "6f1a3d8e-9b2c-4e57-a0d4-1c7b5e9f2a36",
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "shape-list",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      }
+    },
+    {
+      "id": "a3",
+      "name": "모양_목록",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        480
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.airtable.com/v0/appAMNZv9V41mNjsY/tblaxFUWBuIBa031t",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "filterByFormula",
+              "value": "NOT({숨김})"
+            },
+            {
+              "name": "pageSize",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "offset",
+                    "value": "={{ $response.body.offset }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body.offset }}",
+              "limitPagesFetched": true,
+              "maxRequests": 10
+            }
+          }
+        }
+      },
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "J5wefJCMalpjjm3Q",
+          "name": "Airtable Personal Access Token account 2"
+        }
+      }
+    },
+    {
+      "id": "l",
+      "name": "목록정리",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        480
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 모양_추가 › 목록정리: 숨기지 않은 새 모양 목록 (고르기 창이 기본 모양 뒤에 붙인다). 누구나 읽음 - 모양 이름·설계뿐.\nconst rows = $input.all().flatMap((i) => (i.json && i.json.records) || []);\nconst 모양들 = rows.map((r) => {\n  const f = r.fields || {};\n  let 설계 = null;\n  try { 설계 = JSON.parse(f.설계 || 'null'); } catch (e) { 설계 = null; }\n  return { id: r.id, 이름: f.이름 || '', 분류: f.분류 || '', 묶음: f.묶음 || '', 배율: Number(f.배율) || 1, 설명: f.설명 || '', 작업설명: String(f.작업설명 || '').split('\\n').map((x) => x.trim()).filter(Boolean), 설계, 만든때: f.만든때 || '' };\n}).filter((m) => m.이름 && m.분류 && m.설계);\n모양들.sort((a, b) => String(a.만든때).localeCompare(String(b.만든때)));\nreturn [{ json: { ok: true, 모양들 } }];\n"
+      }
+    },
+    {
+      "id": "r3",
+      "name": "목록응답",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        480
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "그림요청": {
+      "main": [
+        [
+          {
+            "node": "프롬프트",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "프롬프트": {
+      "main": [
+        [
+          {
+            "node": "Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini": {
+      "main": [
+        [
+          {
+            "node": "결과정리",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "결과정리": {
+      "main": [
+        [
+          {
+            "node": "그림응답",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "저장요청": {
+      "main": [
+        [
+          {
+            "node": "저장준비",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "저장준비": {
+      "main": [
+        [
+          {
+            "node": "모양_저장",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "모양_저장": {
+      "main": [
+        [
+          {
+            "node": "저장응답",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "목록요청": {
+      "main": [
+        [
+          {
+            "node": "모양_목록",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "모양_목록": {
+      "main": [
+        [
+          {
+            "node": "목록정리",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "목록정리": {
+      "main": [
+        [
+          {
+            "node": "목록응답",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
