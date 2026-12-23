@@ -1,5 +1,5 @@
 /* 🧊 붙박이장 옆면 고르기 창 (2026-12-23 사장님). 방문견적(quote_pro.js)에서 앞면 폭으로 재는 장에만 나온다.
-   위에 3D 그림, 아래에서 앞면 폭(1~5m, 옆으로 미는 눈금)·보이는 옆면·거울 칸·문짝 수를 고른다. 금액 규칙은 quote_side.js.
+   위에 3D 그림(아래로 내리면 같이 올라간다, 12/23 사장님), 아래에서 앞면 폭(1~5m, 옆으로 미는 눈금)·보이는 옆면·거울 칸·문짝 수를 고른다. 금액 규칙은 quote_side.js.
    QuoteSidePick.버튼글(옆면, 더한금액, 종류) = 고르기 버튼 안 글
    문짝 모양 × 손잡이도 이 창에서 고른다 (12/23 사장님) - 모양·배율은 quote_shapes.js 한 곳, '모양 고르기' 와 같은 값.
    QuoteSidePick.열기({ 품목명, 종류, 폭, 최대폭, 폭고정, 분류, 모양, 손잡이, 옆면,
@@ -21,11 +21,13 @@
 .qsd-top b{font-size:16px}
 .qsd-sheet .qsd-set{margin-left:auto;min-height:44px;padding:0 8px;border:0;background:none;color:#1e40af;font-size:14px;font-weight:700}
 .qsd-x{min-width:44px;min-height:44px;border:0;background:none;font-size:22px}
-.qsd-view{position:relative;flex:0 0 43%;background:#bdb6ab;overflow:hidden}
+.qsd-scroll{flex:1;min-height:0;overflow:auto;overflow-x:hidden}
+.qsd-view canvas{touch-action:pan-y !important}
+.qsd-view{position:relative;height:43vh;height:43dvh;background:#bdb6ab;overflow:hidden}
 .qsd-view p{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:20px;text-align:center;font-size:14px;color:#3f3a33}
 .qsd-at{display:flex;gap:6px;padding:8px 12px;background:#2a2723}
 .qsd-at button{flex:1 1 auto;padding:0 4px;white-space:nowrap;min-height:44px;border:0;border-radius:22px;background:#fff;color:#211e1b;font-size:14px;font-weight:700}
-.qsd-body{flex:1;min-height:0;overflow:auto;overflow-x:hidden;padding:4px 14px 16px}
+.qsd-body{padding:4px 14px 16px}
 .qsd-h{display:flex;justify-content:space-between;align-items:baseline;margin:16px 0 6px;font-size:14px;font-weight:700}
 .qsd-h output{font-size:22px;color:#1e40af}
 .qsd-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
@@ -49,6 +51,7 @@
 .qsd-strip::-webkit-scrollbar{display:none}
 .qsd-strip button{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;width:82px;padding:8px 4px;border:1px solid #d0d4da;border-radius:10px;background:#fff;font-size:13px;line-height:1.25}
 .qsd-strip button[aria-pressed=true]{border:2px solid #2563eb;background:#eff4ff;font-weight:700}
+.qsd-strip a{flex:none;display:flex;align-items:center;justify-content:center;width:82px;padding:8px 6px;box-sizing:border-box;border:1px dashed #7c3aed;border-radius:10px;background:#fff;color:#6d28d9;font-size:13px;font-weight:700;line-height:1.35;text-align:center;text-decoration:none}
 .qsd-strip small{margin-top:auto;color:#1e40af;font-weight:700}
 .qsd-h small{font-size:13px;color:#1e40af}
 .qsd-note{margin:12px 0 0;font-size:13px;color:#4b5563}
@@ -102,8 +105,8 @@
     dim.className = 'qsd-dim';
     dim.innerHTML = '<div class="qsd-sheet" role="dialog" aria-label="' + 낱말 + ' 고르기">' +
       '<div class="qsd-top"><b>' + esc(o.품목명) + ' ' + 낱말 + ' 고르기</b><button type="button" class="qsd-set">순서 · 배율 설정</button><button type="button" class="qsd-x" aria-label="닫기">✕</button></div>' +
-      '<div class="qsd-view"><p>3D 그림을 불러오고 있어요…</p></div>' +
-      '<div class="qsd-at"></div><div class="qsd-body"></div>' +
+      '<div class="qsd-scroll"><div class="qsd-view"><p>3D 그림을 불러오고 있어요…</p></div>' +
+      '<div class="qsd-at"></div><div class="qsd-body"></div></div>' +
       '<div class="qsd-foot"><div class="qsd-sum"></div><div class="qsd-go"><button type="button" class="off">' + (장인가 ? '옆면' : 종류 === '상부장' ? '배치' : '배치 · 식탁') + ' 빼기</button><button type="button" class="ok">이대로 넣기</button></div></div></div>';
     document.body.appendChild(dim);
     const $ = (q) => dim.querySelector(q);
@@ -116,7 +119,8 @@
     function 문짝칸() {
       const 카드 = (k, m, 그림) => '<button type="button" data-k="' + k + '" data-v="' + esc(m.이름) + '" aria-pressed="' + (st[k] === m.이름) + '">' + 그림 + '<span>' + esc(m.이름) + '</span><small>×' + Q.배율글(m.배율) + '</small></button>';
       const 줄 = (k, 분류, 표, 그림) => '<div class="qsd-strip" role="group" data-rail="' + k + '" aria-label="' + (k === '문짝' ? '문짝 모양' : '손잡이') + '">' +
-        표.filter((m) => m.이름 === st[k] || !Q.숨겼나(분류, m.이름)).map((m) => 카드(k, m, 그림(m.이름))).join('') + '</div>';
+        표.filter((m) => m.이름 === st[k] || !Q.숨겼나(분류, m.이름)).map((m) => 카드(k, m, 그림(m.이름))).join('') +
+        '<a href="shape_new.html?kind=' + encodeURIComponent(k === '문짝' ? '가구' : '손잡이') + '" target="_blank" rel="noopener">＋ 새 ' + (k === '문짝' ? '문짝' : '손잡이') + '<br>사진으로</a></div>';
       const 손 = st.문짝 === '오픈 선반' ? '' : st.손잡이;
       return '<div class="qsd-h">문짝 모양<small>' + esc(st.문짝 + (손 ? ' + ' + 손 : '')) + ' ×' + Q.배율(o.분류, st.문짝, 손) + '</small></div>' +
         줄('문짝', o.분류, Q.모양들(o.분류), (n) => Q.그림(o.분류, n, { w: 44, h: 66 })) +
@@ -173,8 +177,19 @@
       if (b) r.scrollTo({ left: b.offsetLeft - r.offsetLeft + b.offsetWidth / 2 - r.clientWidth / 2, behavior: 부드럽게 ? 'smooth' : 'instant' });
     }
 
+    function 다시그리기() {
+      if (닫힘) return;
+      const 틀 = $('.qsd-scroll'), y = 틀.scrollTop;
+      그리기(); 눈금가운데(false);
+      틀.scrollTop = y;
+    }
+    // [＋ 새 문짝] 은 새 탭에서 만든다. 돌아오면 만든 모양을 받아 목록에 보인다
+    const 돌아옴 = () => { if (document.visibilityState === 'visible') window.ShapePick.새모양받기().then(다시그리기); };
+    document.addEventListener('visibilitychange', 돌아옴);
+
     function 닫기() {
       닫힘 = true;
+      document.removeEventListener('visibilitychange', 돌아옴);
       if (화면) 화면.끄기();
       document.removeEventListener('keydown', 키);
       dim.remove();
@@ -203,7 +218,7 @@
       if (움직임) { 움직임 = false; return; }
       if (e.target === dim || e.target.closest('.qsd-x')) { 닫기(); return; }
       if (e.target.closest('.qsd-set')) {
-        window.ShapeSet.열기({ 닫음: (바뀜) => { if (!바뀜 || 닫힘) return; const y = $('.qsd-body').scrollTop; 그리기(); 눈금가운데(false); $('.qsd-body').scrollTop = y; } });
+        window.ShapeSet.열기({ 닫음: (바뀜) => { if (바뀜) 다시그리기(); } });
         return;
       }
       if (e.target.closest('.ok')) { const v = 지금(), 문 = 고른문(); 닫기(); o.고름(st.폭, v, 문); return; }
