@@ -83,6 +83,17 @@ const LX대분류 = {
   '텍스타일': '패브릭', '패브릭': '패브릭', '레더': '레더',
 };
 
+// 사이트는 '프리미엄 우드' 로 띄워 쓰는데 우리 DB 는 '프리미엄우드' 로 붙여 쓴다.
+// 그냥 넣으면 에어테이블 선택지가 '프리미엄 우드' 와 '프리미엄우드' 로 둘이 되고,
+// 화면 재질별 목록에도 같은 것이 두 줄로 뜬다. 기존 이름에 맞춰 붙인다.
+// (콘크리트/모르타르 는 사이트도 우리도 빗금째 한 덩어리 이름이라 그대로 둔다.)
+function LX세부(s) {
+  if (!s) return null;
+  const 붙임 = String(s).replace(/\s+/g, '');
+  const 이미있는것 = ['빅스톤', '빅우드', '클래식우드', '프리미엄우드', '소프트터치', '콘크리트/모르타르'];
+  return 이미있는것.indexOf(붙임) >= 0 ? 붙임 : String(s).replace(/\s+/g, ' ').trim();
+}
+
 async function LX(새것) {
   const 결과 = [];
   for (const x of 새것) {
@@ -99,13 +110,26 @@ async function LX(새것) {
       const i = 길.indexOf('인테리어필름');
       const 대 = i >= 0 ? 길[i + 1] : null;
       const 소 = i >= 0 ? 길[i + 2] : null;
-      const 그림 = (글.match(/https:\/\/m2img\.lxzin\.com\/zinPrd\/[^"']+?\.(?:jpg|jpeg|png)/) || [])[0] || null;
+      // LX 는 사진 주소를 두 가지로 쓴다. 올린 시기가 다를 뿐 둘 다 멀쩡한 견본 사진이다.
+      //   새것  m2img.lxzin.com/zinPrd/expandFileSeq/...jpg
+      //   옛것  m2img.lxzin.com/upload/product/...jpg/dims/resize/240x240   (2021년쯤)
+      // 'zinPrd' 만 보면 옛것 58건이 통째로 '이미지 없음' 이 된다.
+      // 옛것의 /dims/resize/240x240 은 줄인 판을 달라는 꼬리다. 떼야 원본이 온다 -
+      // 240px 로 색을 뽑으면 가는 나뭇결이 뭉개져 대비폭이 실제보다 작게 나온다.
+      let 그림 = (글.match(/https:\/\/m2img\.lxzin\.com\/zinPrd\/[^"']+?\.(?:jpg|jpeg|png)/i) || [])[0] || null;
+      if (!그림) {
+        그림 = (글.match(/https:\/\/m2img\.lxzin\.com\/upload\/[^"']+?\.(?:jpg|jpeg|png)/i) || [])[0] || null;
+        // 옛것은 _thumb_l 이 붙은 썸네일이라 550x550 인데도 5KB 로 눌려 있다. 이름에서
+        // _thumb_? 를 떼면 같은 크기의 40KB 원본이 온다(58건 전부 확인). 눌린 쪽으로 색을
+        // 뽑으면 가는 결이 JPEG 뭉개짐에 묻혀 대비폭이 실제보다 작게 나온다.
+        if (그림) 그림 = 그림.replace(/_thumb_[a-z]\./i, '.');
+      }
       결과.push({
         제조사: 'LX',
         코드: x.코드,
         색상명: x.이름 || null,
         카테고리: (대 && LX대분류[대.replace(/\s+/g, '')]) || 대 || null,
-        세부분류: 소 || 대 || null,
+        세부분류: LX세부(소 || 대),
         썸네일URL: 그림,
         원본이미지URL: 그림,
         상세페이지URL: x.주소,
