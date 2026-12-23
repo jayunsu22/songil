@@ -551,6 +551,13 @@ body.view { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); backg
 .v-side3d img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .v-side3d > span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13.5px; color: #3f3a33; }
 .v-side3d > b { position: absolute; right: 8px; bottom: 8px; padding: 6px 12px; border-radius: 16px; background: rgba(33, 30, 27, .85); color: #fff; font-size: 13px; }
+.v-sidepick h4 { margin: 14px 0 6px; font-size: 14px; }
+.v-sidepick > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.v-sideb { display: flex; flex-direction: column; justify-content: center; min-height: 58px; padding: 8px 6px; border: 1px solid #dccdb4; border-radius: 9px; background: #fff; color: #5d4c36; font: inherit; font-weight: 700; line-height: 1.3; text-align: center; word-break: keep-all; text-wrap: balance; cursor: pointer; }
+.v-sideb small { margin-top: 3px; font-size: 13px; font-weight: 600; color: #7d6c55; font-variant-numeric: tabular-nums; }
+.v-sideb.on { color: #4a3416; border-color: #9c6f2e; box-shadow: inset 0 0 0 1px #9c6f2e; background: #fdf3e2; }
+.v-sideb.on small { color: #8a5f22; }
+.v-side ul:empty { display: none; }
 .v-side ul { margin: 10px 0 0; padding: 0; list-style: none; font-weight: 700; }
 .v-side p { margin: 4px 0 0; font-size: 13.5px; }
 .v-side p:empty { display: none; }

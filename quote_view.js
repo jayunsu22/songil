@@ -60,7 +60,7 @@ function 줄다시그리기(i) {
   const 수량칸 = 줄.querySelector('.v-qty');
   if (수량칸) 수량칸.textContent = String(l.수량 == null ? '' : l.수량) + String(l.단위 || '');
   줄.querySelector('.v-amt').innerHTML = 금액칸(l);
-  줄.classList.toggle('kind-changed', 종류선택[i] != null || 모양선택[i] != null);
+  줄.classList.toggle('kind-changed', 종류선택[i] != null || 모양선택[i] != null || 옆면선택[i] != null);
   const 근거 = document.querySelector('.v-shapewhy[data-i="' + i + '"] span');
   if (근거) 근거.textContent = 모양근거(i);
   const 근거그림 = document.querySelector('.v-shapewhy[data-i="' + i + '"] .v-shapepic');
@@ -69,6 +69,9 @@ function 줄다시그리기(i) {
   const MDF칸 = document.querySelector('.v-mdf[data-i="' + i + '"]');
   if (MDF칸) MDF칸.hidden = !!모양선택[i];
   const 옆면돈 = document.querySelector('.v-side[data-i="' + i + '"] .v-sideamt');
+  const 옆면글칸 = document.querySelector('.v-side[data-i="' + i + '"] ul');
+  if (옆면글칸) 옆면글칸.innerHTML = 옆면글(l);
+  document.querySelectorAll('.v-sideb[data-i="' + i + '"]').forEach((b) => { b.querySelector('small').textContent = 옆면더(i, b.dataset.s, b.dataset.v); });
   if (옆면돈) { 옆면돈.textContent = 옆면금액글(l); 옆면돈.previousElementSibling.textContent = QuoteSide.근거글(l.옆면); }
   const 쪼갬 = document.querySelector('.v-split[data-i="' + i + '"]');
   if (쪼갬) { 쪼갬.innerHTML = 쪼갬글(l); 쪼갬.hidden = !쪼갬.innerHTML; }
@@ -112,6 +115,25 @@ const 종류선택 = {};
 /* 🚪 고객이 바꾼 문 모양 { 줄 순번: '민자' } (2026-12-13). 발행 때 문 줄에 모양·모양들(이름·배율)이 실려 온다.
    고르면 그 줄 금액이 배율 비만큼 이 화면에서만 바뀐다 - 보낸 견적은 그대로고, 문의하면 사장님께 간다 */
 const 모양선택 = {};
+/* 🧊 고객이 고른 옆면 { 줄 순번: { 왼, 오른 } } (2026-12-23 사장님). 모양처럼 이 화면에서만 금액이 바뀌고, 문의하면 사장님께 간다 */
+const 옆면선택 = {};
+const 바꾼수세기 = () => [종류선택, 모양선택, 옆면선택].reduce((s, x) => s + Object.keys(x).length, 0);
+function 옆면곱(l, i, 고른) {
+  const g = 고른 || 옆면선택[i];
+  return g ? QuoteSide.옆면바꾼줄(l, g) : l;
+}
+function 원래옆면(i) { const 옆 = DATA.라인들[i].옆면 || {}; return { 왼: 옆.왼 || '없음', 오른: 옆.오른 || '없음' }; }
+function 지금옆면(i) { return 옆면선택[i] || 원래옆면(i); }
+// 고객이 옆면을 고를 수 있는 줄 - 모양이나 옆면을 고르고 낸 줄만
+function 옆면고르나(l) { return !일분 && !!(l.모양 || l.옆면) && QuoteSide.고를수있나(l); }
+// 옆면 3D 칸이 나오는 줄
+function 옆면칸있음(l) { return !!l.옆면 || 옆면고르나(l); }
+// 그 옆면이면 얼마가 더 드나 (벽에 붙음과 견줘서)
+function 옆면더(i, 쪽, 이름) {
+  const 값 = (v) => 줄금액(모양곱(옆면곱(DATA.라인들[i], i, Object.assign({}, 지금옆면(i), { [쪽]: v })), i));
+  const n = 값(이름) - 값('없음');
+  return n ? '+' + won(n) : '추가 없음';
+}
 // 고객이 고른 모양 비를 곱한 줄 (고르지 않았으면 그대로)
 function 모양곱(l, i, 모양) {
   const m = 모양 !== undefined ? 모양 : 모양선택[i];
@@ -126,13 +148,13 @@ function 실제줄(i) {
   const l = DATA.라인들[i];
   const k = 종류선택[i];
   const 종류줄 = k == null || !Array.isArray(l.종류들) || !l.종류들[k] ? l : Object.assign({}, l, l.종류들[k]);
-  return 모양곱(종류줄, i);
+  return 모양곱(옆면곱(종류줄, i), i);
 }
-// 모양만 빼고 종류까지 바꾼 줄 - 모양 탭마다 금액을 따로 낸다
+// 모양만 빼고 종류·옆면까지 바꾼 줄 - 모양 탭마다 금액을 따로 낸다
 function 종류만줄(i) {
   const l = DATA.라인들[i];
   const k = 종류선택[i];
-  return k == null || !Array.isArray(l.종류들) || !l.종류들[k] ? l : Object.assign({}, l, l.종류들[k]);
+  return 옆면곱(k == null || !Array.isArray(l.종류들) || !l.종류들[k] ? l : Object.assign({}, l, l.종류들[k]), i);
 }
 // 문 모양 근거 글: 고객이 바꾼 모양이면 그 모양의 기본 배율로
 function 모양근거(i) {
@@ -158,8 +180,8 @@ function 모양그림(i) {
 // 새로 넣은 모양이면 줄에 실린 그림 설계
 function 모양설계(l, 이름) { return ((l.모양들 || []).find((m) => m.이름 === 이름) || {}).설계 || null; }
 function 옆면장(i) {
-  const l = DATA.라인들[i], 바꿈 = 모양선택[i];
-  return { 종류: (l.옆면 && l.옆면.종류) || '장', 폭: l.수량, 문짝: 바꿈 || l.모양 || '민자', 손잡이: l.손잡이, 문짝설계: 바꿈 ? 모양설계(l, 바꿈) : l.모양설계, 손잡이설계: l.손잡이설계, 옆면: l.옆면 };
+  const l = DATA.라인들[i], 바꿈 = 모양선택[i], 옆 = 옆면곱(l, i).옆면;
+  return { 종류: (l.옆면 && l.옆면.종류) || QuoteSide.종류(l.품목명, l.단위) || '장', 폭: l.수량, 문짝: 바꿈 || l.모양 || '민자', 손잡이: l.손잡이, 문짝설계: 바꿈 ? 모양설계(l, 바꿈) : l.모양설계, 손잡이설계: l.손잡이설계, 옆면: 옆 };
 }
 function 옆면금액글(l) {
   if (!l.옆면금액) return '';
@@ -167,15 +189,32 @@ function 옆면금액글(l) {
   return '위 금액에 ' + (l.옆면.식탁 && l.옆면.식탁 !== '다리' ? '식탁·옆판 ' : '옆면 ') + won(몫만) + ' 포함';
 }
 function 옆면칸(i) {
-  const l = DATA.라인들[i];
-  return '<div class="v-side" data-i="' + i + '"><button type="button" class="v-side3d" data-i="' + i + '"><span>3D 그림을 불러오고 있어요…</span><b>눌러서 돌려 보기</b></button>' +
-    '<ul>' + QuoteSide.글들(l.옆면).map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>' +
+  const l = 실제줄(i);
+  return '<div class="v-side" data-i="' + i + '"><button type="button" class="v-side3d" data-i="' + i + '"><span>3D 그림을 불러오고 있어요…</span><b>눌러서 돌려 보기</b></button>' + (옆면고르나(DATA.라인들[i]) ? 옆면고르기칸(i) : '') +
+    '<ul>' + 옆면글(l) + '</ul>' +
     '<p>' + esc(QuoteSide.근거글(l.옆면)) + '</p><p class="v-sideamt">' + 옆면금액글(l) + '</p></div>';
 }
-function 옆면찍기(i) {
+function 옆면글(l) { return QuoteSide.글들(l.옆면).map((t) => '<li>' + esc(t) + '</li>').join(''); }
+// 왼쪽·오른쪽 옆면을 고르는 단추. 3D 그림 바로 밑이라 누르면 바뀐 모습이 같이 보인다
+function 옆면고르기칸(i) {
+  const 지금 = 지금옆면(i);
+  return QuoteSide.고를옆면(DATA.라인들[i]).map((k) => '<div class="v-sidepick" role="group" aria-label="' + k.글 + ' 고르기"><h4>' + k.글 + '</h4><div>' +
+    k.표.map((t) => '<button type="button" class="v-sideb' + (지금[k.쪽] === t.이름 ? ' on' : '') + '" aria-pressed="' + (지금[k.쪽] === t.이름) + '" data-i="' + i + '" data-s="' + k.쪽 + '" data-v="' + t.이름 + '">' +
+      esc(t.글) + '<small>' + 옆면더(i, k.쪽, t.이름) + '</small></button>').join('') + '</div></div>').join('');
+}
+function 옆면고름(i, 쪽, 이름) {
+  const 새 = Object.assign({}, 지금옆면(i), { [쪽]: 이름 }), 원 = 원래옆면(i);
+  if (새.왼 === 원.왼 && 새.오른 === 원.오른) delete 옆면선택[i]; else 옆면선택[i] = 새;
+  document.querySelectorAll('.v-sideb[data-i="' + i + '"]').forEach((b) => { const 켬 = 새[b.dataset.s] === b.dataset.v; b.classList.toggle('on', 켬); b.setAttribute('aria-pressed', 켬); });
+  금액다시쓰기();
+  renderSum();
+  // 방금 고른 쪽이 보이게 찍는다
+  옆면찍기(i, 이름 === '없음' ? '' : 쪽 === '왼' ? '왼쪽' : '오른쪽');
+}
+function 옆면찍기(i, 시점) {
   const b = document.querySelector('.v-side3d[data-i="' + i + '"]');
   if (!b) return;
-  QuoteSide3D.사진(옆면장(i), 480, 320).then((src) => {
+  QuoteSide3D.사진(옆면장(i), 480, 320, 시점).then((src) => {
     b.querySelector('img, span').outerHTML = '<img src="' + src + '" alt="' + esc(줄이름(DATA.라인들[i])) + ' 3D 그림">';
   }).catch(() => { b.hidden = true; });   // 3D 를 못 여는 기기는 글만
 }
@@ -201,7 +240,7 @@ function 옆면크게(i) { QuoteSide3D.크게(줄이름(DATA.라인들[i]), 옆�
 const 모양3D찍음 = new Map();
 function 모양그림탭(l) { const 분 = l.모양분류 || '문'; return 분 === '문' || QuoteShapes.손잡이있음(분); }
 function 큰그림(l) { return 모양3D인가(l) && (l.모양분류 || '문') !== '문'; }   // 가구·싱크대는 넓은 그림으로
-function 모양3D인가(l) { return !!l.모양 && !l.옆면 && ['문', '가구', '싱크대'].indexOf(l.모양분류 || '문') >= 0; }
+function 모양3D인가(l) { return !!l.모양 && !옆면칸있음(l) && ['문', '가구', '싱크대'].indexOf(l.모양분류 || '문') >= 0; }
 function 모양장(i) {
   const l = DATA.라인들[i], 장 = 옆면장(i), 분 = l.모양분류 || '문', n = Number(l.수량) || 1;
   장.문짝 = QuoteShapes.지금이름(분, 장.문짝);
@@ -307,6 +346,7 @@ async function 받기() {
   해제.clear();
   Object.keys(종류선택).forEach((k) => delete 종류선택[k]);
   Object.keys(모양선택).forEach((k) => delete 모양선택[k]);
+  Object.keys(옆면선택).forEach((k) => delete 옆면선택[k]);
   return true;
 }
 
@@ -573,7 +613,7 @@ function render() {
         '</div>');
     }
     // 카드 안 순서 (12/23 사장님): 모양 고르기 → 3D → 견적기준 → 품목설명 → 사진
-    if (l.옆면) H.push(옆면칸(i));
+    if (옆면칸있음(l)) H.push(옆면칸(i));
     // 이 품목을 짚어주는 사진. 네모를 쳤으면 이미 사진에 박혀 있다.
     // 파일명이 체크_ID.jpg 라서 라인과 이어진다. 같은 품목 사진이 여럿이면
     // 체크_ID__2.jpg, __3.jpg 로 온다 - 전부 보여준다.
@@ -700,6 +740,7 @@ function render() {
       renderSum();
     });
   });
+  document.querySelectorAll('.v-sideb').forEach((b) => b.addEventListener('click', () => 옆면고름(+b.dataset.i, b.dataset.s, b.dataset.v)));
   document.querySelectorAll('.v-shapeb').forEach((btn) => {
     btn.addEventListener('click', () => {
       const i = +btn.dataset.i;
@@ -782,7 +823,7 @@ function renderSum() {
   const d = DATA;
   const 품목합 = 현재총액();
   const 총 = 표시총액();
-  const 조정됨 = 해제.size > 0 || Object.keys(종류선택).length > 0 || Object.keys(모양선택).length > 0 || 몫바뀜();
+  const 조정됨 = 해제.size > 0 || 바꾼수세기() > 0 || 몫바뀜();
   const R = [];
 
   if (나눔) R.push(구성칸());
@@ -911,7 +952,7 @@ function renderBar(총, 조정됨) {
     document.body.appendChild(bar);
   }
   const 뺀수 = 해제.size;
-  const 바꾼수 = Object.keys(종류선택).length + Object.keys(모양선택).length;
+  const 바꾼수 = 바꾼수세기();
   // 깎아 준 금액을 아래 고정 합계에도 (총액에서 조정하는 견적서)
   const 깎음 = 총액조정(DATA) ? 조정줄들(DATA, 현재총액()).reduce((s, a) => s + (a.조정금액 < 0 ? a.조정금액 : 0), 0) : 0;
   bar.innerHTML =
@@ -973,6 +1014,13 @@ async function 문의보내기() {
           // 🚪 '현관 방문: 모양 세로홈 → 민자'
           const l = DATA.라인들[i];
           return l.구역 + ' ' + 줄이름(l) + ': 모양 ' + l.모양 + ' → ' + 모양선택[i];
+        })).concat(Object.keys(옆면선택).filter((i) => !해제.has(+i)).flatMap((i) => {
+          // 🧊 '안방 붙박이장: 왼쪽 옆면 벽에 붙음 → 평평한 옆면'
+          const l = DATA.라인들[i], 전 = 원래옆면(i), 후 = 옆면선택[i];
+          return QuoteSide.고를옆면(l).filter((k) => 전[k.쪽] !== 후[k.쪽]).map((k) => {
+            const 글 = (v) => (k.표.find((t) => t.이름 === v) || {}).글;
+            return l.구역 + ' ' + 줄이름(l) + ': ' + k.글 + ' ' + 글(전[k.쪽]) + ' → ' + 글(후[k.쪽]);
+          });
         })),
         남은품목: DATA.라인들.map((l, i) => ({ l: 실제줄(i), i: i })).filter((x) => !해제.has(x.i))
           .map(({ l }) => ({ 구역: l.구역, 품목명: l.품목명, 수량: l.수량, 단위: l.단위, 금액: l.표시금액 })),
