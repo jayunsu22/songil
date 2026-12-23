@@ -138,8 +138,8 @@ function 모양근거(i) {
   const m = 모양선택[i] || l.모양;
   const 새 = (l.모양들 || []).find((x) => x.이름 === m);
   // 모양분류가 없는 줄은 12/13 처음 낸 문 견적서다
-  return QuoteShapes.근거글(m, 모양선택[i] && 새 ? 새.배율 : l.난이도, l.모양분류 || '문', ((l.모양들 || [])[0] || {}).이름,
-    l.MDF && !모양선택[i], l.손잡이);
+  return QuoteShapes.근거글(m, 모양선택[i] && 새 ? 새.배율 : l.난이도, l.모양분류 || '문', (l.모양들 || []).some((x) => x.이름 === '민자') ? '민자' : ((l.모양들 || [])[0] || {}).이름,
+    l.MDF && !모양선택[i], m === '오픈 선반' ? '' : l.손잡이);
 }
 // 🚪 문 모양 그림 (12/13 그림 고르기). 문이 아니거나 그림이 없는 모양은 ''
 function 모양그림(i) {
@@ -153,9 +153,11 @@ function 모양그림(i) {
 }
 /* 🧊 붙박이장 옆면 (12/23 사장님): 줄에 실린 옆면(왼·오른·거울칸·넓이·옆면금액)으로 3D 그림과 더 드는 까닭을 보여준다.
    그림은 화면에 들어올 때 한 장 찍고, 누르면 크게 열어 손가락으로 돌려 본다 */
+// 새로 넣은 모양이면 줄에 실린 그림 설계
+function 모양설계(l, 이름) { return ((l.모양들 || []).find((m) => m.이름 === 이름) || {}).설계 || null; }
 function 옆면장(i) {
   const l = DATA.라인들[i], 바꿈 = 모양선택[i];
-  return { 종류: (l.옆면 && l.옆면.종류) || '장', 폭: l.수량, 문짝: 바꿈 || l.모양 || '민자', 손잡이: l.손잡이, 문짝설계: 바꿈 ? null : l.모양설계, 손잡이설계: l.손잡이설계, 옆면: l.옆면 };
+  return { 종류: (l.옆면 && l.옆면.종류) || '장', 폭: l.수량, 문짝: 바꿈 || l.모양 || '민자', 손잡이: l.손잡이, 문짝설계: 바꿈 ? 모양설계(l, 바꿈) : l.모양설계, 손잡이설계: l.손잡이설계, 옆면: l.옆면 };
 }
 function 옆면금액글(l) {
   if (!l.옆면금액) return '';
@@ -175,7 +177,13 @@ function 옆면찍기(i) {
     b.querySelector('img, span').outerHTML = '<img src="' + src + '" alt="' + esc(줄이름(DATA.라인들[i])) + ' 3D 그림">';
   }).catch(() => { b.hidden = true; });   // 3D 를 못 여는 기기는 글만
 }
+// 옆으로 미는 모양 탭에서 고른 것이 보이게. 화면은 위아래로 움직이지 않는다
+function 탭가운데(b, 부드럽게) {
+  const r = b && b.closest('.v-shapes.pics');
+  if (r) r.scrollTo({ left: b.offsetLeft - r.offsetLeft - (r.clientWidth - b.offsetWidth) / 2, behavior: 부드럽게 ? 'smooth' : 'instant' });
+}
 function 옆면연결() {
+  document.querySelectorAll('.v-shapes.pics .on').forEach((b) => 탭가운데(b, false));
   const 칸들 = [...document.querySelectorAll('.v-side3d')], 작은칸들 = [...document.querySelectorAll('.v-shapepic[data-3d]')];
   if (!칸들.length && !작은칸들.length) return;
   const io = new IntersectionObserver((es) => es.forEach((e) => {
@@ -189,6 +197,8 @@ function 옆면크게(i) { QuoteSide3D.크게(줄이름(DATA.라인들[i]), 옆�
 /* 🧊 문·가구·싱크대 모양 그림도 3D 로 (12/23 사장님). 옆면을 고른 줄은 아래에 큰 3D 가 따로 있어 뺀다.
    납작한 그림을 먼저 보여 주고 화면에 들어오면 3D 로 바꾼다 (같은 모양은 한 번만 찍는다). 못 찍는 기기는 납작한 그림 그대로 */
 const 모양3D찍음 = new Map();
+function 모양그림탭(l) { const 분 = l.모양분류 || '문'; return 분 === '문' || QuoteShapes.손잡이있음(분); }
+function 큰그림(l) { return 모양3D인가(l) && (l.모양분류 || '문') !== '문'; }   // 가구·싱크대는 넓은 그림으로
 function 모양3D인가(l) { return !!l.모양 && !l.옆면 && ['문', '가구', '싱크대'].indexOf(l.모양분류 || '문') >= 0; }
 function 모양장(i) {
   const l = DATA.라인들[i], 장 = 옆면장(i), 분 = l.모양분류 || '문', n = Number(l.수량) || 1;
@@ -202,12 +212,12 @@ function 모양장(i) {
 function 모양3D찍기(i) {
   const 칸 = document.querySelector('.v-shapepic[data-3d="' + i + '"]');
   if (!칸) return;
-  const 장 = 모양장(i), 문 = 장.종류 === '문', 키 = JSON.stringify(장);
-  if (!모양3D찍음.has(키)) 모양3D찍음.set(키, QuoteSide3D.사진(장, 문 ? 84 : 120, 문 ? 126 : 90));
+  const 장 = 모양장(i), 문 = 장.종류 === '문', 키 = JSON.stringify(장), 넓이 = 문 ? 84 : 360;
+  if (!모양3D찍음.has(키)) 모양3D찍음.set(키, QuoteSide3D.사진(장, 넓이, 문 ? 126 : 240));
   모양3D찍음.get(키).then((src) => {
     if (JSON.stringify(모양장(i)) !== 키) return;   // 그새 다른 모양을 눌렀다
     칸.classList.add('d3');
-    칸.innerHTML = '<img src="' + src + '" width="' + (문 ? 84 : 120) + '" alt="' + esc(장.문짝) + ' 3D 그림"><small>돌려 보기</small>';
+    칸.innerHTML = '<img src="' + src + '" width="' + 넓이 + '" alt="' + esc(장.문짝) + ' 3D 그림"><small>돌려 보기</small>';
   }).catch(() => 모양3D찍음.delete(키));
 }
 // 판넬문 → MDF 막기 → 필름 마감 3단계 그림
@@ -287,6 +297,8 @@ async function 받기() {
   // 12/23 새로 넣은 모양: 그림 설계가 줄에 실려 온다 (견적서는 모양 목록을 따로 안 받는다)
   QuoteShapes.새모양넣기(j.라인들.filter((l) => l.모양설계 && l.모양).map((l) => ({
     이름: l.모양, 분류: QuoteShapes.손잡이있음(l.모양분류) ? '가구' : l.모양분류, 배율: l.난이도, 설계: l.모양설계 })));
+  j.라인들.forEach((l) => QuoteShapes.새모양넣기((l.모양들 || []).filter((m) => m.설계).map((m) => ({
+    이름: m.이름, 분류: QuoteShapes.손잡이있음(l.모양분류) ? '가구' : l.모양분류, 배율: m.배율, 설계: m.설계 }))));
   QuoteShapes.새모양넣기(j.라인들.filter((l) => l.손잡이설계 && l.손잡이).map((l) => ({ 이름: l.손잡이, 분류: '손잡이', 설계: l.손잡이설계 })));
   DATA = j;
   // 줄 순번이 바뀌므로 고객이 빼거나 바꾼 표시는 새로 시작한다
@@ -377,6 +389,7 @@ async function load() {
     render();
     status('');
     $v('#vDoc').hidden = false;
+    document.querySelectorAll('.v-shapes.pics .on').forEach((x) => 탭가운데(x, false));   // 숨겨진 동안엔 자리를 못 재서 여기서
     내메모받기();
   } catch (e) {
     status('견적서를 불러오지 못했습니다. 통신 상태를 확인해 주세요.', true);
@@ -546,11 +559,14 @@ function render() {
     }
     // 🚪 문 모양 탭 (민자/판넬문/세로홈). 누르면 이 화면에서 그 모양 금액으로 바뀐다
     if (l.모양 && Array.isArray(l.모양들) && l.모양들.length > 1) {
-      // 문 모양이 12가지라 탭엔 고른 모양과 민자만 (다른 모양이면 [모양이 달라요 · 사진 보내기])
-      const 탭모양 = l.모양들.length > 4 ? l.모양들.filter((m, k) => m.이름 === l.모양 || k === 0) : l.모양들;
-      if (탭모양.length > 1) H.push('<div class="v-seg v-shapes" data-i="' + i + '">' +
+      // 문·가구·싱크대·화장대는 모든 모양을 그림과 같이 옆으로 밀어서 고른다 (12/23 사장님: 샤시 단창/2중창처럼).
+      // 샤시 모양은 종류(단창·2중창·시스템)와 얽혀 있어 고른 모양과 기준만
+      const 그림탭 = 모양그림탭(l);
+      const 탭모양 = !그림탭 && l.모양들.length > 4 ? l.모양들.filter((m, k) => m.이름 === l.모양 || k === 0) : l.모양들;
+      if (탭모양.length > 1) H.push('<div class="v-seg v-shapes' + (그림탭 ? ' pics' : '') + '" role="group" aria-label="모양 고르기" data-i="' + i + '">' +
         탭모양.map((m) => '<button type="button" class="v-shapeb' + (m.이름 === l.모양 ? ' on' : '') +
-          '" data-i="' + i + '" data-m="' + esc(m.이름) + '">' + esc(m.이름) +
+          '" aria-pressed="' + (m.이름 === l.모양) + '" data-i="' + i + '" data-m="' + esc(m.이름) + '">' +
+          (그림탭 ? QuoteShapes.그림(l.모양분류 || '문', m.이름, { w: 34, h: (l.모양분류 || '문') === '문' ? 60 : 50 }) + '<span>' + esc(m.이름) + '</span>' : esc(m.이름)) +
           '<small>' + won(줄금액(모양곱(l, i, m.이름))) + '</small></button>').join('') +
         '</div>');
     }
@@ -568,7 +584,7 @@ function render() {
       const 근거줄 = !사진들.length && l.근거사진 ? d.라인들.find((x) => x.체크_ID === l.근거사진) : null;
       const 근거사진들 = 근거줄 ? 품목사진(근거줄.체크_ID).slice(0, 1) : [];
       const 그림 = 모양그림(i);
-      H.push('<div class="v-shapewhy' + (그림 ? ' pic' : '') + '" data-i="' + i + '">' + (!그림 ? '' : 모양3D인가(l) ? '<button type="button" class="v-shapepic" data-3d="' + i + '" aria-label="3D로 돌려 보기">' + 그림 + '</button>' : '<div class="v-shapepic">' + 그림 + '</div>') +
+      H.push('<div class="v-shapewhy' + (그림 ? 큰그림(l) ? ' wide' : ' pic' : '') + '" data-i="' + i + '">' + (!그림 ? '' : 모양3D인가(l) ? '<button type="button" class="v-shapepic" data-3d="' + i + '" aria-label="3D로 돌려 보기">' + 그림 + '</button>' : '<div class="v-shapepic">' + 그림 + '</div>') +
         '<div><b>견적기준</b><span>' + esc(모양근거(i)) + '</span>' +
         (근거사진들.length ? '<small>' + '같은 모양 사진 · ' + esc(줄이름(근거줄)) + '</small>' : '') + '</div></div>');
       // 🚪 판넬문: MDF 로 막고 시공하는 모습 (12/13 사장님 - 금액은 같고 마감이 깔끔). 고른 줄은 펼쳐서, 아니면 접어서
@@ -685,7 +701,8 @@ function render() {
       const i = +btn.dataset.i;
       const m = btn.dataset.m;
       if (m === DATA.라인들[i].모양) delete 모양선택[i]; else 모양선택[i] = m;
-      document.querySelectorAll('.v-shapeb[data-i="' + i + '"]').forEach((b) => b.classList.toggle('on', b === btn));
+      document.querySelectorAll('.v-shapeb[data-i="' + i + '"]').forEach((b) => { b.classList.toggle('on', b === btn); b.setAttribute('aria-pressed', b === btn); });
+      탭가운데(btn, true);
       줄다시그리기(i);
       금액다시쓰기();
       renderSum();

@@ -558,3 +558,14 @@ body.view { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); backg
 button.v-shapepic { position: relative; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: none; font: inherit; cursor: pointer; }
 button.v-shapepic.d3 img { display: block; }
 button.v-shapepic.d3 small { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 3px 0; background: rgba(33, 30, 27, .8); color: #fff; font-size: 12px; text-align: center; }
+
+/* 모양을 그림과 금액으로 모두 보여 주고 옆으로 밀어 고른다 (12/23 사장님) */
+.v-shapes.pics { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.v-shapes.pics::-webkit-scrollbar { display: none; }
+.v-shapes.pics .v-shapeb { flex: 0 0 88px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px 7px; color: #6b5c48; line-height: 1.25; word-break: keep-all; }
+.v-shapes.pics .v-shapeb small { margin-top: auto; font-size: 13px; color: #7d6c55; }
+.v-shapes.pics .v-shapeb.on { color: #4a3416; box-shadow: inset 0 0 0 2px #9c6f2e; }
+.v-shapes.pics .v-shapeb.on small { color: #8a5f22; }
+/* 가구·싱크대 3D 는 카드 폭만큼 크게 */
+.v-shapewhy.wide .v-shapepic { width: 100%; aspect-ratio: 3 / 2; margin-bottom: 8px; align-items: center; justify-content: center; background: #ded5c7; }
+.v-shapewhy.wide .v-shapepic img { width: 100%; height: 100%; object-fit: cover; }

@@ -19,6 +19,7 @@
 .qsd-sheet button{font:inherit;color:inherit;cursor:pointer}
 .qsd-top{display:flex;justify-content:space-between;align-items:center;padding:4px 4px 4px 14px}
 .qsd-top b{font-size:16px}
+.qsd-sheet .qsd-set{margin-left:auto;min-height:44px;padding:0 8px;border:0;background:none;color:#1e40af;font-size:14px;font-weight:700}
 .qsd-x{min-width:44px;min-height:44px;border:0;background:none;font-size:22px}
 .qsd-view{position:relative;flex:0 0 43%;background:#bdb6ab;overflow:hidden}
 .qsd-view p{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:20px;text-align:center;font-size:14px;color:#3f3a33}
@@ -100,7 +101,7 @@
     const dim = document.createElement('div');
     dim.className = 'qsd-dim';
     dim.innerHTML = '<div class="qsd-sheet" role="dialog" aria-label="' + 낱말 + ' 고르기">' +
-      '<div class="qsd-top"><b>' + esc(o.품목명) + ' ' + 낱말 + ' 고르기</b><button type="button" class="qsd-x" aria-label="닫기">✕</button></div>' +
+      '<div class="qsd-top"><b>' + esc(o.품목명) + ' ' + 낱말 + ' 고르기</b><button type="button" class="qsd-set">순서 · 배율 설정</button><button type="button" class="qsd-x" aria-label="닫기">✕</button></div>' +
       '<div class="qsd-view"><p>3D 그림을 불러오고 있어요…</p></div>' +
       '<div class="qsd-at"></div><div class="qsd-body"></div>' +
       '<div class="qsd-foot"><div class="qsd-sum"></div><div class="qsd-go"><button type="button" class="off">' + (장인가 ? '옆면' : 종류 === '상부장' ? '배치' : '배치 · 식탁') + ' 빼기</button><button type="button" class="ok">이대로 넣기</button></div></div></div>';
@@ -119,7 +120,7 @@
       const 손 = st.문짝 === '오픈 선반' ? '' : st.손잡이;
       return '<div class="qsd-h">문짝 모양<small>' + esc(st.문짝 + (손 ? ' + ' + 손 : '')) + ' ×' + Q.배율(o.분류, st.문짝, 손) + '</small></div>' +
         줄('문짝', o.분류, Q.모양들(o.분류), (n) => Q.그림(o.분류, n, { w: 44, h: 66 })) +
-        (st.문짝 === '오픈 선반' ? '' : '<div class="qsd-h">손잡이</div>' + 줄('손잡이', '손잡이', Q.손잡이표, (n) => Q.손잡이그림(n, 44, 66)));
+        (st.문짝 === '오픈 선반' ? '' : '<div class="qsd-h">손잡이</div>' + 줄('손잡이', '손잡이', Q.손잡이들(), (n) => Q.손잡이그림(n, 44, 66)));
     }
     // 싱크대: 배치 → 길이 → 식탁 → 큰 장. 길이를 나눠도 앞면 길이(금액)는 그대로다
     function 싱크칸() {
@@ -201,6 +202,10 @@
     dim.addEventListener('click', (e) => {
       if (움직임) { 움직임 = false; return; }
       if (e.target === dim || e.target.closest('.qsd-x')) { 닫기(); return; }
+      if (e.target.closest('.qsd-set')) {
+        window.ShapeSet.열기({ 닫음: (바뀜) => { if (!바뀜 || 닫힘) return; const y = $('.qsd-body').scrollTop; 그리기(); 눈금가운데(false); $('.qsd-body').scrollTop = y; } });
+        return;
+      }
       if (e.target.closest('.ok')) { const v = 지금(), 문 = 고른문(); 닫기(); o.고름(st.폭, v, 문); return; }
       if (e.target.closest('.off')) { const 문 = 고른문(); 닫기(); o.고름(st.폭, null, 문); return; }
       const at = e.target.closest('[data-at]');

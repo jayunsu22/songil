@@ -171,3 +171,25 @@ test('모양_추가 n8n: 숨긴 이름 줄은 모양 목록과 따로 준다 (12
   assert.strictEqual(s.method, 'POST');
   assert.strictEqual(s.body.fields.분류, '설정');
 });
+
+test('모양 순서 · 배율 설정 (12/23)', () => {
+  const Q = require('../quote_shapes.js');
+  Q.숨김넣기({ 가구: ['루바'], 순서: { 가구: ['세로홈', '민자'], 손잡이: ['노브'] }, 배율: { 가구: { 세로홈: 2.4, 민자: 3, '테두리 음각': 9 }, 손잡이: { 노브: 1.2 } } });
+  assert.deepStrictEqual(Q.모양들('싱크대').slice(0, 3).map((m) => m.이름), ['세로홈', '민자', '오픈 선반']);
+  assert.strictEqual(Q.손잡이들()[0].이름, '노브');
+  assert.strictEqual(Q.배율('가구', '세로홈', '노브'), 2.88);
+  assert.strictEqual(Q.배율('가구', '민자'), 1, '민자는 기준이라 늘 1.0');
+  assert.strictEqual(Q.배율('가구', '테두리 음각'), 3, '3.0 까지만');
+  assert.strictEqual(Q.배율('문', '세로홈'), 1.5, '문은 따로');
+  assert.deepStrictEqual([Q.처음배율('가구', '세로홈'), Q.처음순서('가구')[0]], [1.5, '민자']);
+  // 저장했다가 다시 읽어도 같다 (숨긴 이름도 같이)
+  const 담은 = JSON.parse(JSON.stringify(Q.숨김목록()));
+  assert.deepStrictEqual(Q.숨김넣기(담은), 담은);
+  assert.ok(Q.숨겼나('가구', '루바'));
+  // 견적서에 싣는 모양들: 숨긴 것은 빼고, 고른 것은 숨겼어도 둔다. 오픈 선반엔 손잡이를 안 곱한다
+  const 이름들 = (고른) => Q.견적모양들('가구', 고른, '노브').map((m) => m.이름);
+  assert.ok(!이름들('민자').includes('루바') && 이름들('루바').includes('루바'));
+  assert.strictEqual(Q.견적모양들('가구', '민자', '노브').find((m) => m.이름 === '오픈 선반').배율, 1.3);
+  Q.숨김넣기({});
+  assert.strictEqual(Q.배율('가구', '세로홈'), 1.5);
+});

@@ -26,10 +26,16 @@
   function 숨김저장() {
     return fetch(저장주소, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: 설정id || undefined, 이름: '고르기 숨김', 분류: '설정', 설계: { 숨김: Q.숨김목록() } }) }).then((r) => {
-      if (r.status === 401 || r.status === 403) throw new Error('사장님 열쇠가 있는 기기에서만 숨길 수 있어요');
+      if (r.status === 401 || r.status === 403) throw new Error('사장님 열쇠가 있는 기기에서만 저장돼요');
       if (!r.ok) throw new Error('저장을 못 했어요. 다시 눌러 주세요');
       return r.json();
     }).then((j) => { if (j && j.id) 설정id = j.id; 숨김적기(Q.숨김목록()); });
+  }
+  // 순서·배율 설정 (quote_shape_set.js). 못 저장하면 전 것으로 돌린다
+  function 설정저장(새) {
+    const 전 = Q.숨김목록();
+    Q.숨김넣기(새);
+    return 숨김저장().catch((e) => { 숨김적기(전); throw e instanceof TypeError ? new Error('인터넷이 안 돼서 저장을 못 했어요. 다시 눌러 주세요') : e; });
   }
   function 새모양받기() {
     if (typeof fetch !== 'function') return Promise.resolve(0);
@@ -76,6 +82,10 @@
 .spk-ok{min-height:52px;border:0;border-radius:12px;background:#2563eb;color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
 .spk-new{position:absolute;top:4px;right:4px;font-size:10px;font-weight:800;color:#fff;background:#7c3aed;border-radius:8px;padding:1px 6px}
 .spk-add{display:block;margin:4px 0 12px;padding:12px;border:1px dashed #7c3aed;border-radius:12px;color:#7c3aed;font-weight:700;text-align:center;text-decoration:none;font-size:14px}
+.spk-set{min-height:44px;margin-left:auto;border:0;background:none;color:#1e40af;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.spk-set+.spk-edit{margin-left:0}
+.spk-top b{flex:0 1 auto}
+.spk-top button{white-space:nowrap}
 .spk-edit{min-height:44px;margin-left:auto;border:0;background:none;color:#1e40af;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .spk-tag[hidden]{display:none!important}
 .spk-sheet:not(.edit) .spk-tag{display:none}
@@ -145,16 +155,16 @@
     let 모양 = Q.지금이름(분류, o.모양 || '');
     let mdf = !!o.mdf;
     let 손잡이 = 가구 ? (o.손잡이 || '') : '';
-    const 제목 = 분류 === '문' ? '문 모양 고르기' : 샤시 ? '샤시 모양 고르기' : Q.분류글(분류) + ' 문짝·손잡이 고르기';
+    const 제목 = 분류 === '문' ? '문 모양 고르기' : 샤시 ? '샤시 모양 고르기' : '문짝·손잡이 고르기';
     const dim = document.createElement('div');
     dim.className = 'spk-dim';
     dim.innerHTML = '<div class="spk-sheet" role="dialog" aria-label="' + esc(제목) + '">' +
-      '<div class="spk-top"><b>' + esc(제목) + '</b><button type="button" class="spk-edit">목록 정리</button><button type="button" class="spk-x" aria-label="닫기">×</button></div><p class="spk-help" hidden></p>' +
+      '<div class="spk-top"><b>' + esc(제목) + '</b>' + (가구 && window.ShapeSet ? '<button type="button" class="spk-set">순서 · 배율</button>' : '') + '<button type="button" class="spk-edit">목록 정리</button><button type="button" class="spk-x" aria-label="닫기">×</button></div><p class="spk-help" hidden></p>' +
       (가구 ? '<div class="spk-group">① 문짝 모양</div>' : '') +
       묶음들(분류).map((g) => (g.이름 ? '<div class="spk-group">' + esc(g.이름) + '</div>' : '') +
         '<div class="spk-grid' + (샤시 ? ' two' : '') + '">' + g.모양.map((m) => 칸글(분류, m)).join('') + '</div>').join('') +
       (가구 ? 새링크('가구', '여기 없는 문짝 새로 넣기 (사진으로)') : '') +
-      (가구 ? '<div class="spk-group">② 손잡이 모양</div><div class="spk-grid">' + Q.손잡이표.map((h) =>
+      (가구 ? '<div class="spk-group">② 손잡이 모양</div><div class="spk-grid">' + Q.손잡이들().map((h) =>
         '<button type="button" class="spk-it spk-h" data-h="' + esc(h.이름) + '">' + Q.손잡이그림(h.이름, 44, 66) +
         '<b>' + esc(h.이름) + '</b><span>' + esc(h.설명) + '</span><small>×' + Q.배율글(h.배율) + '</small><i class="spk-tag"></i></button>').join('') + '</div>' +
         새링크('손잡이', '여기 없는 손잡이 새로 넣기 (사진으로)') +
@@ -187,6 +197,12 @@
       Q.숨김넣기(새); 숨김표시();
       저장줄 = 저장줄.then(숨김저장).catch((e) => { 숨김적기(전); 숨김표시(); 안내(e.message); });
     };
+    // 순서·배율을 저장하고 오면 고르던 모양 그대로 창을 새로 그린다
+    const 설정단추 = dim.querySelector('.spk-set');
+    if (설정단추) 설정단추.addEventListener('click', () => window.ShapeSet.열기({ 탭: '가구', 닫음: (바뀜) => {
+      if (!바뀜) return;
+      닫기(); 열기(Object.assign({}, o, { 모양: 모양, mdf: mdf, 손잡이: 손잡이 }));
+    } }));
     let 저장줄 = Promise.resolve();
     dim.querySelector('.spk-edit').addEventListener('click', (e) => {
       const btn = e.currentTarget;
@@ -241,5 +257,5 @@
     그리기();
   }
 
-  window.ShapePick = { 버튼글: 버튼글, 열기: 열기, 단계글: 단계글, 새모양받기: 새모양받기 };
+  window.ShapePick = { 버튼글: 버튼글, 열기: 열기, 단계글: 단계글, 새모양받기: 새모양받기, 설정저장: 설정저장, 설정잠금: (v) => { 정리중 = v; } };
 })();

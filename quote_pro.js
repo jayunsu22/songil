@@ -859,6 +859,18 @@ function buildItem(item, 구역) {
   return box;
 }
 
+/* 순서·배율 설정(quote_shape_set.js)을 저장하면, 지금 쓰던 견적에서 그 모양의 배율 그대로인 줄만 새 배율로 맞춘다.
+   난이도를 손으로 고쳤거나 금액을 고정한 줄은 그대로 둔다 (12/23 사장님) */
+document.addEventListener('shape-setting', (e) => {
+  const 새 = QuoteShapes.숨김목록(), 맞출 = [];
+  const 셈 = (id) => { const s = state.선택[id]; return QuoteShapes.배율(QuoteShapes.분류(ROWS.get(id).item.표시_품목명), s.모양, s.손잡이); };
+  QuoteShapes.숨김넣기(e.detail.전);
+  Object.keys(state.선택).forEach((id) => { const s = state.선택[id]; if (s.모양 && !s.고정 && ROWS.get(id) && 셈(id) === s.난이도) 맞출.push(id); });
+  QuoteShapes.숨김넣기(새);
+  맞출.forEach((id) => { state.선택[id].난이도 = 셈(id); syncRow(ROWS.get(id)); });
+  if (맞출.length) { refresh(); persist(); }
+});
+
 /* 🧊 옆면 고르기 (12/23). 금액 규칙은 quote_side.js, 3D 창은 quote_side_pick.js */
 function 옆면고르기(item, 구역, row, 평형별) {
   const s = state.선택[item.체크_ID];
@@ -1320,7 +1332,7 @@ function 모양줄(item, s) {
   // 가구는 손잡이 배율까지 곱한 배율로 싣는다 (견적서 모양 탭은 문짝만 바꾸고 손잡이는 그대로)
   const 손 = QuoteShapes.손잡이있음(분) && s.손잡이 ? s.손잡이 : '';
   return Object.assign({ 모양: QuoteShapes.지금이름(분, s.모양), 모양분류: 분,
-    모양들: QuoteShapes.모양들(분).map((m) => ({ 이름: m.이름, 배율: QuoteShapes.배율(분, m.이름, 손) })) },
+    모양들: QuoteShapes.견적모양들(분, s.모양, 손) },
     손 ? { 손잡이: 손 } : {},
     s.MDF && QuoteShapes.MDF가능(분, QuoteShapes.지금이름(분, s.모양)) ? { MDF: true } : {});
 }
@@ -1330,7 +1342,7 @@ function 직접모양줄(c) {
   if (!c || !c.모양 || !c.모양분류) return {};
   const 손 = QuoteShapes.손잡이있음(c.모양분류) && c.손잡이 ? c.손잡이 : '';
   return Object.assign({ 모양: c.모양, 모양분류: c.모양분류,
-    모양들: QuoteShapes.모양들(c.모양분류).map((m) => ({ 이름: m.이름, 배율: QuoteShapes.배율(c.모양분류, m.이름, 손) })) },
+    모양들: QuoteShapes.견적모양들(c.모양분류, c.모양, 손) },
     손 ? { 손잡이: 손 } : {}, c.MDF ? { MDF: true } : {});
 }
 

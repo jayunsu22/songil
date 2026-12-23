@@ -224,6 +224,14 @@
       const r = await fetch(W + 'shape-save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(몸) });
       if (r.status === 401 || r.status === 403) throw new Error('사장님 열쇠가 있는 폰에서만 저장돼요');
       if (!r.ok) throw new Error('저장을 못 했어요');
+      // 순서·배율 설정에서 따로 정한 배율이 있으면 그것도 지금 고친 값으로 (안 그러면 옛 설정이 이긴다)
+      const 설정 = Q.숨김목록(), 칸 = 설정.배율[st.분류];
+      if (있던 && 설정id && 칸 && 칸[이름] != null && 칸[이름] !== st.배율) {
+        칸[이름] = st.배율;
+        const r2 = await fetch(W + 'shape-save', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: 설정id, 이름: '고르기 숨김', 분류: '설정', 설계: { 숨김: 설정 } }) });
+        if (!r2.ok) throw new Error('모양은 저장했는데 배율을 못 바꿨어요. 다시 눌러 주세요');
+      }
       toast(있던 ? '고친 모양을 저장했어요' : '새 모양을 저장했어요. 견적 고르기 창에 나와요');
       st.사진 = null; st.설계 = null; st.AI = false; st.배율 = 1;
       ['nameInput', 'descInput', 'workInput'].forEach((id) => { $(id).value = ''; });
@@ -239,7 +247,7 @@
   });
 
   /* 지금까지 넣은 새 모양 (누르면 다시 고치기, 숨기기) */
-  let 목록 = [];
+  let 목록 = [], 설정id = '';
   function 목록그리기() {
     const el = $('myList');
     if (!목록.length) { el.innerHTML = '<div class="sn-s">아직 없어요</div>'; return; }
@@ -255,6 +263,7 @@
       const r = await fetch(W + 'shape-list');
       const j = await r.json();
       목록 = (j && j.모양들) || [];
+      if (j && j.숨김) { Q.숨김넣기(j.숨김); 설정id = j.설정id || ''; }
       try { localStorage.setItem('quote_shapes_custom_v1', JSON.stringify(목록)); } catch (e) { /* 가득 참 */ }
       Q.새모양넣기(목록);
     } catch (e) {
@@ -266,7 +275,8 @@
     const b = e.target.closest('button[data-x]'); if (!b) return;
     const m = 목록[Number(b.closest('[data-i]').dataset.i)]; if (!m) return;
     if (b.dataset.x === 'edit') {
-      st.분류 = m.분류; st.묶음 = m.묶음 || 묶음표[m.분류][0] || ''; st.설계 = D.정리(m.분류, m.설계); st.AI = false; st.배율 = Number(m.배율) || 1;
+      st.분류 = m.분류; st.묶음 = m.묶음 || 묶음표[m.분류][0] || ''; st.설계 = D.정리(m.분류, m.설계); st.AI = false;
+      st.배율 = m.분류 === '손잡이' ? Q.손잡이배율('가구', m.이름) : Q.배율(m.분류, m.이름);   // 설정 화면에서 고친 배율이 있으면 그것
       $('nameInput').value = m.이름; $('descInput').value = m.설명 || ''; $('workInput').value = (m.작업설명 || []).join('\n');
       칩그리기(); 그림(); 고치기그리기(); 배율그리기(); 칩표시();
       window.scrollTo({ top: 0, behavior: 'smooth' });
