@@ -152,11 +152,17 @@
         G.add(d.group);
         if (d.벽 === '구멍') G.add(B(-2.4, 0, -0.13, 2.4 - d.틀, 천, 0.13, wall), B(w + d.틀, 0, -0.13, 2.4 - d.틀, 천, 0.13, wall), B(-d.틀, d.h, -0.13, w + 2 * d.틀, 천 - d.h, 0.13, wall),
           B(-2.4, 0, -2.6, w + 4.8, 천, 0.05, wall), B(-3, -0.05, -2.6, w + 6, 0.05, 7, floor), B(-2.4, 0, 0, 2.4 - d.틀, 0.07, 0.012, skirt), B(w + d.틀, 0, 0, 2.4 - d.틀, 0.07, 0.012, skirt));
-        else G.add(B(-1.6, 0, -d.d - 0.1, w + 3.2, 천, 0.1, wall), B(-2.6, -0.05, -d.d - 0.1, w + 5.2, 0.05, d.d + 3.4, floor));
+        else G.add(B(-1.6, 0, -d.d - 0.1, w + 3.2, 천, 0.1, wall), B(-2.6, -0.05, -d.d - 0.1, w + 5.2, 0.05, d.d + 3.4 + (d.앞 || 0), floor));
+        if (d.왼벽) G.add(B(-0.1, 0, -d.d, 0.1, 천, d.d + d.왼벽, wall));
         if (d.벽 === '구석') G.add(B(-0.1, 0, -d.d, 0.1, 천, d.d, wall));
         G.position.x = -w / 2;
         sc.add(G);
         크기 = { W: w + 0.15, D: d.벽 === '구멍' ? 0.1 : d.d, H: d.h, y0: 0, 쪽: 1, 각: d.벽 === '구석' ? 0.75 : 0.45 };
+        if (d.벽 === '주방') {   // 앞으로 나온 아일랜드까지 재고, 조금 위에서 내려다본다
+          Object.assign(크기, { 앞: d.앞, 앞높이: 1.15, 위: 1.5, 각: 0.6, 볼곳: [d.볼곳[0] - w / 2, d.볼곳[1], d.볼곳[2]] });
+          sun.position.set(2.2, 3, d.앞 + 3.6);
+          sun.target.position.set(0, 0.9, d.앞 / 2);
+        }
         return;
       }
       if (o.종류 === '문') {
@@ -205,8 +211,9 @@
     function 시점(이름) {
       const b = 크기, a = cam.aspect, tan = Math.tan(cam.fov * Math.PI / 360);
       if (이름 === '가까이') {
-        const t = new T.Vector3(b.벽가운데 || 0, Math.max(b.y0 + 0.35, Math.min(1.2, (b.y0 + b.H) / 2)), 0), r = 1.75;
-        cam.position.set(t.x + Math.sin(0.4) * r * b.쪽, t.y + 0.25, Math.cos(0.4) * r);
+        const t = new T.Vector3(b.벽가운데 || 0, Math.max(b.y0 + 0.35, Math.min(1.2, (b.y0 + b.H) / 2)), 0), r = b.볼곳 ? 2.3 : 1.75, 각 = b.볼곳 ? b.각 : 0.4;
+        if (b.볼곳) t.set(...b.볼곳);
+        cam.position.set(t.x + Math.sin(각) * r * b.쪽, t.y + (b.볼곳 ? 0.8 : 0.25), t.z + Math.cos(각) * r);
         cam.lookAt(t);
         cam.updateMatrixWorld();
         return { t: t, 거리: r };
@@ -220,7 +227,7 @@
       };
       // 장의 여덟 모서리가 화면 안에 다 들어올 때까지 조금씩 물러난다
       const 들어옴 = () => [-1, 1].every((x) => [b.y0, b.H].every((y) => [b.앞 || 0, -b.D].every((z) => {
-        const p = new T.Vector3(x * b.W / 2, y, z).project(cam);
+        const p = new T.Vector3(x * b.W / 2, b.앞높이 && y === b.H && z > 0 ? b.앞높이 : y, z).project(cam);
         return Math.abs(p.x) < 0.96 && Math.abs(p.y) < 0.96 && p.z < 1;
       })));
       let 거리 = (b.H - b.y0 + 0.1) / 2 / tan * Math.max(1, 0.8 / a);
