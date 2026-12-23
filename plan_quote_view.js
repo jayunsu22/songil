@@ -40,6 +40,19 @@
 
   function 핀들() { state.도면핀 = state.도면핀 || []; return state.도면핀; }
   function 도면읽기() { try { const m = JSON.parse(localStorage.getItem(도면KEY) || '{}'); return m[현장ID확보()] || ''; } catch (e) { return ''; } }
+  /* 저장함 견적에 도면 그림 주소(state.도면주소, 예 'plan_img/….jpg')가 실려 있으면 그 그림을 받아 폰에 넣는다 (12/23 사장님:
+     평면도로 뽑아 저장함에 넣어 준 견적은 불러오기만 해도 도면과 번호가 나와야). 폰에 이미 도면이 있으면 그것을 쓴다 */
+  function 도면받기() {
+    const 주소 = state.도면주소;
+    if (!주소 || 도면읽기()) return Promise.resolve(false);
+    return fetch(주소).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(줄이기).then((d) => {
+      if (state.도면주소 !== 주소) return false;   // 그새 다른 견적을 불러왔다
+      if (!도면읽기()) 도면쓰기(d);
+      return !!도면읽기();
+    });
+  }
+  // 도면을 손으로 바꾸거나 돌리면 실려 온 그림은 더 쓰지 않는다 (핀 자리가 달라진다)
+  function 도면고침(data) { delete state.도면주소; const ok = 도면쓰기(data); persist(); return ok; }
   function 도면쓰기(data) {
     try {
       const m = JSON.parse(localStorage.getItem(도면KEY) || '{}'), id = 현장ID확보();
@@ -68,6 +81,10 @@
   function 열기() {
     if (!MASTER || !MASTER.zones) { toast('방문견적 품목을 아직 못 받았어요. 잠시 뒤 다시 눌러 주세요.'); return; }
     const d = 도면읽기();
+    if (!d && state.도면주소) {
+      도면받기().then((ok) => { if (ok) 열기(); else toast('도면을 열지 못했어요'); }).catch(() => toast('도면을 받지 못했어요. 통신 상태를 확인하고 다시 눌러 주세요.'));
+      return;
+    }
     if (!d) { 고르기.value = ''; 고르기.click(); return; }
     $('#plImg').src = d;
     판.hidden = false; document.body.classList.add('pl-open');
@@ -88,7 +105,7 @@
     if (!f) return;
     try {
       const d = await 줄이기(f);
-      if (!도면쓰기(d)) toast('폰 저장 공간이 모자라 도면을 저장하지 못했어요 — 이번에만 보여요');
+      if (!도면고침(d)) toast('폰 저장 공간이 모자라 도면을 저장하지 못했어요 — 이번에만 보여요');
       $('#plImg').src = d;
       판.hidden = false; document.body.classList.add('pl-open');
       새핀 = null; 고르는 = null; 그리기(); 배율맞추기(1);
@@ -147,7 +164,7 @@
         if (종류 === 'rot') { const x = 새핀.x; 새핀.x = Math.round((100 - 새핀.y) * 10) / 10; 새핀.y = x; }
         else 새핀.x = Math.round((100 - 새핀.x) * 10) / 10;
       }
-      if (!도면쓰기(nd)) toast('폰 저장 공간이 모자라 돌린 도면을 저장하지 못했어요 — 이번에만 보여요');
+      if (!도면고침(nd)) toast('폰 저장 공간이 모자라 돌린 도면을 저장하지 못했어요 — 이번에만 보여요');
       $('#plImg').src = nd;
       if (핀들().length) persist();
       그리기();
@@ -433,6 +450,8 @@
   function 핀번호들(id) { return 핀들().filter((p) => p.id === id).map((p) => p.n); }
   function 도면구운것(견적에있음) {
     const 핀 = 핀들().filter((p) => p.id && (!견적에있음 || 견적에있음.has(p.id)));
+    // 아직 못 받은 도면이면 받아서 굽는다
+    if (핀.length && !도면읽기() && state.도면주소) return 도면받기().then((ok) => (ok ? 도면구운것(견적에있음) : null));
     const d = 도면읽기();
     if (!핀.length || !d) return Promise.resolve(null);
     return new Promise((ok) => {
@@ -457,7 +476,7 @@
     });
   }
   // 발행 때 '도면이 같이 나가요' 를 물을지 — 이 현장에 도면 그림이 있어야 나간다
-  function 도면있음() { return !!도면읽기(); }
+  function 도면있음() { return !!(도면읽기() || state.도면주소); }
   window.PlanQuoteView = { 핀번호들, 도면구운것, 도면있음 };
 
   // 목록에서 고른 핀이 화면 밖이면 그쪽으로 민다
