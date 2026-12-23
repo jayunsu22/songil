@@ -198,8 +198,8 @@
     const J = o.손잡이 === '손잡이 없음' && !open ? .03 : 0;
     const dark = (i, h) => G.add(box(L + i * bw + .001, y0, -.0255, bw - .002, h, .005, M.dark));
     for (let i = 0; i < n; i++) {
-      const bx = L + i * bw, w = bw - .004, hand = { name: o.손잡이, 설계: o.손잡이설계, side: i % 2 && o.손잡이 !== '세로 라인' ? 'left' : 'right' };
-      const put = (h, spec, hd, y) => { const f = leaf(w, h, spec, M, hd); f.position.set(bx + .002, y, -.02); G.add(f); };
+      const bx = L + i * bw, w = bw - .007, hand = { name: o.손잡이, 설계: o.손잡이설계, side: i % 2 && o.손잡이 !== '세로 라인' ? 'left' : 'right' };
+      const put = (h, spec, hd, y) => { const f = leaf(w, h, spec, M, hd); f.position.set(bx + .0035, y, -.02); G.add(f); };
       if (i === m) {
         const all = o.거울칸 === '전체', nic = o.거울칸 === '움푹';
         dark(i, nic ? low : hh);
@@ -239,9 +239,9 @@
       if (seen) { U.add(box(t, lo + hh / 2, -D, W - 2 * t, t, D - .03, F)); for (let i = 1; i < n; i++) U.add(box(i * bw - t / 2, lo, -D, t, hh, D - .022, F)); }
       else U.add(box(t, lo, -.0255, W - 2 * t, hh - .001, .005, M.dark));
       if (!open) for (let i = 0; i < n; i++) {
-        const w = bw - .004, h = hh - .004 - J, side = i % 2 && o.손잡이 !== '세로 라인' ? 'left' : 'right';
+        const w = bw - .007, h = hh - .004 - J, side = i % 2 && o.손잡이 !== '세로 라인' ? 'left' : 'right';
         const f = leaf(w, h, o.문짝설계 ? designSpec(o.문짝설계, w, h) : furnitureSpec(o.문짝, w, h), M, { name: o.손잡이, side, 설계: 손 ? Object.assign({}, 손, { 자리 }) : null });
-        f.position.set(i * bw + .002, lo + .002 + (자리 === '아래' ? J : 0), -.02); U.add(f);
+        f.position.set(i * bw + .0035, lo + .002 + (자리 === '아래' ? J : 0), -.02); U.add(f);
       }
       U.position.set(0, y0, z); G.add(U);
     };
@@ -251,7 +251,8 @@
       // 상판과 물 쓰는 자리 (필름은 안 붙인다)
       const y = 하부.높이, a = Math.min(.7, W * .5), x = (W - a) / 2;
       G.add(box(-.005, y, -하부.깊이, W + .01, .035, 하부.깊이 + .012, M.top));
-      if (o.꺾임줄) G.add(box(x, y + .0352, -하부.깊이 + .1, a, .006, .36, M.dark));   // 꺾인 쪽엔 가스레인지 자리
+      if (M.tile) G.add(box(0, y + .035, -하부.깊이, W, 상부y - y - .035, .006, M.tile));   // 벽 타일
+      if (o.꺾임줄) G.add(box(x, y + .0352, -하부.깊이 + .1, a, .006, .36, M.black || M.dark));   // 꺾인 쪽엔 전기레인지 자리
       else G.add(box(x, y + .0352, -하부.깊이 + .1, a, .002, .38, M.dark), box(W / 2 - .012, y + .035, -하부.깊이 + .05, .024, .26, .024, M.metal), box(W / 2 - .012, y + .28, -하부.깊이 + .05, .024, .02, .19, M.metal));
     }
     if (o.종류 !== '하부장') 장(상부y, 상부.높이, 상부.깊이, 0, 상부.깊이 - 하부.깊이, '아래');
@@ -273,6 +274,7 @@
       g.rotation.y = 왼 ? Math.PI / 2 : -Math.PI / 2; g.position.set(왼 ? 0 : W, 0, 왼 ? 길이 : 0); G.add(g);
       const x = 왼 ? -D : W;   // 모서리: 상판과 상부장 막음판
       if (아래) G.add(box(x, 0, -D, D, H, D - .0005, F), box(x, H, -D, D, .035, D + .001, M.top));
+      if (아래 && M.tile) G.add(box(x, H + .035, -D, D, 상부y - H - .035, .006, M.tile), box(왼 ? -D : W + D - .006, H + .035, -D, .006, 상부y - H - .035, D, M.tile));
       if (위) G.add(box(x, 상부y, -D, D, UH, UD, F), box(왼 ? -D : W + D - UD, 상부y, UD - D, UD, UH, D - UD, F));
     };
     if (A) 팔(A, true);
@@ -286,11 +288,13 @@
         const w = .62;
         g.add(box(x, 0, -d, t, C, d - .0202, F), box(x + w - t, 0, -d, t, C, d - .0202, F), box(x, C - t, -d, w, t, d - .0202, F), box(x, 0, -d, w, C, .01, F), box(x, .8, -d, w, t, d - .0202, F), box(x, 1.27, -d, w, t, d - .0202, F));
         g.add(box(x + t, 0, -.06, w - 2 * t, .08, .01, M.dark));
+        if (M.black) g.add(box(x + .06, .819, -.5, w - .12, .3, .42, M.steel), box(x + .08, .84, -.08, w - .25, .26, .004, M.black));   // 전자레인지
         문들(g, x, .08, w, .72, 1); 문들(g, x, 1.29, w, C - 1.29, 1); x += w;
       }
       if (s.냉장고장) {
         const w = 1, 문y = 1.8;
         g.add(box(x, 0, -d, t * 1.6, C, d, F), box(x + w - t * 1.6, 0, -d, t * 1.6, C, d, F), box(x, 0, -d, w, C, .01, F), box(x, 문y, -d, w, t, d - .0202, F), box(x, C - t, -d, w, t, d - .0202, F));
+        if (M.steel) { g.add(box(x + .05, .03, -d + .02, w - .1, 1.72, d - .04, M.steel), box(x + w / 2 - .002, .03, -.0195, .004, 1.72, .001, M.dark)); [-1, 1].forEach(k => g.add(box(x + w / 2 + k * .035 - .008, .6, -.012, .016, .75, .02, M.metal))); }   // 냉장고
         문들(g, x + t * 1.6, 문y, w - t * 3.2, C - 문y, 2);
       }
       if (ㄷ) { g.rotation.y = Math.PI / 2; g.position.set(0, 0, A + x + (s.냉장고장 ? 1 : 0)); } else g.position.set(W, 0, 0);

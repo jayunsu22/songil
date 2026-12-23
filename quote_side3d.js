@@ -38,6 +38,60 @@
     }, root.QuoteSide.크기);
   }
 
+  /* 바닥·상판·타일 무늬 (12/23 사장님: 실물처럼). 그림 파일 없이 그때 그린다. 가구는 흰색 그대로 - 필름은 고객이 정한다.
+     칸 = 무늬 한 장이 덮는 실제 길이(m). 모든 면의 무늬 좌표가 1 = 1m 라 그대로 이어진다 (quote_shape3d.js realUV) */
+  const 무늬들 = {};
+  function 무늬(이름, 칸, 그리는법) {
+    if (!무늬들[이름]) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 1024;
+      let 씨 = 7;   // 볼 때마다 같은 무늬가 나오게 정해진 난수
+      그리는법(c.getContext('2d'), () => (씨 = (씨 * 16807) % 2147483647) / 2147483647);
+      무늬들[이름] = c;
+    }
+    const t = new root.THREE.CanvasTexture(무늬들[이름]);
+    t.wrapS = t.wrapT = root.THREE.RepeatWrapping;
+    t.repeat.set(1 / 칸, 1 / 칸);
+    t.encoding = root.THREE.sRGBEncoding;
+    t.anisotropy = 8;
+    return t;
+  }
+  function 마루(g, r) {
+    const 줄 = 12, h = 1024 / 줄;
+    for (let i = 0; i < 줄; i++) for (let k = 0, 밀림 = Math.floor(r() * 1024); k < 1; k++) {
+      const x = 밀림, 밝 = 46 + r() * 9;
+      [x, x - 1024].forEach((x0) => { g.fillStyle = 'hsl(' + (31 + r() * 4) + ',29%,' + 밝 + '%)'; g.fillRect(x0, i * h, 1024, h); });
+      for (let n = 0; n < 26; n++) {
+        const y = i * h + r() * h, 휨 = (r() - 0.5) * 10;
+        g.strokeStyle = 'rgba(105,66,30,' + (0.05 + r() * 0.12) + ')'; g.lineWidth = 0.6 + r() * 1.8;
+        [x, x - 1024].forEach((x0) => {
+          g.save(); g.beginPath(); g.rect(x0, i * h, 1024, h); g.clip();
+          g.beginPath(); g.moveTo(x0, y); g.quadraticCurveTo(x0 + 512, y + 휨, x0 + 1024, y); g.stroke(); g.restore();
+        });
+      }
+      g.fillStyle = 'rgba(70,42,20,.55)';
+      [x, x - 1024].forEach((x0) => g.fillRect(x0, i * h, 2, h));
+      g.fillRect(0, i * h, 1024, 1.5);
+    }
+  }
+  function 돌(g, r) {
+    g.fillStyle = '#a8a199'; g.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 9000; i++) {
+      const v = r();
+      g.fillStyle = v < 0.45 ? 'rgba(120,112,102,.35)' : v < 0.8 ? 'rgba(225,220,212,.5)' : 'rgba(80,72,64,.4)';
+      const a = 1 + r() * 4; g.fillRect(r() * 1024, r() * 1024, a, a);
+    }
+  }
+  function 타일(g, r) {
+    const w = 256, h = 128;
+    g.fillStyle = '#a9a295'; g.fillRect(0, 0, 1024, 1024);
+    for (let y = 0; y < 8; y++) for (let x = -1; x < 4; x++) {
+      g.fillStyle = 'hsl(42,20%,' + (84 + ((x + 4 + y * 3) % 4)) + '%)';
+      g.fillRect(x * w + (y % 2 ? w / 2 : 0) + 3, y * h + 3, w - 6, h - 6);
+      if (y % 2 && x === -1) g.fillRect(3 * w + w / 2 + 3, y * h + 3, w / 2, h - 6);
+    }
+  }
+
   function 무대(cv) {
     const T = root.THREE, R = new T.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
     R.outputEncoding = T.sRGBEncoding;
@@ -45,9 +99,9 @@
     R.shadowMap.type = T.PCFSoftShadowMap;
     R.shadowMap.autoUpdate = false;
     R.toneMapping = T.ACESFilmicToneMapping;
-    R.toneMappingExposure = 0.86;
+    R.toneMappingExposure = 0.92;
     const sc = new T.Scene();
-    sc.background = new T.Color('#bdb6ab');
+    sc.background = new T.Color('#f1ede6').convertSRGBToLinear();
     // 거울·손잡이에 비치는 작은 방: 큰 창 하나 + 천장 등
     const env = new T.Scene();
     env.add(new T.Mesh(new T.BoxGeometry(10, 6, 10), new T.MeshBasicMaterial({ color: '#5d5a56', side: T.BackSide })));
@@ -60,7 +114,7 @@
     lamp(4.8, 0, 3, 2, 3, Math.PI / 2, 0, 0.5);
     sc.environment = new T.PMREMGenerator(R).fromScene(env, 0.03).texture;
     const cam = new T.PerspectiveCamera(42, 1, 0.05, 40);
-    const sun = new T.DirectionalLight('#fff6ea', 0.95);
+    const sun = new T.DirectionalLight('#ffe9cc', 1.45);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.radius = 6;
@@ -68,17 +122,20 @@
     sun.shadow.normalBias = 0.012;
     Object.assign(sun.shadow.camera, { left: -4.6, right: 4.6, top: 3.6, bottom: -3.6, near: 0.1, far: 14 });
     sc.add(sun, sun.target);
-    const std = (o) => new T.MeshStandardMaterial(o);
-    const 흰 = std({ color: '#f1f0ec', roughness: 0.5 });
+    sc.add(new T.HemisphereLight('#ffffff', '#d9b98f', 0.22));
+    // three 0.147 은 색 글자(#…)를 화면 색이 아니라 빛 양으로 읽어 온통 뿌옇게 나온다 - 바꿔서 넣는다
+    const std = (o) => { const m = new T.MeshStandardMaterial(Object.assign({ envMapIntensity: 0.55 }, o)); if (o.color) m.color.convertSRGBToLinear(); return m; };
+    const 흰 = std({ color: '#ebe7df', roughness: 0.42 });
     const M = {
       film: 흰, side: 흰,
       dark: std({ color: '#24211e', roughness: 1, envMapIntensity: 0.3 }), groove: std({ color: '#37322c', roughness: 1, envMapIntensity: 0.5 }),
       line: std({ color: '#4b4a49', roughness: 0.4, metalness: 0.5 }), metal: std({ color: '#b9bbbd', roughness: 0.28, metalness: 1 }),
       glass: std({ color: '#d7e8ee', roughness: 0.12, transparent: true, opacity: 0.42, depthWrite: false }),
-      top: std({ color: '#8b8781', roughness: 0.35 }),
+      top: std({ map: 무늬('돌', 0.6, 돌), roughness: 0.22 }), tile: std({ map: 무늬('타일', 0.6, 타일), roughness: 0.18 }),
+      steel: std({ color: '#aeb2b5', roughness: 0.32, metalness: 0.85 }), black: std({ color: '#16171a', roughness: 0.12 }),
       mirror: std({ color: '#93a8ad', roughness: 0.05, metalness: 1, envMapIntensity: 0.6 }),
     };
-    const wall = std({ color: '#9d9384', roughness: 0.95 }), floor = std({ color: '#6a645b', roughness: 0.8 }), skirt = std({ color: '#6d675f', roughness: 0.8 });
+    const wall = std({ color: '#cbbfae', roughness: 0.95 }), floor = std({ map: 무늬('마루', 1.9, 마루), roughness: 0.42 }), skirt = std({ color: '#efe8dc', roughness: 0.6 });
     let G = null, 크기 = null;
 
     function 그리기(장) {
