@@ -5,9 +5,9 @@
    발행 스냅샷(견적서에 찍힌 품목 줄)에서 작성 상태를 다시 만든다.
    DOM·네트워크 없음. node 테스트: test/quote_box.test.js */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.QuoteBox = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(() => require('./quote_side.js'));
+  else root.QuoteBox = factory(() => root.QuoteSide);   // quote_side.js 는 뒤에 불리므로 쓸 때 찾는다
+})(typeof self !== 'undefined' ? self : this, function (옆면모듈) {
   'use strict';
 
   const 키 = (id) => String(id);
@@ -118,7 +118,7 @@
         if (l.모양) st.선택[l.체크_ID].모양 = l.모양;   // 🚪 문 모양 (2026-12-13)
         if (l.MDF) st.선택[l.체크_ID].MDF = true;     // 🚪 판넬문 MDF 막기
         if (l.손잡이) st.선택[l.체크_ID].손잡이 = l.손잡이;   // 🗄 가구 손잡이 (12/22)
-        if (l.옆면) st.선택[l.체크_ID].옆면 = { 왼: l.옆면.왼, 오른: l.옆면.오른, 거울칸: l.옆면.거울칸, 거울자리: l.옆면.거울자리, 문수: l.옆면.문수 };   // 🧊 붙박이장 옆면 (12/23)
+        if (l.옆면) st.선택[l.체크_ID].옆면 = 옆면모듈().고른값(l.옆면);   // 🧊 붙박이장 옆면 (12/23)
         const o = 옵션들[옵션] || 옵션들[0] || it;
         if (l.품목설명 != null && l.품목설명 !== (o.품목설명 || '') && !it.파생) st.설명[l.체크_ID] = String(l.품목설명);
         if (it.적용평형 && it.적용평형 !== '공통' && st.평형 === '확인안됨') st.평형 = it.적용평형;

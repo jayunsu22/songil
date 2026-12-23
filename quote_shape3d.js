@@ -226,6 +226,7 @@
      손잡이는 아래 장은 문짝 위쪽, 위 장은 문짝 아래쪽에 붙인다 */
   const 상부y = 1.45;
   function kitchen(o, M) {
+    if (o.모양) return layout(o, M);
     const G = new T.Group(), W = o.폭, n = o.문수, bw = W / n, t = .018, F = M.film, open = o.문짝 === '오픈 선반';
     const seen = open || o.문짝 === '유리 문짝' || !!o.문짝설계 && o.문짝설계.칸들.some(k => k.종류 === '유리' || k.종류 === '블라인드');
     const J = o.손잡이 === '손잡이 없음' && !open ? .03 : 0, 손 = o.손잡이설계 || 기본손[o.손잡이];
@@ -249,10 +250,75 @@
       장(0, 하부.높이, 하부.깊이, .1, 0, '위');
       // 상판과 물 쓰는 자리 (필름은 안 붙인다)
       const y = 하부.높이, a = Math.min(.7, W * .5), x = (W - a) / 2;
-      G.add(box(-.005, y, -하부.깊이, W + .01, .035, 하부.깊이 + .012, M.top), box(x, y + .0352, -하부.깊이 + .1, a, .002, .38, M.dark), box(W / 2 - .012, y + .035, -하부.깊이 + .05, .024, .26, .024, M.metal), box(W / 2 - .012, y + .28, -하부.깊이 + .05, .024, .02, .19, M.metal));
+      G.add(box(-.005, y, -하부.깊이, W + .01, .035, 하부.깊이 + .012, M.top));
+      if (o.꺾임줄) G.add(box(x, y + .0352, -하부.깊이 + .1, a, .006, .36, M.dark));   // 꺾인 쪽엔 가스레인지 자리
+      else G.add(box(x, y + .0352, -하부.깊이 + .1, a, .002, .38, M.dark), box(W / 2 - .012, y + .035, -하부.깊이 + .05, .024, .26, .024, M.metal), box(W / 2 - .012, y + .28, -하부.깊이 + .05, .024, .02, .19, M.metal));
     }
     if (o.종류 !== '하부장') 장(상부y, 상부.높이, 상부.깊이, 0, 상부.깊이 - 하부.깊이, '아래');
     return { group: G, w: W, h: o.종류 === '하부장' ? 하부.높이 + .04 : 상부y + 상부.높이, d: 하부.깊이, y0: o.종류 === '상부장' ? 1.1 : 0 };
+  }
+
+  /* 싱크대 모양 (ㄱ자·ㄷ자 + 식탁 + 큰 장). o.모양 = QuoteSide 정리 값(배치·꺾1·꺾2·식탁·식탁폭·냉장고장·키큰장·뒤집기).
+     가운데 벽 앞면 = z 0, x 0~W. 꺾인 쪽은 왼쪽이 x 0 을, 오른쪽이 x W 를 앞면으로 z 0 부터 앞으로 나온다.
+     안 뒤집었을 때 일자·ㄱ자는 왼쪽 끝에 식탁·오른쪽 끝에 큰 장, ㄷ자는 그 반대 (quote_side.js 끝가림 과 같다) */
+  const 큰장높이 = 2.15;
+  function layout(o, M) {
+    const G = new T.Group(), s = o.모양, S = o.싱크, 위 = o.종류 !== '하부장', 아래 = o.종류 !== '상부장', F = M.film;
+    const D = S.하부.깊이, H = S.하부.높이, UD = S.상부.깊이, UH = S.상부.높이, t = .018;
+    const ㄷ = s.배치 === 'ㄷ자', A = s.배치 && s.배치 !== '일자' ? s.꺾1 : 0, B = ㄷ ? s.꺾2 : 0, W = Math.max(.5, o.폭 - A - B);
+    const 줄 = (폭, 꺾임줄) => kitchen(Object.assign({}, o, { 모양: null, 폭, 꺾임줄, 문수: 꺾임줄 ? Math.max(1, Math.round(폭 / .45)) : Math.min(o.문수, Math.max(1, Math.floor(폭 / .2))) }), M).group;
+    G.add(줄(W, false));
+    const 팔 = (길이, 왼) => {
+      const g = 줄(길이, true);
+      g.rotation.y = 왼 ? Math.PI / 2 : -Math.PI / 2; g.position.set(왼 ? 0 : W, 0, 왼 ? 길이 : 0); G.add(g);
+      const x = 왼 ? -D : W;   // 모서리: 상판과 상부장 막음판
+      if (아래) G.add(box(x, 0, -D, D, H, D - .0005, F), box(x, H, -D, D, .035, D + .001, M.top));
+      if (위) G.add(box(x, 상부y, -D, D, UH, UD, F), box(왼 ? -D : W + D - UD, 상부y, UD - D, UD, UH, D - UD, F));
+    };
+    if (A) 팔(A, true);
+    if (B) 팔(B, false);
+
+    // 문짝 두 겹 사이에 어두운 틈을 둔 통짜 장 한 칸 (앞 = z 0)
+    const 문들 = (g, x, y, w, h, n) => { g.add(box(x, y, -.0255, w, h, .005, M.dark)); for (let i = 0; i < n; i++) { const f = leaf(w / n - .004, h - .004, {}, M); f.position.set(x + i * w / n + .002, y + .002, -.02); g.add(f); } };
+    if (s.냉장고장 || s.키큰장) {
+      const g = new T.Group(), C = 큰장높이, d = .66; let x = 0;
+      if (s.키큰장) {
+        const w = .62;
+        g.add(box(x, 0, -d, t, C, d - .0202, F), box(x + w - t, 0, -d, t, C, d - .0202, F), box(x, C - t, -d, w, t, d - .0202, F), box(x, 0, -d, w, C, .01, F), box(x, .8, -d, w, t, d - .0202, F), box(x, 1.27, -d, w, t, d - .0202, F));
+        g.add(box(x + t, 0, -.06, w - 2 * t, .08, .01, M.dark));
+        문들(g, x, .08, w, .72, 1); 문들(g, x, 1.29, w, C - 1.29, 1); x += w;
+      }
+      if (s.냉장고장) {
+        const w = 1, 문y = 1.8;
+        g.add(box(x, 0, -d, t * 1.6, C, d, F), box(x + w - t * 1.6, 0, -d, t * 1.6, C, d, F), box(x, 0, -d, w, C, .01, F), box(x, 문y, -d, w, t, d - .0202, F), box(x, C - t, -d, w, t, d - .0202, F));
+        문들(g, x + t * 1.6, 문y, w - t * 3.2, C - 문y, 2);
+      }
+      if (ㄷ) { g.rotation.y = Math.PI / 2; g.position.set(0, 0, A + x + (s.냉장고장 ? 1 : 0)); } else g.position.set(W, 0, 0);
+      G.add(g);
+    }
+
+    const 식 = s.식탁, L = s.식탁폭 || 1.5;
+    if (식) {
+      const 깊 = 식 === '섬' ? .8 : .6, g = new T.Group();   // g: 길이 x 0~L, 거실 쪽 뒷판 = z 깊
+      if (식 === '다리') {
+        g.add(box(0, .72, 0, L, .035, 깊, M.top));
+        [.08, 깊 - .12].forEach(z => g.add(box(L - .12, 0, z, .04, .72, .04, M.metal)));
+      } else {
+        g.add(box(0, 0, .02, L, H, 깊 - .02, F), box(-.01, H, -.01, L + .02, .035, 깊 + .02, M.top));
+        const n = Math.max(2, Math.round(L / .5)), b = new T.Group();   // 주방 쪽 문짝
+        b.add(box(0, .1, -.004, L, H - .1, .002, M.dark));
+        for (let i = 0; i < n; i++) { const f = leaf(L / n - .004, H - .104, {}, M); f.position.set(i * L / n + .002, .102, 0); b.add(f); }
+        b.rotation.y = Math.PI; b.position.set(L, 0, .02); g.add(b);
+      }
+      if (식 === '섬') g.position.set(ㄷ ? (W - L) / 2 : A ? Math.max(.8, (W - L) / 2) : (W - L) / 2, 0, ㄷ ? Math.max(A, B) + .6 : 1);
+      else if (ㄷ) { g.scale.x = -1; g.position.set(W + D, 0, B); }
+      else if (A) g.position.set(-D, 0, A);
+      else { g.rotation.y = -Math.PI / 2; g.position.set(0, 0, -D); }   // 일자: 왼쪽 끝에서 앞으로 나온다
+      G.add(g);
+    }
+    const R = new T.Group(); R.add(G);
+    if (s.뒤집기) G.scale.x = -1;
+    return { group: R, w: W, h: 큰장높이, d: D, 모양: true, 팔들: [A, B], y0: 아래 ? 0 : 1.1 };
   }
 
   /* 필름이 붙는 면적(㎡)과 따로 재단하는 면 수. 거울은 뺀다. 문짝 모서리 감는 분량·버리는 분량도 뺀 값 */

@@ -879,13 +879,29 @@ function 옆면고르기(item, 구역, row, 평형별) {
       if (폭 === s.수량 && !옆면 && !s.옆면) return;   // 바뀐 게 없으면 고정 금액을 풀지 않는다
       delete s.고정;
       s.수량 = 폭;
-      if (옆면) s.옆면 = { 왼: 옆면.왼, 오른: 옆면.오른, 거울칸: 옆면.거울칸, 거울자리: 옆면.거울자리, 문수: 옆면.문수 };
+      if (옆면) s.옆면 = QuoteSide.고른값(옆면);
       else delete s.옆면;
+      큰장같이체크(구역, 옆면 || {});
       syncRow(row);
       refresh();
       persist();
     },
   });
+}
+
+/* 싱크대 모양에서 켠 냉장고장·키큰장은 자기 품목(냉장고장·수납장) 단가로 계산한다 (12/23) - 안 체크된 것만 체크해 준다.
+   끌 때는 사장님이 따로 넣은 것일 수 있어 그대로 둔다 */
+function 큰장같이체크(구역, 옆면) {
+  const 켠 = QuoteSide.큰장표.filter((k) => 옆면[k.이름]);
+  if (!켠.length) return;
+  const 품목들 = (MASTER.zones.find((z) => z.구역 === 구역) || { items: [] }).items, 넣음 = [], 없음 = [];
+  켠.forEach((k) => {
+    const it = 품목들.find((x) => x.표시_품목명 === k.품목), r = it && ROWS.get(it.체크_ID);
+    if (!r) 없음.push(k.이름);
+    else if (!state.선택[it.체크_ID]) { r.cb.click(); state.선택[it.체크_ID].수량 = 1; syncRow(r); 넣음.push(k.이름 === k.품목 ? k.이름 : k.이름 + '(수납장)'); }
+  });
+  if (없음.length) toast(없음.join('·') + ' 품목이 이 구역에 없어요. 금액은 따로 넣어 주세요');
+  else if (넣음.length) toast(넣음.join('·') + ' 품목도 체크했어요. 길이를 확인해 주세요');
 }
 
 /* 품목 금액 직접 고치기 (2026-11-09 사장님). 맨 위 합계를 고치면 인건비·자재비가 자동 계산 비율로 나뉘고,

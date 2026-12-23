@@ -66,3 +66,35 @@ test('옆면을 고를 수 있는 품목과 값 정리', () => {
   assert.strictEqual(S.정리({ 오른: '<b>' }, 3), null);
   assert.deepStrictEqual(S.글들({ 왼: '평평', 오른: '평평', 거울칸: '움푹', 거울자리: 1 }), ['양쪽 옆면: 평평한 옆면', '앞면 2번째 칸: 들어간 거울 칸 + 아래 민자 문']);
 });
+
+test('싱크대 모양: 나누기만 하면 금액 그대로, 식탁은 보이는 면만큼 (12/23)', () => {
+  const 줄 = (옆, 폭) => Object.assign({ 인건비단가: 40000, 자재비단가: 9000, 자재소모량: 2, 난이도: 1, 수량: 폭 }, S.줄칸(옆, 폭, '싱크대'));
+  const ㄱ = 줄({ 배치: 'ㄱ자' }, 5);
+  assert.deepStrictEqual([ㄱ.옆면.배치, ㄱ.옆면.꺾1, ㄱ.옆면.셈m], ['ㄱ자', 2, 0]);
+  assert.strictEqual(QC.lineAmount(ㄱ), 490000);
+  // 떨어진 아일랜드 1.5m: 앞뒤 1.5×0.82×2 + 양옆 0.8×0.82×2 = 3.772㎡ ÷ 1.52 = 2.5m 몫
+  const 섬 = 줄({ 식탁: '섬', 식탁폭: 1.5 }, 5);
+  assert.deepStrictEqual([섬.옆면.넓이, 섬.옆면.셈m], [3.772, 2.5]);
+  assert.strictEqual(QC.lineAmount(섬), 490000 + 245000);
+  assert.strictEqual(줄({ 식탁: '붙은', 식탁폭: 1.5 }, 5).옆면.셈m, 1.95);
+  assert.strictEqual(줄({ 식탁: '다리' }, 5).옆면.셈m, 0);
+  // 큰 장은 자기 품목으로 계산하므로 여기서는 0
+  assert.strictEqual(줄({ 냉장고장: true, 키큰장: true }, 5).옆면.셈m, 0);
+  assert.strictEqual(S.줄칸({ 배치: 'ㄱ자', 식탁: '섬', 냉장고장: true }, 3, '상부장').옆면.식탁, undefined);
+  assert.deepStrictEqual(S.줄칸({ 배치: 'ㄱ자', 식탁: '섬' }, 3, '장'), {});
+});
+
+test('싱크대 모양: 길이가 안 맞거나 식탁·큰 장에 가린 끝', () => {
+  const g = (옆, 폭) => S.정리(옆, 폭, '싱크대');
+  assert.strictEqual(g({ 배치: 'ㄷ자' }, 1), null);                     // 너무 짧으면 일자
+  const c = g({ 배치: 'ㄷ자', 꺾1: 4, 꺾2: 4 }, 3);
+  assert.deepStrictEqual([c.꺾1, c.꺾2], [2, 0.5]);                    // 가운데 0.5m 는 남긴다
+  // 오른쪽 끝에 냉장고장이 붙으면 옆판은 안 보인다. 뒤집으면 왼쪽
+  const e = g({ 냉장고장: true, 왼: '평평', 오른: '평평' }, 3);
+  assert.deepStrictEqual([e.왼, e.오른], ['평평', '없음']);
+  const f = g({ 냉장고장: true, 왼: '평평', 오른: '평평', 뒤집기: true }, 3);
+  assert.deepStrictEqual([f.왼, f.오른], ['없음', '평평']);
+  // 저장했다 다시 정리해도 같다
+  assert.deepStrictEqual(S.정리(S.고른값(S.줄칸(c, 3, '싱크대').옆면), 3, '싱크대'), c);
+  assert.deepStrictEqual(S.글들(g({ 배치: 'ㄱ자', 식탁: '붙은', 냉장고장: true, 키큰장: true }, 5)), ['싱크대 모양: ㄱ자', '붙은 식탁 1.5m', '함께 있는 장: 냉장고장 · 키큰장']);
+});

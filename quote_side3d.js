@@ -29,11 +29,12 @@
   }
 
   function 치수(장) {
-    const s = 장.옆면 || {}, 폭 = Math.min(6, Math.max(1, Number(장.폭) || 1));
+    const s = 장.옆면 || {}, 폭 = Math.min(s.배치 && s.배치 !== '일자' ? 12 : 6, Math.max(1, Number(장.폭) || 1));
     return Object.assign({
       종류: 장.종류 || '장', 싱크: root.QuoteSide.싱크, 폭: 폭, 문수: s.문수 || 장.문수 || root.QuoteSide.기본문수(폭, 장.종류), 문짝: 장.문짝 || '민자', 손잡이: 장.손잡이 || '',
       문짝설계: 장.문짝설계, 손잡이설계: 장.손잡이설계, 옆면: s.오른 || '없음', 왼옆면: s.왼 || '없음',
       거울칸: s.거울칸 || '없음', 거울자리: s.거울자리 || 0,
+      모양: 장.종류 && 장.종류 !== '장' && root.QuoteSide.모양있음(s) ? s : null,
     }, root.QuoteSide.크기);
   }
 
@@ -99,6 +100,23 @@
       }
       const 물건 = o.종류 === '장' ? root.Shape3D.cabinet(o, M) : root.Shape3D.kitchen(o, M);
       G.add(물건.group);
+      if (물건.모양) {
+        // 싱크대 모양: 식탁·꺾인 쪽까지 재서 화면 가운데에 둔다. 벽은 뒤쪽과, 꺾인 쪽이 붙은 옆만
+        const b = new T.Box3().setFromObject(물건.group), 뒤 = -물건.d, 벽 = 2.3, 뒤집 = !!o.모양.뒤집기;
+        const [왼팔, 오른팔] = 뒤집 ? [물건.팔들[1], 물건.팔들[0]] : 물건.팔들;
+        const x0 = b.min.x - (왼팔 ? 0 : 1.2), x1 = b.max.x + (오른팔 ? 0 : 1.2);
+        G.add(B(x0 - 0.1, 0, 뒤 - 0.1, x1 - x0 + 0.2, 벽, 0.1, wall), B(x0 - 2, -0.05, 뒤 - 0.1, x1 - x0 + 4, 0.05, b.max.z - 뒤 + 3, floor));
+        if (왼팔) G.add(B(b.min.x - 0.1, 0, 뒤, 0.1, 벽, 왼팔 - 뒤, wall));
+        if (오른팔) G.add(B(b.max.x, 0, 뒤, 0.1, 벽, 오른팔 - 뒤, wall));
+        G.position.x = -(b.min.x + b.max.x) / 2;
+        sc.add(G);
+        // 일자에 이어진 식탁은 뒷판이 왼쪽을 보므로 왼쪽에서, 나머지는 꺾인 쪽 앞면이 보이는 쪽에서 본다
+        const 앞쪽 = 물건.팔들[0] || o.모양.식탁 !== '붙은' ? 1 : -1;
+        크기 = { W: b.max.x - b.min.x, D: 물건.d, 앞: b.max.z, H: 물건.h, y0: 물건.y0, 쪽: 뒤집 ? -앞쪽 : 앞쪽, 각: 물건.팔들[1] ? 0.3 : 0.55, 위: 1.5 };
+        sun.position.set(크기.쪽 * 2.2, 3, 크기.앞 + 3.6);
+        sun.target.position.set(0, 0.9, 크기.앞 / 2);
+        return;
+      }
       // 방은 '오른쪽이 보이는 장' 으로 짓고, 왼쪽만 보이면 방만 뒤집는다
       const 방 = new T.Group(), x0 = 양쪽 ? -5 : -0.1;
       방.add(B(x0, 0, -D - 0.1, W - x0 + (막힘 ? 0 : 양쪽 ? 5 : 1.6), H + 0.02, 0.1, wall), B(x0, -0.05, -D - 0.1, W + (양쪽 ? 10 : 3), 0.05, D + 3.2, floor));
@@ -117,19 +135,19 @@
     function 시점(이름) {
       const b = 크기, a = cam.aspect, tan = Math.tan(cam.fov * Math.PI / 360);
       const 앞 = 이름 === '앞', 옆 = 이름 === '옆', 쪽 = 이름 === '왼쪽' ? -1 : 이름 === '오른쪽' ? 1 : b.쪽;
-      const t = new T.Vector3(0, (b.y0 + b.H) / 2, 앞 ? 0 : -b.D / 2), q = 앞 ? 0 : 옆 ? Math.PI * 0.47 : b.각;
+      const t = new T.Vector3(0, (b.y0 + b.H) / 2, 앞 ? b.앞 || 0 : ((b.앞 || 0) - b.D) / 2), q = 앞 ? 0 : 옆 ? Math.PI * 0.47 : b.각;
       const 놓기 = (r) => {
-        cam.position.set(Math.sin(q) * r * 쪽, t.y + (앞 ? 0.1 : 0.32), t.z + Math.cos(q) * r);
+        cam.position.set(Math.sin(q) * r * 쪽, t.y + (앞 ? 0.1 : 0.32) + (b.위 || 0) * (앞 ? 0.5 : 1), t.z + Math.cos(q) * r);
         cam.lookAt(t);
         cam.updateMatrixWorld();
       };
       // 장의 여덟 모서리가 화면 안에 다 들어올 때까지 조금씩 물러난다
-      const 들어옴 = () => [-1, 1].every((x) => [b.y0, b.H].every((y) => [0, -b.D].every((z) => {
+      const 들어옴 = () => [-1, 1].every((x) => [b.y0, b.H].every((y) => [b.앞 || 0, -b.D].every((z) => {
         const p = new T.Vector3(x * b.W / 2, y, z).project(cam);
         return Math.abs(p.x) < 0.93 && Math.abs(p.y) < 0.93 && p.z < 1;
       })));
       let 거리 = (b.H - b.y0 + 0.1) / 2 / tan * Math.max(1, 0.8 / a);
-      for (놓기(거리); !들어옴() && 거리 < 14; ) 놓기(거리 += 0.1);
+      for (놓기(거리); !들어옴() && 거리 < 24; ) 놓기(거리 += 0.1);
       return { t: t, 거리: 거리 };
     }
     function 맞추기(w, h, 배) {
