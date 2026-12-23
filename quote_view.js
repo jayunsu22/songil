@@ -315,7 +315,7 @@ function 고르기창(i, 무엇) {
     금액();
     if (!화면) return;
     화면.그리기(장());
-    화면.시점(m ? (장().종류 === '문' ? '비스듬히' : '가까이') : k.dataset.v === '없음' ? '비스듬히' : k.dataset.s === '왼' ? '왼쪽' : '오른쪽');
+    화면.시점(m || k.dataset.v === '없음' ? '비스듬히' : k.dataset.s === '왼' ? '왼쪽' : '오른쪽');
   });
   금액();
   document.body.style.overflow = 'hidden';
