@@ -555,9 +555,6 @@ body.view { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); backg
 .v-side p { margin: 4px 0 0; font-size: 13.5px; }
 .v-side p:empty { display: none; }
 .v-sideamt { font-weight: 700; color: #7a5a2f; }
-.v-sidebig { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; background: #211e1b; color: #fff; }
-.v-sidebar, .v-sideat { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 8px 12px; }
-.v-sideat { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
-.v-sidebig button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #fff; color: #211e1b; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
-.v-sideat button { flex: 1; }
-.v-sideview { flex: 1; min-width: 0; min-height: 0; line-height: 3; text-align: center; color: #211e1b; background: #bdb6ab; overflow: hidden; }
+button.v-shapepic { position: relative; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: none; font: inherit; cursor: pointer; }
+button.v-shapepic.d3 img { display: block; }
+button.v-shapepic.d3 small { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 3px 0; background: rgba(33, 30, 27, .8); color: #fff; font-size: 12px; text-align: center; }

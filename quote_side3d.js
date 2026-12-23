@@ -1,6 +1,8 @@
 /* 🧊 붙박이장 3D 그림 (2026-12-23 사장님: 앞면만이 아니라 옆면까지 실제처럼). 방문견적 옆면 고르기 창과 견적서가 같이 쓴다.
    three.js 는 무거워서 처음 볼 때만 받는다. 필름은 고객이 정하므로 흰색 한 가지.
-   장 = { 폭(m), 문짝, 손잡이, 문짝설계, 손잡이설계, 옆면: QuoteSide.정리 값 | null }
+   장 = { 종류: 장(기본)·싱크대·상부장·하부장 | 문, 폭(m), 문짝, 손잡이, 문짝설계, 손잡이설계, 옆면: QuoteSide.정리 값 | null }
+     종류 '문' 은 문짝(모양 이름)과 문짝설계만 본다
+   QuoteSide3D.크게(제목, 장)                                                화면 가득 열어 돌려 보는 창
    QuoteSide3D.보기(칸, 장) → Promise<{ 그리기(장), 시점(이름), 끄기() }>   손가락으로 돌려 보는 화면
    QuoteSide3D.사진(장, 너비, 높이) → Promise<그림 주소>                    견적서에 넣는 멈춘 그림 */
 (function (root) {
@@ -29,7 +31,7 @@
   function 치수(장) {
     const s = 장.옆면 || {}, 폭 = Math.min(6, Math.max(1, Number(장.폭) || 1));
     return Object.assign({
-      폭: 폭, 문수: s.문수 || root.QuoteSide.기본문수(폭), 문짝: 장.문짝 || '민자', 손잡이: 장.손잡이 || '',
+      종류: 장.종류 || '장', 싱크: root.QuoteSide.싱크, 폭: 폭, 문수: s.문수 || 장.문수 || root.QuoteSide.기본문수(폭, 장.종류), 문짝: 장.문짝 || '민자', 손잡이: 장.손잡이 || '',
       문짝설계: 장.문짝설계, 손잡이설계: 장.손잡이설계, 옆면: s.오른 || '없음', 왼옆면: s.왼 || '없음',
       거울칸: s.거울칸 || '없음', 거울자리: s.거울자리 || 0,
     }, root.QuoteSide.크기);
@@ -72,6 +74,7 @@
       dark: std({ color: '#24211e', roughness: 1, envMapIntensity: 0.3 }), groove: std({ color: '#37322c', roughness: 1, envMapIntensity: 0.5 }),
       line: std({ color: '#4b4a49', roughness: 0.4, metalness: 0.5 }), metal: std({ color: '#b9bbbd', roughness: 0.28, metalness: 1 }),
       glass: std({ color: '#d7e8ee', roughness: 0.12, transparent: true, opacity: 0.42, depthWrite: false }),
+      top: std({ color: '#8b8781', roughness: 0.35 }),
       mirror: std({ color: '#93a8ad', roughness: 0.05, metalness: 1, envMapIntensity: 0.6 }),
     };
     const wall = std({ color: '#9d9384', roughness: 0.95 }), floor = std({ color: '#6a645b', roughness: 0.8 }), skirt = std({ color: '#6d675f', roughness: 0.8 });
@@ -79,10 +82,23 @@
 
     function 그리기(장) {
       if (G) { sc.remove(G); G.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
-      const o = 치수(장), B = root.Shape3D.box, W = o.폭, D = o.깊이, H = o.높이;
+      const o = 치수(장), B = root.Shape3D.box, W = o.폭, D = o.종류 === '장' ? o.깊이 : o.싱크.하부.깊이, H = o.높이;
       const 왼 = o.왼옆면 !== '없음', 오른 = o.옆면 !== '없음', 양쪽 = 왼 && 오른, 막힘 = !왼 && !오른, 쪽 = 왼 && !오른 ? -1 : 1;
       G = new T.Group();
-      G.add(root.Shape3D.cabinet(o, M).group);
+      R.shadowMap.needsUpdate = true;
+      sun.position.set(2.6 * 쪽, 4.1, 3.4);
+      sun.target.position.set(0, 0.9, -0.3);
+      if (o.종류 === '문') {
+        const d = root.Shape3D.door(o.문짝, M, o.문짝설계), w = d.w, 천 = 2.4;
+        G.add(d.group, B(-2.4, 0, -0.13, 2.33, 천, 0.13, wall), B(w + 0.07, 0, -0.13, 2.33, 천, 0.13, wall), B(-0.07, d.h, -0.13, w + 0.14, 천 - d.h, 0.13, wall),
+          B(-2.4, 0, -2.6, 5.7, 천, 0.05, wall), B(-3, -0.05, -2.6, 7, 0.05, 7, floor), B(-2.4, 0, 0, 2.33, 0.07, 0.012, skirt), B(w + 0.07, 0, 0, 2.33, 0.07, 0.012, skirt));
+        G.position.x = -w / 2;
+        sc.add(G);
+        크기 = { W: w + 0.2, D: 0.1, H: d.h, y0: 0, 쪽: 1, 각: 0.55 };
+        return;
+      }
+      const 물건 = o.종류 === '장' ? root.Shape3D.cabinet(o, M) : root.Shape3D.kitchen(o, M);
+      G.add(물건.group);
       // 방은 '오른쪽이 보이는 장' 으로 짓고, 왼쪽만 보이면 방만 뒤집는다
       const 방 = new T.Group(), x0 = 양쪽 ? -5 : -0.1;
       방.add(B(x0, 0, -D - 0.1, W - x0 + (막힘 ? 0 : 양쪽 ? 5 : 1.6), H + 0.02, 0.1, wall), B(x0, -0.05, -D - 0.1, W + (양쪽 ? 10 : 3), 0.05, D + 3.2, floor));
@@ -94,28 +110,25 @@
       G.add(방);
       G.position.x = -W / 2;
       sc.add(G);
-      크기 = { W: W, D: D, H: H, 쪽: 쪽 };
-      sun.position.set(2.6 * 쪽, 4.1, 3.4);
-      sun.target.position.set(0, 0.9, -0.3);
-      R.shadowMap.needsUpdate = true;
+      크기 = { W: W, D: D, H: 물건.h, y0: 물건.y0 || 0, 쪽: 쪽, 각: 0.86 };
     }
 
     // 이름: 비스듬히 | 앞 | 옆 | 왼쪽 | 오른쪽. 카메라가 볼 곳과 거리를 돌려준다
     function 시점(이름) {
       const b = 크기, a = cam.aspect, tan = Math.tan(cam.fov * Math.PI / 360);
       const 앞 = 이름 === '앞', 옆 = 이름 === '옆', 쪽 = 이름 === '왼쪽' ? -1 : 이름 === '오른쪽' ? 1 : b.쪽;
-      const t = new T.Vector3(0, b.H * 0.5, 앞 ? 0 : -b.D / 2), q = 앞 ? 0 : 옆 ? Math.PI * 0.47 : 0.86;
+      const t = new T.Vector3(0, (b.y0 + b.H) / 2, 앞 ? 0 : -b.D / 2), q = 앞 ? 0 : 옆 ? Math.PI * 0.47 : b.각;
       const 놓기 = (r) => {
         cam.position.set(Math.sin(q) * r * 쪽, t.y + (앞 ? 0.1 : 0.32), t.z + Math.cos(q) * r);
         cam.lookAt(t);
         cam.updateMatrixWorld();
       };
       // 장의 여덟 모서리가 화면 안에 다 들어올 때까지 조금씩 물러난다
-      const 들어옴 = () => [-1, 1].every((x) => [0, b.H].every((y) => [0, -b.D].every((z) => {
+      const 들어옴 = () => [-1, 1].every((x) => [b.y0, b.H].every((y) => [0, -b.D].every((z) => {
         const p = new T.Vector3(x * b.W / 2, y, z).project(cam);
         return Math.abs(p.x) < 0.93 && Math.abs(p.y) < 0.93 && p.z < 1;
       })));
-      let 거리 = (b.H + 0.1) / 2 / tan * Math.max(1, 0.8 / a);
+      let 거리 = (b.H - b.y0 + 0.1) / 2 / tan * Math.max(1, 0.8 / a);
       for (놓기(거리); !들어옴() && 거리 < 14; ) 놓기(거리 += 0.1);
       return { t: t, 거리: 거리 };
     }
@@ -192,5 +205,43 @@
     return 일;
   }
 
-  root.QuoteSide3D = { 보기: 보기, 사진: 사진 };
+  const css = `
+.q3d-big{position:fixed;inset:0;z-index:2147483600;display:flex;flex-direction:column;background:#211e1b;color:#fff}
+.q3d-bar,.q3d-at{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px}
+.q3d-at{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+.q3d-big button{min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#fff;color:#211e1b;font:inherit;font-size:15px;font-weight:700;cursor:pointer;white-space:nowrap}
+.q3d-at button{flex:1}
+.q3d-view{flex:1;min-width:0;min-height:0;line-height:3;text-align:center;color:#211e1b;background:#bdb6ab;overflow:hidden}
+.q3d-bar small{display:block;font-weight:400;font-size:13px}
+`;
+  let 붙임 = false;
+  function 크게(제목, 장) {
+    if (!붙임) {
+      붙임 = true;
+      const st = document.createElement('style');
+      st.textContent = css;
+      document.head.appendChild(st);
+    }
+    const s = 장.옆면 || {}, 양쪽 = (s.왼 || '없음') !== '없음' && (s.오른 || '없음') !== '없음';
+    const 창 = document.createElement('div');
+    창.className = 'q3d-big';
+    창.setAttribute('role', 'dialog');
+    창.setAttribute('aria-label', 제목 + ' 3D 그림');
+    창.innerHTML = '<div class="q3d-bar"><b><span></span><small>손가락으로 돌려 보세요</small></b><button type="button" class="x">닫기</button></div><div class="q3d-view">3D 그림을 불러오고 있어요…</div>' +
+      '<div class="q3d-at">' + (양쪽 ? ['왼쪽', '앞', '오른쪽'] : 장.종류 === '문' ? ['비스듬히', '앞'] : ['비스듬히', '앞', '옆']).map((v) => '<button type="button" data-at="' + v + '">' + v + (v === '비스듬히' ? '' : '에서') + '</button>').join('') + '</div>';
+    창.querySelector('b span').textContent = 제목;
+    document.body.appendChild(창);
+    let 화면 = null, 닫힘 = false;
+    const 닫기 = () => { 닫힘 = true; if (화면) 화면.끄기(); document.removeEventListener('keydown', 키); 창.remove(); };
+    const 키 = (e) => { if (e.key === 'Escape') 닫기(); };
+    document.addEventListener('keydown', 키);
+    창.addEventListener('click', (e) => {
+      if (e.target.closest('.x')) 닫기();
+      else if (e.target.dataset.at && 화면) 화면.시점(e.target.dataset.at);
+    });
+    보기(창.querySelector('.q3d-view'), 장).then((v) => { if (닫힘) v.끄기(); else 화면 = v; })
+      .catch(() => { if (!닫힘) 창.querySelector('.q3d-view').textContent = '이 기기에서는 3D 그림을 열 수 없어요.'; });
+  }
+
+  root.QuoteSide3D = { 보기: 보기, 사진: 사진, 크게: 크게 };
 })(self);

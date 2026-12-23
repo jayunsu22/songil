@@ -697,6 +697,21 @@ function buildItem(item, 구역) {
     옆면버튼.addEventListener('click', () => 옆면고르기(item, 구역, row, 평형별));
     body.appendChild(옆면버튼);
   }
+  // 🧊 문은 고른 모양을 3D 로 돌려 본다 (12/23 사장님)
+  let 문3D = null;
+  if (모양분류 === '문' && window.QuoteSide3D) {
+    문3D = document.createElement('button');
+    문3D.type = 'button';
+    문3D.className = 'desc-btn';
+    문3D.textContent = '🧊 3D 보기';
+    문3D.addEventListener('click', () => {
+      const s = state.선택[item.체크_ID];
+      if (!s || !s.모양) return;
+      const 이름 = QuoteShapes.지금이름('문', s.모양);
+      QuoteSide3D.크게(item.표시_품목명 + ' · ' + 이름, { 종류: '문', 문짝: 이름, 문짝설계: QuoteShapes.새모양설계('문', 이름) });
+    });
+    body.appendChild(문3D);
+  }
   body.appendChild(diff);
 
   // 기본 설명이 이번 건과 안 맞을 때가 있다(방화문 '보이는면만' 같은 것).
@@ -723,7 +738,7 @@ function buildItem(item, 구역) {
 
   box.appendChild(body);
 
-  const row = { item: item, box: box, head: head, body: body, diff: diff, shape: 모양칸, shapePic: 모양그림, side: 옆면버튼, kind: 종류, half: 반창칸 && 반창칸.querySelector('input'),
+  const row = { item: item, box: box, head: head, body: body, diff: diff, shape: 모양칸, shapePic: 모양그림, side: 옆면버튼, door3d: 문3D, kind: 종류, half: 반창칸 && 반창칸.querySelector('input'),
                 cb: head.querySelector('input'), amt: head.querySelector('.i-amt'),
                 num: body.querySelector('.qnum'), descBtn: 설명버튼, photoHead: 머리사진버튼,
                 req: head.querySelector('.i-req'), scope: 범위칸 };
@@ -851,7 +866,7 @@ function 옆면고르기(item, 구역, row, 평형별) {
   const 분 = QuoteShapes.분류(item.표시_품목명);
   const 문짝 = s.모양 ? QuoteShapes.지금이름(분, s.모양) : '민자';
   QuoteSidePick.열기({
-    품목명: item.표시_품목명, 폭: s.수량, 최대폭: item.최대수량, 폭고정: 평형별, 옆면: s.옆면,
+    품목명: item.표시_품목명, 종류: QuoteSide.종류(item.표시_품목명, item.단위), 폭: s.수량, 최대폭: item.최대수량, 폭고정: 평형별, 옆면: s.옆면,
     문짝: 문짝, 손잡이: s.손잡이, 문짝설계: QuoteShapes.새모양설계(분, 문짝), 손잡이설계: s.손잡이 ? QuoteShapes.손잡이설계(s.손잡이) : null,
     // 고치면 고정 금액은 풀리므로 단가로 계산한 금액을 보여 준다
     금액: (폭, 옆면) => {
@@ -1027,6 +1042,7 @@ function syncRow(row) {
     }
     if (row.shape) row.shape.value = s.모양 ? QuoteShapes.지금이름(QuoteShapes.분류(row.item.표시_품목명), s.모양) : '';
     if (row.shapePic) { row.shapePic.innerHTML = ShapePick.버튼글(QuoteShapes.분류(row.item.표시_품목명), s.모양, s.MDF, s.손잡이); row.shapePic.classList.toggle('empty', !s.모양); }
+    if (row.door3d) row.door3d.hidden = !s.모양;
     if (row.kind) row.kind.value = String(s.옵션 || 0);
     if (row.half) { row.half.checked = !!s.반창; row.half.parentNode.classList.toggle('on', !!s.반창); }
     if (row.scope) 범위칸그리기(row.scope, row.item, s);
@@ -1181,7 +1197,7 @@ function 품목줄(item, 구역, s) {
     품목설명: (state.설명 && state.설명[item.체크_ID]) || o.품목설명,
     견적기준: o.견적기준,
     공통설명: o.공통설명,
-  }, 모양줄(item, s), QuoteSide.가능(item.표시_품목명, o.단위) ? QuoteSide.줄칸(s.옆면, s.수량) : {}, 범위줄(item, s), 고정 ? { 직접금액: 고정.금액, 인건비: 고정.인건비, 자재비: 고정.자재비 } : {}));
+  }, 모양줄(item, s), QuoteSide.가능(item.표시_품목명, o.단위) ? QuoteSide.줄칸(s.옆면, s.수량, QuoteSide.종류(item.표시_품목명, o.단위)) : {}, 범위줄(item, s), 고정 ? { 직접금액: 고정.금액, 인건비: 고정.인건비, 자재비: 고정.자재비 } : {}));
 }
 
 /* ✅/❌ 시공 범위 (2026-12-15) — 견적서에 '시공함 / 시공 안 함' 두 칸, 맨 아래 '포함 안 된 것' 으로 나간다 */
@@ -1498,7 +1514,7 @@ function refresh() {
       : '';
     // 🧊 고른 옆면과 더해지는 금액 (금액을 직접 고친 줄은 옆면 금액이 따로 없다)
     if (row.side && 줄맵[id]) {
-      row.side.innerHTML = QuoteSidePick.버튼글(줄맵[id].옆면, 줄맵[id].옆면금액);
+      row.side.innerHTML = QuoteSidePick.버튼글(줄맵[id].옆면, 줄맵[id].옆면금액, QuoteSide.종류(row.item.표시_품목명, row.item.단위));
       row.side.classList.toggle('on', !!줄맵[id].옆면);
     }
   });

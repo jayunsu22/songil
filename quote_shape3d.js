@@ -136,9 +136,9 @@
     }[name] || {};
   }
 
-  function door(name, M) {
+  function door(name, M, 설계) {
     const G = new T.Group(), w = .9, h = 2.1, c = .07, d = .16;
-    const L = leaf(w - .008, h - .008, doorSpec(name, w - .008, h - .008), M); L.position.set(.004, .006, -.045); L.scale.z = 1.9; G.add(L);
+    const L = leaf(w - .008, h - .008, 설계 ? designSpec(설계, w - .008, h - .008) : doorSpec(name, w - .008, h - .008), M); L.position.set(.004, .006, -.045); L.scale.z = 1.9; G.add(L);
     [[-c, 0, c, h + c], [w, 0, c, h + c], [0, h, w, c]].forEach(a => { G.add(box(a[0], a[1], -d + .015, a[2], a[3], d, M.film)); });
     [[-c, 0, .012, h], [w, 0, .012, h]].forEach((a, i) => G.add(box(i ? w - .012 : 0, 0, -.075, .012, h, .03, M.film)));
     const hx = w - .06, hy = 1, rod = (r, l) => mesh(new T.CylinderGeometry(r, r, l, 24), M.metal);
@@ -222,6 +222,39 @@
     return { group: G, w: W, h: H, d: D };
   }
 
+  /* 싱크대. 앞 = z 0. o: 폭, 문수, 문짝, 손잡이(설계들), 종류 싱크대(위+아래) | 상부장 | 하부장, 싱크 = QuoteSide.싱크 치수.
+     손잡이는 아래 장은 문짝 위쪽, 위 장은 문짝 아래쪽에 붙인다 */
+  const 상부y = 1.45;
+  function kitchen(o, M) {
+    const G = new T.Group(), W = o.폭, n = o.문수, bw = W / n, t = .018, F = M.film, open = o.문짝 === '오픈 선반';
+    const seen = open || o.문짝 === '유리 문짝' || !!o.문짝설계 && o.문짝설계.칸들.some(k => k.종류 === '유리' || k.종류 === '블라인드');
+    const J = o.손잡이 === '손잡이 없음' && !open ? .03 : 0, 손 = o.손잡이설계 || 기본손[o.손잡이];
+    // y0 = 장 아랫면, 받침 = 문짝 아래 어두운 걸레받이 높이, z = 장 앞면
+    const 장 = (y0, H, D, 받침, z, 자리) => {
+      const U = new T.Group(), lo = 받침, hh = H - lo;
+      U.add(box(0, 0, -D, t, H, D - .0202, F), box(W - t, 0, -D, t, H, D - .0202, F), box(t, H - t, -D, W - 2 * t, t, D - .0202, F),
+        box(t, lo, -D, W - 2 * t, t, D - .0202, F), box(t, lo, -D, W - 2 * t, hh, .01, F));
+      if (lo) U.add(box(t, 0, -.06, W - 2 * t, lo, .01, M.dark));
+      if (seen) { U.add(box(t, lo + hh / 2, -D, W - 2 * t, t, D - .03, F)); for (let i = 1; i < n; i++) U.add(box(i * bw - t / 2, lo, -D, t, hh, D - .022, F)); }
+      else U.add(box(t, lo, -.0255, W - 2 * t, hh - .001, .005, M.dark));
+      if (!open) for (let i = 0; i < n; i++) {
+        const w = bw - .004, h = hh - .004 - J, side = i % 2 && o.손잡이 !== '세로 라인' ? 'left' : 'right';
+        const f = leaf(w, h, o.문짝설계 ? designSpec(o.문짝설계, w, h) : furnitureSpec(o.문짝, w, h), M, { name: o.손잡이, side, 설계: 손 ? Object.assign({}, 손, { 자리 }) : null });
+        f.position.set(i * bw + .002, lo + .002 + (자리 === '아래' ? J : 0), -.02); U.add(f);
+      }
+      U.position.set(0, y0, z); G.add(U);
+    };
+    const { 상부, 하부 } = o.싱크;
+    if (o.종류 !== '상부장') {
+      장(0, 하부.높이, 하부.깊이, .1, 0, '위');
+      // 상판과 물 쓰는 자리 (필름은 안 붙인다)
+      const y = 하부.높이, a = Math.min(.7, W * .5), x = (W - a) / 2;
+      G.add(box(-.005, y, -하부.깊이, W + .01, .035, 하부.깊이 + .012, M.top), box(x, y + .0352, -하부.깊이 + .1, a, .002, .38, M.dark), box(W / 2 - .012, y + .035, -하부.깊이 + .05, .024, .26, .024, M.metal), box(W / 2 - .012, y + .28, -하부.깊이 + .05, .024, .02, .19, M.metal));
+    }
+    if (o.종류 !== '하부장') 장(상부y, 상부.높이, 상부.깊이, 0, 상부.깊이 - 하부.깊이, '아래');
+    return { group: G, w: W, h: o.종류 === '하부장' ? 하부.높이 + .04 : 상부y + 상부.높이, d: 하부.깊이, y0: o.종류 === '상부장' ? 1.1 : 0 };
+  }
+
   /* 필름이 붙는 면적(㎡)과 따로 재단하는 면 수. 거울은 뺀다. 문짝 모서리 감는 분량·버리는 분량도 뺀 값 */
   function measureSide(o, kind) {
     if (!kind || kind === '없음') return { area: 0, flat: 0, n: 0 };
@@ -241,5 +274,5 @@
     }
     return { front, frontN, mirror, side: R.area + L.area, flat: R.flat + L.flat, sideN: R.n + L.n, right: R.area, left: L.area };
   }
-  root.Shape3D = { door, cabinet, measure, box, 쓰기(three) { T = three; } };
+  root.Shape3D = { door, cabinet, kitchen, measure, box, 쓰기(three) { T = three; } };
 })(self);
