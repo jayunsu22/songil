@@ -35,4 +35,12 @@ P.핀빼기(선택, { id: 'z_샤시2', 수량: 2 });
 assert.ok(!선택['z_샤시2']);
 assert.strictEqual(P.다음번호([{ n: 1 }, { n: 4 }]), 5);
 assert.strictEqual(P.다음번호([]), 1);
+// 모양을 안 고른 도면 줄은 민자로 보여 준다 (3D 가 나오게). 손으로 고친 줄·손으로 체크한 줄은 그대로
+assert.strictEqual(P.기본모양({ 도면: true, 난이도: 1 }, '문'), '민자');
+assert.strictEqual(P.기본모양({ 도면: true, 난이도: 1, 모양: '세로홈' }, '문'), '세로홈');
+assert.strictEqual(P.기본모양({ 도면: true, 난이도: 1 }, '샤시'), '');
+assert.strictEqual(P.기본모양({ 도면: true, 난이도: 1.3 }, '가구'), '');
+assert.strictEqual(P.기본모양({ 도면: true, 난이도: 1, 고정: { 금액: 1 } }, '문'), '');
+assert.strictEqual(P.기본모양({ 난이도: 1 }, '문'), '');
+assert.strictEqual(P.기본모양(null, '문'), '');
 console.log('plan_quote ok');

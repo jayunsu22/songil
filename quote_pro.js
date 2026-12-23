@@ -706,8 +706,9 @@ function buildItem(item, 구역) {
     문3D.textContent = '🧊 3D 보기';
     문3D.addEventListener('click', () => {
       const s = state.선택[item.체크_ID];
-      if (!s || !s.모양) return;
-      const 이름 = QuoteShapes.지금이름('문', s.모양);
+      const 모양 = PlanQuote.기본모양(s, '문');
+      if (!모양) return;
+      const 이름 = QuoteShapes.지금이름('문', 모양);
       QuoteSide3D.크게(item.표시_품목명 + ' · ' + 이름, { 종류: '문', 문짝: 이름, 문짝설계: QuoteShapes.새모양설계('문', 이름) });
     });
     body.appendChild(문3D);
@@ -1115,8 +1116,9 @@ function syncRow(row) {
       row.diff.value = String(s.난이도);
     }
     if (row.shape) row.shape.value = s.모양 ? QuoteShapes.지금이름(QuoteShapes.분류(row.item.표시_품목명), s.모양) : '';
-    if (row.shapePic) { row.shapePic.innerHTML = ShapePick.버튼글(QuoteShapes.분류(row.item.표시_품목명), s.모양, s.MDF, s.손잡이); row.shapePic.classList.toggle('empty', !s.모양); }
-    if (row.door3d) row.door3d.hidden = !s.모양;
+    const 분 = QuoteShapes.분류(row.item.표시_품목명), 보일모양 = PlanQuote.기본모양(s, 분);
+    if (row.shapePic) { row.shapePic.innerHTML = ShapePick.버튼글(분, 보일모양, s.MDF, s.손잡이); row.shapePic.classList.toggle('empty', !보일모양); }
+    if (row.door3d) row.door3d.hidden = !보일모양;
     if (row.kind) row.kind.value = String(s.옵션 || 0);
     if (row.half) { row.half.checked = !!s.반창; row.half.parentNode.classList.toggle('on', !!s.반창); }
     if (row.scope) 범위칸그리기(row.scope, row.item, s);
@@ -1358,13 +1360,14 @@ function 모양설명붙이기(줄) {
 /* 🚪 고른 모양과 모양별 기본 배율 (견적서에서 업체가 모양 탭으로 금액을 비교한다, 2026-12-13) */
 function 모양줄(item, s) {
   const 분 = QuoteShapes.분류(item.표시_품목명);
-  if (!분 || !s || !s.모양) return {};
+  const 모양 = PlanQuote.기본모양(s, 분);
+  if (!분 || !모양) return {};
   // 가구는 손잡이 배율까지 곱한 배율로 싣는다 (견적서 모양 탭은 문짝만 바꾸고 손잡이는 그대로)
   const 손 = QuoteShapes.손잡이있음(분) && s.손잡이 ? s.손잡이 : '';
-  return Object.assign({ 모양: QuoteShapes.지금이름(분, s.모양), 모양분류: 분,
-    모양들: QuoteShapes.견적모양들(분, s.모양, 손, item.표시_품목명) },
+  return Object.assign({ 모양: QuoteShapes.지금이름(분, 모양), 모양분류: 분,
+    모양들: QuoteShapes.견적모양들(분, 모양, 손, item.표시_품목명) },
     손 ? { 손잡이: 손 } : {},
-    s.MDF && QuoteShapes.MDF가능(분, QuoteShapes.지금이름(분, s.모양)) ? { MDF: true } : {});
+    s.MDF && QuoteShapes.MDF가능(분, QuoteShapes.지금이름(분, 모양)) ? { MDF: true } : {});
 }
 
 // 견적요청에서 직접 품목으로 들어온 줄의 모양 (견적요청 화면에서 고른 것)
