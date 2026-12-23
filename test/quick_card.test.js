@@ -128,3 +128,23 @@ test('저장꼴: 고른 종류 이름·금액, 인건비는 고른 종류 단가
   assert.strictEqual(Q.저장꼴(옛).줄들[0].인건비, Math.round(285600 * 201000 / 331500));
   assert.strictEqual(Q.카트읽기(JSON.parse(JSON.stringify(c))).items[0].laborKind, 0, 'laborKind 는 저장·읽기에 남는다');
 });
+
+test('문짝·문틀: 방문 세트를 문짝만/문틀만으로, 모양 배율까지 — 되돌리면 처음 금액 그대로 (12/24)', () => {
+  const 표 = { 방문: { 인건비단가: 25000, 자재비단가: 9000, 자재소모량: 6.5 }, 문짝: { 인건비단가: 13000, 자재비단가: 9000, 자재소모량: 5 }, 문틀: { 인건비단가: 47000, 자재비단가: 9000, 자재소모량: 2 } };
+  const c = Q.붙이기(Q.새카트(), [{ name: '방문', label: '2세트', subtotal: 442000, labor: 325000, material: 117000, text: '방문+문틀 시공 금액입니다.\n방문은 양쪽면 시공 기준입니다.\n민자문 기준 금액입니다.' }], {});
+  const it = c.items[0];
+  assert.deepStrictEqual([Q.부품금액(it, 1, 표), Q.부품금액(it, 2, 표)], [220000, 224000]);
+  Q.부품고르기(it, 1, 표);
+  assert.deepStrictEqual([it.subtotal, it.labor, Q.보이는이름(it), Q.보이는라벨(it)], [220000, 130000, '방문 (문짝만)', '2개']);
+  Q.모양고르기(it, '세로홈', 1.5);
+  assert.strictEqual(it.subtotal, 330000);
+  assert.match(Q.고른글(c), /방문 \(문짝만\) · 세로홈 2개: 330,000원/);
+  assert.strictEqual(Q.보이는설명(it), '문짝만 시공하는 금액입니다.\n방문은 양쪽면 시공 기준입니다.');
+  const 다시 = Q.카트읽기(JSON.parse(JSON.stringify(c))).items[0];
+  assert.strictEqual(다시.subtotal, 330000);
+  Q.모양고르기(다시, ''); Q.부품고르기(다시, 0, 표);
+  assert.strictEqual(다시.subtotal, 442000);
+  // '문짝 3개' 로 물은 줄은 문짝만 켜진 방문
+  const d = Q.붙이기(Q.새카트(), [{ name: '문짝', label: '3개', subtotal: 330000 }], {}).items[0];
+  assert.deepStrictEqual([Q.보이는이름(d), Q.보이는라벨(d), Q.부품금액(d, 0, 표)], ['방문 (문짝만)', '3개', 663000]);
+});

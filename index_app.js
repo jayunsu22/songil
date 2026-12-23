@@ -323,6 +323,21 @@ const CONFIG = {
                 }).catch(() => { /* 다음에 바뀔 때 다시 */ });
             }, 1500);
         }
+        /* 3D 그림·모양 바꾸기 (2026-12-24 사장님: 현장방문견적처럼). 견적 카드가 뜰 때만 받는다 - 첫 화면은 그대로 가볍게.
+           못 받으면 카드는 그림 없이 전처럼 나온다. 이 파일들을 고치면 아래 QK3D_V 를 올린다 */
+        const QK3D_V = '20261224a';
+        let quick3dPending = null;
+        function loadQuick3d() {
+            if (quick3dPending) return quick3dPending;
+            quick3dPending = Promise.all(['quote_shape_art', 'quote_shape_design', 'quote_shapes', 'quote_side', 'quote_shape3d', 'quote_shape3d_more', 'quote_shape3d_items', 'quote_side3d', 'quick_card3d'].map(name => new Promise((ok, no) => {
+                const s = document.createElement('script');
+                s.src = '/' + name + '.js?v=' + QK3D_V;
+                s.async = false;   // 적은 순서대로 실행
+                s.onload = ok; s.onerror = no;
+                document.head.appendChild(s);
+            })));
+            return quick3dPending;
+        }
         // 카드는 늘 하나 — 새 견적이 오면 예전 카드를 지우고 맨 아래에 다시 그린다
         function showQuickCardBubble(save, hot) {
             const st = readQuickCardState();
@@ -358,6 +373,7 @@ const CONFIG = {
             });
             bubble.appendChild(card);
             chatContainer.appendChild(bubble);
+            if (typeof QuickCard3D === 'undefined') loadQuick3d().then(() => { if (card.isConnected) { card.repaint(); watchQuickSum(); } }).catch(() => { /* 그림 없이 */ });
             paintQuickTotalBar(st.cart);
             watchQuickSum();
             card.addEventListener('click', () => setTimeout(watchQuickSum, 50));   // 추가 견적 칸이 열리고 닫혀 길이가 바뀔 때

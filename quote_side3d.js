@@ -127,7 +127,7 @@
     const std = (o) => { const m = new T.MeshStandardMaterial(Object.assign({ envMapIntensity: 0.55 }, o)); if (o.color) m.color.convertSRGBToLinear(); return m; };
     const 흰 = std({ color: '#ebe7df', roughness: 0.42 });
     const M = {
-      film: 흰, side: 흰,
+      film: 흰, side: 흰, old: std({ color: '#a98557', roughness: 0.6 }),
       dark: std({ color: '#24211e', roughness: 1, envMapIntensity: 0.3 }), groove: std({ color: '#37322c', roughness: 1, envMapIntensity: 0.5 }),
       shade: std({ color: '#a59d91', roughness: 1, envMapIntensity: 0.3 }),
       line: std({ color: '#4b4a49', roughness: 0.4, metalness: 0.5 }), metal: std({ color: '#b9bbbd', roughness: 0.28, metalness: 1 }),
@@ -136,7 +136,8 @@
       steel: std({ color: '#aeb2b5', roughness: 0.32, metalness: 0.85 }), black: std({ color: '#16171a', roughness: 0.12 }),
       mirror: std({ color: '#93a8ad', roughness: 0.05, metalness: 1, envMapIntensity: 0.6 }),
     };
-    const wall = std({ color: '#cbbfae', roughness: 0.95 }), floor = std({ map: 무늬('마루', 1.9, 마루), roughness: 0.42 }), skirt = std({ color: '#efe8dc', roughness: 0.6 });
+    const wall = std({ color: '#cbbfae', roughness: 0.95 }), floor = std({ map: 무늬('마루', 1.9, 마루), roughness: 0.42 }), skirt = std({ color: '#efe8dc', roughness: 0.6 }),
+      sky = std({ color: '#a9c6d8', roughness: 1, envMapIntensity: 0.9 }), ceil = std({ color: '#d9d0c2', roughness: 0.95, emissive: '#4a4239' }), glassy = std({ color: '#c3d2d6', roughness: 0.12, metalness: 0.25 });
     let G = null, 크기 = null;
 
     function 그리기(장) {
@@ -147,6 +148,14 @@
       R.shadowMap.needsUpdate = true;
       sun.position.set(2.6 * 쪽, 4.1, 3.4);
       sun.target.position.set(0, 0.9, -0.3);
+      // 샤시·화장대·벽·몰딩·아치 (quote_shape3d_items.js, 12/24)
+      if (root.Shape3DItems && root.Shape3DItems.있나(o.종류)) {
+        const r = root.Shape3DItems.그리기(장, o, M, { wall: wall, floor: floor, skirt: skirt, sky: sky, ceil: ceil, glassy: glassy });
+        G.add(r.group);
+        sc.add(G);
+        크기 = r.크기;
+        return;
+      }
       // 정해진 크기로 그리는 새 모양: 중문·현관문·냉장고장 (quote_shape3d_more.js). 냉장고장은 고른 옆면 선반도 붙인다
       const 더 = root.Shape3DMore && root.Shape3DMore.찾기(o.문짝);
       if (더 && (o.종류 === '문' ? 더.분류 === '중문' || 더.분류 === '현관문' : o.종류 === '장' && 더.분류 === '냉장고장')) {
@@ -168,7 +177,7 @@
         return;
       }
       if (o.종류 === '문') {
-        const d = root.Shape3D.door(o.문짝, M, o.문짝설계), w = d.w, 천 = 2.4;
+        const d = root.Shape3D.door(o.문짝, M, o.문짝설계, 장.안함), w = d.w, 천 = 2.4;
         G.add(d.group, B(-2.4, 0, -0.13, 2.33, 천, 0.13, wall), B(w + 0.07, 0, -0.13, 2.33, 천, 0.13, wall), B(-0.07, d.h, -0.13, w + 0.14, 천 - d.h, 0.13, wall),
           B(-2.4, 0, -2.6, 5.7, 천, 0.05, wall), B(-3, -0.05, -2.6, 7, 0.05, 7, floor), B(-2.4, 0, 0, 2.33, 0.07, 0.012, skirt), B(w + 0.07, 0, 0, 2.33, 0.07, 0.012, skirt));
         G.position.x = -w / 2;
@@ -176,7 +185,7 @@
         크기 = { W: w + 0.2, D: 0.1, H: d.h, y0: 0, 쪽: 1, 각: 0.55 };
         return;
       }
-      const 물건 = o.종류 === '장' ? root.Shape3D.cabinet(o, M) : root.Shape3D.kitchen(o, M);
+      const 물건 = o.종류 === '장' ? root.Shape3D.cabinet(Object.assign(o, { 안함: 장.안함 }), M) : root.Shape3D.kitchen(o, M);
       G.add(물건.group);
       if (물건.모양) {
         // 싱크대 모양: 식탁·꺾인 쪽까지 재서 화면 가운데에 둔다. 벽은 뒤쪽과, 꺾인 쪽이 붙은 옆만
@@ -337,7 +346,7 @@
     창.setAttribute('role', 'dialog');
     창.setAttribute('aria-label', 제목 + ' 3D 그림');
     창.innerHTML = '<div class="q3d-bar"><b><span></span><small>손가락으로 돌려 보세요</small></b><button type="button" class="x">닫기</button></div><div class="q3d-view">3D 그림을 불러오고 있어요…</div>' +
-      '<div class="q3d-at">' + (양쪽 ? ['왼쪽', '앞', '오른쪽'] : 장.종류 === '문' ? ['비스듬히', '앞'] : ['비스듬히', '앞', '옆']).map((v) => '<button type="button" data-at="' + v + '">' + v + (v === '비스듬히' ? '' : '에서') + '</button>').join('') + '</div>';
+      '<div class="q3d-at">' + (양쪽 ? ['왼쪽', '앞', '오른쪽'] : 장.종류 === '문' || root.Shape3DItems && root.Shape3DItems.있나(장.종류) ? ['비스듬히', '앞'] : ['비스듬히', '앞', '옆']).map((v) => '<button type="button" data-at="' + v + '">' + v + (v === '비스듬히' ? '' : '에서') + '</button>').join('') + '</div>';
     창.querySelector('b span').textContent = 제목;
     document.body.appendChild(창);
     let 화면 = null, 닫힘 = false;

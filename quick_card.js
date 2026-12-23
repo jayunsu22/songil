@@ -47,8 +47,81 @@
     if (!(처음 > 0) || !(고른 > 0)) return null;
     return Math.round(item.baseSubtotal * 고른 / 처음);
   }
+  /* 🚪 방문·화장실문은 문짝·문틀을 따로 켜고 끈다 (12/24 사장님: 현장방문견적처럼). 견적서(quote_view 부품을종류로)와 같은 규칙:
+     0 = 문+틀 세트, 1 = 문짝만, 2 = 문틀만. '문짝 3개' 로 물으면 방문 줄에 문짝만 켜진 채로 보인다.
+     금액 = 처음 받은 금액 × (고른 부품 1단위 ÷ 처음 부품 1단위) */
+  const 부품글 = ['문짝', '문틀'];
+  function 부품찾기(name) {
+    const n = String(name || '').replace(/\s+/g, '');
+    if (n === '방문' || n === '화장실문') return { 세트: n, base: 0, cur: 0 };
+    if (n === '문짝' || n === '문틀') return { 세트: '방문', base: n === '문짝' ? 1 : 2, cur: n === '문짝' ? 1 : 2 };
+    if (n === '화장실문짝') return { 세트: '화장실문', base: 1, cur: 1 };
+    return null;
+  }
+  /* 공개 단가(pro-addon-price)는 문짝·문틀 줄을 안 준다. 그때는 시공품목정보의 세트 : 문짝 : 문틀 비율(12/24 기준
+     221,000 : 110,000 : 112,000)로 세트 단가에서 낸다 - 세트 단가를 올리면 같이 오른다. 서버가 줄을 주면 그 값이 먼저 */
+  const 부품비 = { 1: { 소모: 5 / 6.5, 단가: 22 / 34, 인건: 13 / 22 }, 2: { 소모: 2 / 6.5, 단가: 56 / 34, 인건: 47 / 56 } };
+  function 부품행(part, idx, 표) {
+    if (!part || !표) return null;
+    const 있는 = 부품표행(part, idx, 표), 세트 = 표[part.세트];
+    if (있는 || !idx || !세트) return 있는;
+    const b = 부품비[idx], 단가 = (수(세트.인건비단가) + 수(세트.자재비단가 || 9000)) * b.단가;
+    return { 인건비단가: 단가 * b.인건, 자재비단가: 단가 * (1 - b.인건), 자재소모량: 수(세트.자재소모량) * b.소모 };
+  }
+  function 부품표행(part, idx, 표) {
+    if (idx === 0) return 표[part.세트] || null;
+    if (idx === 2) return 표['문틀'] || null;
+    return (part.세트 === '화장실문' && 표['화장실 문짝']) || 표['문짝'] || null;
+  }
+  function 부품금액(item, idx, 표) {
+    if (!item || !item.part) return null;
+    if (idx === item.part.base) return item.baseSubtotal;
+    const 처음 = 단위금액(부품행(item.part, item.part.base, 표)), 고른 = 단위금액(부품행(item.part, idx, 표));
+    return 처음 > 0 && 고른 > 0 ? Math.round(item.baseSubtotal * 고른 / 처음) : null;
+  }
+  function 부품고르기(item, idx, 표) {
+    const v = 부품금액(item, idx, 표);
+    if (v == null) return false;
+    item.part.cur = idx;
+    금액넣기(item, v, 부품행(item.part, idx, 표));
+    return true;
+  }
+  /* 문·문짝 모양 (민자/세로홈 …). 배율은 견적서와 같은 quote_shapes.js 값. item.plain = 모양 배율을 곱하기 전 금액 */
+  function 모양배율(item) { return (item && item.shape && 수(item.shape.배율)) || 1; }
+  function 금액넣기(item, plain, row) {
+    const 전 = item.subtotal;
+    item.plain = plain;
+    item.subtotal = Math.round(plain * 모양배율(item));
+    // 인건비·자재비: 단가표 줄이 있으면 그 비율로, 없으면(모양만 바꿈) 지금 비율 그대로
+    const 인 = 수(row && row.인건비단가), 자 = 수(row && (row.자재비단가 || 9000));
+    const 비 = row && 인 + 자 > 0 ? 인 / (인 + 자) : 전 > 0 ? 수(item.labor) / 전 : 0;
+    item.labor = Math.round(item.subtotal * 비); item.material = item.subtotal - item.labor;
+  }
+  function 모양고르기(item, 이름, 배율) {
+    item.shape = !이름 ? null : { 이름: String(이름), 배율: 수(배율) || 1 };
+    금액넣기(item, item.plain, null);
+  }
+  const 모양글 = (item) => (item && item.shape ? ' · ' + item.shape.이름 : '');
+  // '1세트' → 문짝만·문틀만이면 '1개'
+  function 보이는라벨(item) {
+    const p = item.part;
+    if (!p || p.cur === p.base) return item.label;
+    return p.cur === 0 ? item.label.replace('개', '세트') : item.label.replace('세트', '개');
+  }
+  // 품목설명에서 지금 고른 것과 안 맞는 줄은 뺀다 (문짝만인데 '방문+문틀 금액', 세로홈인데 '민자문 기준')
+  function 보이는설명(item) {
+    let 줄 = String(item.text || '').split('\n').filter(Boolean);
+    const p = item.part;
+    if (item.shape || (p && p.cur === 2)) 줄 = 줄.filter((t) => !/^\s*민자\s*문/.test(t));
+    if (p && p.cur !== p.base) {
+      줄 = 줄.filter((t) => !/문틀|문짝만/.test(t) && !(p.cur === 2 && /양쪽면/.test(t)));
+      줄.unshift(p.cur === 0 ? '방문+문틀 시공 금액입니다.' : 부품글[p.cur - 1] + '만 시공하는 금액입니다.');
+    }
+    return 줄.join('\n');
+  }
   // 화면·상담 글에 쓸 이름 — 종류를 바꾸면 '30평 싱크대 상부장만', '샤시 단창' 처럼
   function 보이는이름(item) {
+    if (item && item.part) return item.part.세트 + (item.part.cur ? ' (' + 부품글[item.part.cur - 1] + '만)' : '');
     if (!item || !item.kind || item.kind.cur === item.kind.base) return item ? item.name : '';
     const o = (종류들[item.kind.group] || [])[item.kind.cur];
     const 평 = 평수(item.name);
@@ -58,11 +131,12 @@
     const v = 종류금액(item, idx, 표);
     if (v == null) return false;
     item.kind.cur = idx;
-    item.subtotal = v;
+    item.plain = v;
+    const 값 = item.subtotal = Math.round(v * 모양배율(item));
     // 인건비·자재비도 고른 종류의 단가표 비율로 (현장 견적서 연결 때 인건비로 쓴다, 12/03)
     const row = 표[((종류들[item.kind.group] || [])[idx] || {}).표];
     const 인 = 수(row && row.인건비단가), 자 = 수(row && (row.자재비단가 || 9000));
-    if (인 + 자 > 0) { item.labor = Math.round(v * 인 / (인 + 자)); item.material = v - item.labor; item.laborKind = idx; }
+    if (인 + 자 > 0) { item.labor = Math.round(값 * 인 / (인 + 자)); item.material = 값 - item.labor; item.laborKind = idx; }
     return true;
   }
   /* 서버(견적요청 표 고객_선택)에 남길 꼴 (12/03 사장님: 고른 샤시 종류도 서버에) — quick-quote-save 로 보낸다.
@@ -77,7 +151,7 @@
         // 종류를 바꿨는데 인건비를 아직 그 종류로 못 고쳤으면(단가표 받기 전) 금액 비율로 어림
         const 어림 = it.kind && it.kind.cur !== it.kind.base && it.laborKind !== it.kind.cur && it.baseSubtotal > 0 ? it.subtotal / it.baseSubtotal : 1;
         const 인건비 = Math.min(금액, Math.round(수(it.labor) * 어림 * 비));
-        return { 이름: 보이는이름(it), 라벨: it.label || '', 금액, 인건비, 자재비: Math.max(0, 금액 - 인건비), 뺀: !it.on, 추가: !!it.added };
+        return { 이름: 보이는이름(it) + 모양글(it), 라벨: 보이는라벨(it) || '', 금액, 인건비, 자재비: Math.max(0, 금액 - 인건비), 뺀: !it.on, 추가: !!it.added };
       }),
     };
   }
@@ -108,6 +182,9 @@
         : null,
       kind: x.kind && 종류들[x.kind.group] ? { group: x.kind.group, base: 수(x.kind.base), cur: 수(x.kind.cur) } : null,
       baseSubtotal: 수(x.baseSubtotal) || 수(x.subtotal),
+      part: x.part && 부품찾기(x.name) ? Object.assign(부품찾기(x.name), { cur: Math.min(2, Math.max(0, 수(x.part.cur))) }) : 부품찾기(x.name),
+      shape: x.shape && x.shape.이름 ? { 이름: String(x.shape.이름), 배율: 수(x.shape.배율) || 1 } : null,
+      plain: 수(x.plain) || 수(x.subtotal),
       laborKind: x.laborKind == null ? null : 수(x.laborKind),
       added: !!x.added,
     }));
@@ -130,6 +207,7 @@
         material: Math.round(수(l.material)), labor: Math.round(수(l.labor)), on: true, bundle: null,
         text: String(l.text || '').split('\n').map((s) => s.trim()).filter((s) => s && !/^[-─=~·.\s]+$/.test(s)).join('\n') };   // '-----' 구분 줄은 뺀다
       item.baseSubtotal = item.subtotal;
+      item.plain = item.subtotal; item.shape = null; item.part = 부품찾기(item.name);
       item.added = !!l.added;   // [＋ 추가 견적 받기] 로 더한 줄
       const k = 종류찾기(item.name);
       item.kind = k ? { group: k.group, base: k.idx, cur: k.idx } : null;
@@ -162,7 +240,7 @@
   function 고른글(cart) {
     const out = [];
     (cart.items || []).forEach((it) => {
-      const 이름 = 보이는이름(it) + (it.label ? ' ' + it.label : '') + (it.added ? ' [추가]' : '');
+      const 이름 = 보이는이름(it) + 모양글(it) + (it.label ? ' ' + 보이는라벨(it) : '') + (it.added ? ' [추가]' : '');
       if (!it.on) { out.push('- ' + 이름 + ' (뺌)'); return; }
       if (it.bundle) {
         const parts = 묶음줄(it);
@@ -196,6 +274,7 @@
       if (고칠.length && o.onChange) o.onChange(cart);
       paint();
     }).catch(() => { 표 = null; });
+    const 삼디 = () => (typeof QuickCard3D !== 'undefined' ? QuickCard3D : null);
     const 바뀜 = () => { 새로.length = 0; if (o.onChange) o.onChange(cart); paint(); };
     function paint() {
       const total = 합계(cart);
@@ -208,14 +287,24 @@
         const off = !it.on;
         H.push('<div class="qk-it' + (off ? ' off' : '') + (it.bundle ? ' bundle' : '') + (새로.indexOf(it.id) >= 0 ? ' qk-hot' : '') + '" data-id="' + esc(it.id) + '">');
         H.push('<div class="qk-r"><button type="button" class="qk-ck' + (off ? '' : ' on') + '" data-act="toggle" aria-label="' + esc(it.name) + ' 넣기/빼기">✓</button>' +
-          '<span class="qk-nm">' + esc(보이는이름(it)) + (it.label ? '<small>' + esc(it.label) + '</small>' : '') + (it.added ? '<em class="qk-new">추가</em>' : '') + '</span>' +
+          '<span class="qk-nm">' + esc(보이는이름(it)) + (it.label ? '<small>' + esc(보이는라벨(it)) + '</small>' : '') + (it.added ? '<em class="qk-new">추가</em>' : '') + '</span>' +
           '<span class="qk-pr">' + 원(off ? (it.bundle ? 줄금액(Object.assign({}, it, { on: true })) : it.subtotal) : 줄금액(it)) + '</span></div>');
         // 종류 탭 (샤시·싱크대) — 단가표를 받은 뒤에만, 탭마다 그 종류 금액
         if (it.kind && !off && 표) {
           const 탭 = (종류들[it.kind.group] || []).map((k, i) => ({ k, i, v: 종류금액(it, i, 표) })).filter((x) => x.v != null);
           if (탭.length > 1) H.push('<div class="qk-tabs">' + 탭.map((x) => '<button type="button" class="' + (x.i === it.kind.cur ? 'on' : '') +
-            '" data-act="kind" data-i="' + x.i + '">' + esc(x.k.글) + '<small>' + 원(x.v) + '</small></button>').join('') + '</div>');
+            '" data-act="kind" data-i="' + x.i + '">' + esc(x.k.글) + '<small>' + 원(x.v * (x.i === it.kind.cur || it.kind.group !== '샤시' ? 모양배율(it) : 1)) + '</small></button>').join('') + '</div>');
         }
+        // 문짝·문틀 체크 (방문·화장실문)
+        if (it.part && !off && 표 && 부품금액(it, 1, 표) != null && 부품금액(it, 2, 표) != null) {
+          H.push('<div class="qk-parts">' + 부품글.map((g, k) => {
+            const 켬 = it.part.cur === 0 || it.part.cur === k + 1;
+            return '<button type="button" class="qk-part' + (켬 ? ' on' : '') + '" role="checkbox" aria-checked="' + 켬 + '" data-act="piece" data-i="' + (k + 1) + '"><i>✓</i><span>' + g + '</span><small>' +
+              원(부품금액(it, k + 1, 표) * 모양배율(it)) + '</small></button>';
+          }).join('') + '</div>');
+        }
+        // 🧊 3D 그림 + [모양 바꾸기] (quick_card3d.js 를 부른 화면에서만)
+        if (!off && 삼디()) H.push(삼디().칸(it, cart.items.length > 3));   // 품목이 많으면 작은 그림으로 (카드가 너무 길지 않게)
         if (it.bundle && !off) {
           H.push('<div class="qk-rooms">방 개수 ' + [1, 2, 3, 4, 5].map((n) =>
             '<button type="button" class="' + (it.bundle.rooms === n ? 'on' : '') + '" data-act="rooms" data-n="' + n + '">' + n + '</button>').join('') +
@@ -227,7 +316,7 @@
           });
         }
         if (off) H.push('<div class="qk-mini">체크를 다시 누르면 넣어져요</div>');
-        else if (it.text) H.push('<div class="qk-note">' + esc(it.text).replace(/\n/g, '<br>') + '</div>');
+        else if (it.text) H.push('<div class="qk-note">' + esc(보이는설명(it)).replace(/\n/g, '<br>') + '</div>');
         H.push('</div>');
       });
       H.push('<div class="qk-sum"><span>합계</span><b>' + 원(total) + '</b><small>부가세 별도</small></div>');
@@ -235,6 +324,7 @@
       if (o.partner && o.partner.notice) H.push('<div class="qk-notice"><b>📌 알립니다!</b><br>' + esc(o.partner.notice).replace(/\n/g, '<br>') + '</div>');
       if (o.partner && o.partner.phone) H.push('<a class="qk-tel" href="tel:' + esc(o.partner.phone) + '">📞 ' + esc(o.partner.phone) + (o.partner.manager ? ' <small>' + esc(o.partner.manager) + '</small>' : '') + '</a>');
       box.innerHTML = H.join('');
+      if (삼디()) 삼디().채우기(box, cart.items);
     }
     box.addEventListener('click', (e) => {
       const b = e.target.closest('[data-act]');
@@ -249,7 +339,15 @@
       const it = row && cart.items.find((x) => x.id === row.dataset.id);
       if (!it) return;
       if (act === 'toggle') it.on = !it.on;
-      else if (act === 'kind') { if (!종류고르기(it, Number(b.dataset.i), 표)) return; }
+      else if (act === 'kind') { if (!종류고르기(it, Number(b.dataset.i), 표)) return; if (it.shape && 삼디() && !삼디().맞나(it)) 모양고르기(it, ''); }
+      else if (act === 'piece') {
+        // 둘 다 끄면 그 품목을 뺀 것과 같다 (다시 넣으면 처음 받은 대로)
+        const k = Number(b.dataset.i), 켠 = [1, 2].filter((x) => (it.part.cur === 0 || it.part.cur === x) !== (x === k));
+        if (!켠.length) { it.on = false; 부품고르기(it, it.part.base, 표); }
+        else if (!부품고르기(it, 켠.length === 2 ? 0 : 켠[0], 표)) return;
+      }
+      else if (act === '3d') { 삼디().크게(it); return; }
+      else if (act === 'shape') { 삼디().고르기(it, (이름, 배율) => { 모양고르기(it, 이름, 배율); 바뀜(); }); return; }
       else if (act === 'rooms') { it.bundle.rooms = Number(b.dataset.n) || 3; it.bundle.off = it.bundle.off.filter((k) => k === '공용' || Number(k.slice(1)) <= it.bundle.rooms); }
       else if (act === 'part') {
         const k = b.dataset.key, i = it.bundle.off.indexOf(k);
@@ -369,9 +467,10 @@
       };
     }
     paint();
+    box.repaint = paint;
     box.update = (next) => { cart = 카트읽기(next); paint(); };
     return box;
   }
 
-  return { 평수, 방수, 나누기, 새카트, 카트읽기, 붙이기, 묶음줄, 줄금액, 합계, 고른글, 종류들, 종류찾기, 단위금액, 종류금액, 종류고르기, 보이는이름, 저장꼴, view };
+  return { 평수, 방수, 나누기, 새카트, 카트읽기, 붙이기, 묶음줄, 줄금액, 합계, 고른글, 종류들, 종류찾기, 단위금액, 종류금액, 종류고르기, 보이는이름, 보이는라벨, 보이는설명, 부품찾기, 부품금액, 부품고르기, 모양고르기, 저장꼴, view };
 });
