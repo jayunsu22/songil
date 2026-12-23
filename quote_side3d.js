@@ -209,7 +209,7 @@
       // 장의 여덟 모서리가 화면 안에 다 들어올 때까지 조금씩 물러난다
       const 들어옴 = () => [-1, 1].every((x) => [b.y0, b.H].every((y) => [b.앞 || 0, -b.D].every((z) => {
         const p = new T.Vector3(x * b.W / 2, y, z).project(cam);
-        return Math.abs(p.x) < 0.93 && Math.abs(p.y) < 0.93 && p.z < 1;
+        return Math.abs(p.x) < 0.96 && Math.abs(p.y) < 0.96 && p.z < 1;
       })));
       let 거리 = (b.H - b.y0 + 0.1) / 2 / tan * Math.max(1, 0.8 / a);
       for (놓기(거리); !들어옴() && 거리 < 24; ) 놓기(거리 += 0.1);

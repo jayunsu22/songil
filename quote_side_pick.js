@@ -15,12 +15,12 @@
 .qsd-btn.on{color:#1c1e21;border-color:#1e40af}
 .qsd-btn small{color:#1e40af;font-weight:700;white-space:nowrap}
 .qsd-dim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:2147483600;display:flex;align-items:flex-end;justify-content:center}
-.qsd-sheet{background:#f6f7f9;color:#1c1e21;width:100%;max-width:560px;height:94vh;height:94dvh;border-radius:16px 16px 0 0;overflow:hidden;display:flex;flex-direction:column;word-break:keep-all}
+.qsd-sheet{background:#f6f7f9;color:#1c1e21;width:100%;max-width:560px;height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;word-break:keep-all}
 .qsd-sheet button{font:inherit;color:inherit;cursor:pointer}
 .qsd-top{display:flex;justify-content:space-between;align-items:center;padding:4px 4px 4px 14px}
 .qsd-top b{font-size:16px}
 .qsd-x{min-width:44px;min-height:44px;border:0;background:none;font-size:22px}
-.qsd-view{position:relative;flex:0 0 36%;background:#bdb6ab;overflow:hidden}
+.qsd-view{position:relative;flex:0 0 43%;background:#bdb6ab;overflow:hidden}
 .qsd-view p{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:20px;text-align:center;font-size:14px;color:#3f3a33}
 .qsd-at{display:flex;gap:6px;padding:8px 12px;background:#2a2723}
 .qsd-at button{flex:1 1 auto;padding:0 4px;white-space:nowrap;min-height:44px;border:0;border-radius:22px;background:#fff;color:#211e1b;font-size:14px;font-weight:700}
@@ -31,12 +31,14 @@
 .qsd-g.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .qsd-g.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 .qsd-g button{min-height:48px;padding:6px 4px;border:1px solid #d0d4da;border-radius:10px;background:#fff;font-size:14px;line-height:1.3}
+.qsd-g button:disabled{color:#9ca3af;background:#eceef1;cursor:default}
 .qsd-g button[aria-pressed=true]{border:2px solid #2563eb;background:#eff4ff;font-weight:700}
-.qsd-rail{display:flex;overflow-x:auto;overscroll-behavior-x:contain;margin:0 -14px;padding:0 calc(50% - 30px) 6px;scrollbar-width:none;cursor:grab;-webkit-mask:linear-gradient(90deg,transparent,#000 28px calc(100% - 28px),transparent);mask:linear-gradient(90deg,transparent,#000 28px calc(100% - 28px),transparent)}
+.qsd-rail{display:flex;overflow-x:auto;overscroll-behavior-x:contain;margin:0 -14px;padding:0 14px 6px;scrollbar-width:none;cursor:grab;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
 .qsd-rail::-webkit-scrollbar{display:none}
 .qsd-rail.drag{cursor:grabbing;user-select:none}
 .qsd-rail button{flex:none;position:relative;width:88px;height:72px;padding:28px 0 0;border:0;font-size:17px;background:linear-gradient(#cbd0d8,#cbd0d8) 0 17px/100% 4px no-repeat}
-.qsd-rail button:first-child{background-position:44px 17px;background-size:44px 4px}
+.qsd-rail button:first-child{width:58px;text-align:left;background-position:14px 17px}
+.qsd-rail button:first-child::before{left:14px}
 .qsd-rail button:last-child{background-size:44px 4px}
 .qsd-rail button:only-child{background:none}
 .qsd-rail button::before{content:"";position:absolute;left:50%;top:8px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#fff;border:3px solid #6b7280;box-sizing:border-box}
@@ -143,8 +145,7 @@
       const 가림 = 장인가 ? {} : S.끝가림(지금() || {});
       const 양쪽 = st.왼 !== '없음' && st.오른 !== '없음';
       const 옆 = 지금() || {}, n = 문수(), 자리 = Math.min(st.거울자리, n - 1), 최대 = S.최대문수(st.폭 - (옆.꺾1 || 0) - (옆.꺾2 || 0), st);
-      const 문수들 = [1, 2, 3, 4, 5, 6, 8, 10].filter((v) => v <= 최대);
-      if (문수들.indexOf(n) < 0) { 문수들.push(n); 문수들.sort((a, b) => a - b); }
+      const 문수들 = Array.from({ length: Math.max(12, n) }, (_, i) => i + 1);   // 12짝까지 (12/23 사장님). 한 짝이 20cm 가 안 되면 못 누른다
       $('.qsd-body').innerHTML =
         '<div class="qsd-h">' + (장인가 ? '앞면 폭' : '앞면 길이 (벽 쪽 모두 더해서)') + '<output>' + st.폭 + 'm</output></div>' +
         (o.폭고정 ? '<p class="qsd-note">이 품목은 평형에 맞춰 폭이 정해져 있어요.</p>'
@@ -155,7 +156,8 @@
         (장인가 ? 고르기('거울칸', '앞면 거울 칸', S.거울표) : '') +
         (st.거울칸 === '없음' ? '' : '<div class="qsd-h">거울을 넣을 칸 (왼쪽부터)</div><div class="qsd-g four">' +
           Array.from({ length: n }, (_, i) => 단추('거울자리', i, (i + 1) + '번째', 자리 === i)).join('') + '</div>') +
-        '<div class="qsd-h">' + (장인가 ? '앞면' : '가운데 벽') + ' 문짝 수</div><div class="qsd-g four">' + 문수들.map((v) => 단추('문수', v, v + '짝', n === v)).join('') + '</div>' +
+        '<div class="qsd-h">' + (장인가 ? '앞면' : '가운데 벽') + ' 문짝 수</div><div class="qsd-g four">' + 문수들.map((v) => 단추('문수', v, v + '짝', n === v).replace('<button', v > 최대 ? '<button disabled' : '<button')).join('') + '</div>' +
+        (최대 < 12 ? '<p class="qsd-note">이 폭에서는 ' + 최대 + '짝까지 돼요. 문짝 한 짝을 20cm보다 좁게는 안 만들어요.</p>' : '') +
         '<p class="qsd-note">' + (장인가 ? '높이 2.3m, 옆면 폭 65cm, 칸 깊이 30cm로 계산해요. 거울 칸은 그림에만 나오고 금액은 바뀌지 않아요.'
           : '보통 싱크대 크기로 계산해요. ' + (종류 === '하부장' ? '' : '상부장 높이 70cm · 깊이 32cm. ') + (종류 === '상부장' ? '' : '하부장 높이 82cm · 깊이 58cm.') + (st.식탁 === '섬' ? ' 아일랜드 깊이 80cm.' : st.식탁 === '붙은' ? ' 식탁 깊이 60cm.' : '')) + '</p>';
       $('.qsd-at').innerHTML = (양쪽 ? ['왼쪽', '앞', '오른쪽'] : ['비스듬히', '앞', '옆']).concat('가까이').map((v) => '<button type="button" data-at="' + v + '">' + v + (v === '비스듬히' || v === '가까이' ? '' : '에서') + '</button>').join('');
