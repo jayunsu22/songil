@@ -139,3 +139,35 @@ test('새 모양 추가: 설계로 그림·배율·작업설명 (12/23)', () => 
   assert.strictEqual(Q.배율('싱크대', '시험 새 장', '바 손잡이'), 1.54);
   assert.ok(Q.그림('화장대', '시험 새 장', { two: true }).includes('scale(-1,1)'));
 });
+
+test('손잡이 새로 넣기 · 숨기기 (12/23)', () => {
+  const Q = require('../quote_shapes.js');
+  const D = require('../quote_shape_design.js');
+  assert.deepStrictEqual(D.정리('손잡이', { 종류: '<b>', 길이: 999 }), { 종류: '막대', 방향: '세로', 자리: '가운데', 쪽: '옆', 길이: 220 });
+  D.손잡이종류.forEach((k) => assert.ok(/^<(rect|circle|path)/.test(D.손잡이짝({ 종류: k })), k));
+  Q.새모양넣기([{ 이름: '긴 가로 막대', 분류: '손잡이', 배율: 1.2, 설계: { 종류: '막대', 방향: '가로' } },
+    { 이름: '노브', 분류: '손잡이', 배율: 1.9, 설계: { 종류: '홈' } }]);
+  assert.strictEqual(Q.손잡이배율('가구', '노브'), 1, '기본 손잡이는 덮지 않는다');
+  assert.strictEqual(Q.배율('싱크대', '테두리 음각', '긴 가로 막대'), 1.56);
+  assert.ok(Q.손잡이그림('긴 가로 막대').startsWith('<svg'));
+  assert.ok(Q.그림('가구', '민자', { 손잡이: '긴 가로 막대' }).length > Q.그림('가구', '민자').length);
+  // 숨겨도 그림·배율은 그대로 (이미 낸 견적서), 민자는 못 숨긴다, 가구·싱크대·화장대는 같이 숨는다
+  Q.숨김넣기({ 가구: ['루바', '민자'], 손잡이: ['노브'] });
+  assert.ok(Q.숨겼나('싱크대', '루바') && Q.숨겼나('손잡이', '노브') && !Q.숨겼나('가구', '민자') && !Q.숨겼나('문', '루바'));
+  assert.strictEqual(Q.배율('가구', '루바', '노브'), 1.8);
+  assert.ok(Q.그림('가구', '루바').startsWith('<svg'));
+  Q.숨김넣기({});
+});
+
+test('모양_추가 n8n: 숨긴 이름 줄은 모양 목록과 따로 준다 (12/23)', () => {
+  const fs = require('fs'), path = require('path');
+  const 돌리기 = (f, $input) => new Function('$input', fs.readFileSync(path.join(__dirname, '../n8n/shape_custom', f), 'utf8'))($input);
+  const rec = (id, f) => ({ id, fields: Object.assign({}, f, { 설계: JSON.stringify(f.설계) }) });
+  const j = 돌리기('list.js', { all: () => [{ json: { records: [rec('recA', { 이름: '새', 분류: '손잡이', 설계: { 종류: '홈' } }), rec('recB', { 이름: '고르기 숨김', 분류: '설정', 설계: { 숨김: { 가구: ['루바'] } } })] } }] })[0].json;
+  assert.strictEqual(j.모양들.length, 1);
+  assert.deepStrictEqual(j.숨김, { 가구: ['루바'] });
+  assert.strictEqual(j.설정id, 'recB');
+  const s = 돌리기('save.js', { first: () => ({ json: { body: { 이름: '고르기 숨김', 분류: '설정', 설계: { 숨김: { 문: ['통유리'] } } } } }) })[0].json;
+  assert.strictEqual(s.method, 'POST');
+  assert.strictEqual(s.body.fields.분류, '설정');
+});

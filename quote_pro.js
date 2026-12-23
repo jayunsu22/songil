@@ -1214,6 +1214,8 @@ function 모양설명붙이기(줄) {
   if (더할.length) 줄.품목설명 = [줄.품목설명 || ''].concat(더할.map((t) => '· ' + t)).filter(Boolean).join('\n');
   const 설 = QuoteShapes.새모양설계(줄.모양분류, 줄.모양);
   if (설) 줄.모양설계 = 설;   // 견적서는 새 모양 목록을 안 받으니 그림 설계를 줄에 싣는다
+  const 손설 = 줄.손잡이 ? QuoteShapes.손잡이설계(줄.손잡이) : null;
+  if (손설) 줄.손잡이설계 = 손설;
   return 줄;
 }
 

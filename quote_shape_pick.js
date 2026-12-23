@@ -4,7 +4,8 @@
    12/22 가구(문짝 × 손잡이)·샤시도 같은 창으로.
    ShapePick.버튼글(분류, 모양, mdf, 손잡이) = 고르기 버튼 안에 넣을 HTML
    ShapePick.열기({ 분류, 모양, mdf, 손잡이, 고름: (모양 | '', { mdf, 손잡이 }) => {} }) = 아래에서 올라오는 고르기 창
-   12/23 사장님이 '새 모양 추가'(shape_new.html)로 넣은 모양도 서버 목록(shape-list)에서 받아 같이 보인다 (폰에도 저장해 둠). */
+   12/23 사장님이 '새 모양 추가'(shape_new.html)로 넣은 모양도 서버 목록(shape-list)에서 받아 같이 보인다 (폰에도 저장해 둠).
+   12/23 [목록 정리]: 안 쓰는 모양·손잡이를 숨기고 다시 보이게 한다 (서버에 저장, 이미 낸 견적서 그림은 그대로). */
 (function () {
   const Q = window.QuoteShapes;
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,14 +14,33 @@
   const 새모양키 = 'quote_shapes_custom_v1';
   const 목록주소 = 'https://primary-production-a6fa.up.railway.app/webhook/shape-list';
   try { Q.새모양넣기(JSON.parse(localStorage.getItem(새모양키) || '[]')); } catch (e) { /* 처음 */ }
+  const 숨김키 = 'quote_shapes_hidden_v1';
+  const 저장주소 = 목록주소.replace('shape-list', 'shape-save');
+  let 설정id = '';
+  try { const h = JSON.parse(localStorage.getItem(숨김키) || '{}'); 설정id = h.id || ''; Q.숨김넣기(h.숨김); } catch (e) { Q.숨김넣기({}); }
+  function 숨김적기(숨김) {
+    Q.숨김넣기(숨김);
+    try { localStorage.setItem(숨김키, JSON.stringify({ id: 설정id, 숨김: Q.숨김목록() })); } catch (e) { /* 가득 참 */ }
+  }
+  // 숨긴 목록 전체를 서버 한 줄에 덮어쓴다. 사장님 열쇠 있는 기기에서만 된다
+  function 숨김저장() {
+    return fetch(저장주소, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: 설정id || undefined, 이름: '고르기 숨김', 분류: '설정', 설계: { 숨김: Q.숨김목록() } }) }).then((r) => {
+      if (r.status === 401 || r.status === 403) throw new Error('사장님 열쇠가 있는 기기에서만 숨길 수 있어요');
+      if (!r.ok) throw new Error('저장을 못 했어요. 다시 눌러 주세요');
+      return r.json();
+    }).then((j) => { if (j && j.id) 설정id = j.id; 숨김적기(Q.숨김목록()); });
+  }
   function 새모양받기() {
     if (typeof fetch !== 'function') return Promise.resolve(0);
     return fetch(목록주소).then((r) => (r.ok ? r.json() : null)).then((j) => {
       if (!j || !Array.isArray(j.모양들)) return 0;
       try { localStorage.setItem(새모양키, JSON.stringify(j.모양들)); } catch (e) { /* 가득 참 */ }
+      if (j.숨김 && !정리중) { 설정id = j.설정id || ''; 숨김적기(j.숨김); }
       return Q.새모양넣기(j.모양들);
     }).catch(() => 0);
   }
+  let 정리중 = false;   // 정리하는 동안엔 서버 것으로 덮지 않는다
   새모양받기();
   // 새 모양 넣는 창(다른 탭)에서 돌아오면 다시 받는다
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') 새모양받기(); });
@@ -56,6 +76,15 @@
 .spk-ok{min-height:52px;border:0;border-radius:12px;background:#2563eb;color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
 .spk-new{position:absolute;top:4px;right:4px;font-size:10px;font-weight:800;color:#fff;background:#7c3aed;border-radius:8px;padding:1px 6px}
 .spk-add{display:block;margin:4px 0 12px;padding:12px;border:1px dashed #7c3aed;border-radius:12px;color:#7c3aed;font-weight:700;text-align:center;text-decoration:none;font-size:14px}
+.spk-edit{min-height:44px;margin-left:auto;border:0;background:none;color:#1e40af;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.spk-tag[hidden]{display:none!important}
+.spk-sheet:not(.edit) .spk-tag{display:none}
+.spk-sheet:not(.edit) .spk-it.hid{display:none}
+.spk-sheet.edit .spk-it.hid{opacity:.5;border-style:dashed}
+.spk-sheet.edit .spk-tag{display:block;margin-top:3px;padding:2px 8px;border-radius:9px;background:#fee2e2;color:#b91c1c;font-size:12px;font-weight:700;font-style:normal}
+.spk-sheet.edit .hid .spk-tag{background:#dbeafe;color:#1e40af}
+.spk-sheet.edit .spk-mdf,.spk-sheet.edit .spk-ok,.spk-sheet.edit .spk-clear{display:none}
+.spk-help{margin:0;font-size:13px;color:#374151}
 .spk-clear{min-height:44px;border:0;background:none;color:#6b7280;font:inherit;font-size:13px;cursor:pointer}
 `;
   let 붙임 = false;
@@ -101,8 +130,10 @@
   function 칸글(분류, m) {
     const 그림 = 분류 === '샤시' ? Q.그림('샤시', m.이름, { w: 120, h: 86 }) : Q.그림(분류, m.이름, { w: 44, h: 분류 === '문' ? 80 : 66 });
     return '<button type="button" class="spk-it" style="position:relative" data-m="' + esc(m.이름) + '">' + (m.새 ? '<i class="spk-new">새</i>' : '') + 그림 +
-      '<b>' + esc(m.이름) + '</b><span>' + esc(m.설명) + '</span><small>×' + Q.배율글(m.배율) + '</small></button>';
+      '<b>' + esc(m.이름) + '</b><span>' + esc(m.설명) + '</span><small>×' + Q.배율글(m.배율) + '</small><i class="spk-tag"></i></button>';
   }
+
+  const 새링크 = (kind, 글) => '<a class="spk-add" href="shape_new.html?kind=' + encodeURIComponent(kind) + '" target="_blank" rel="noopener">＋ ' + 글 + '</a>';
 
   /* o = { 분류 ('문' 기본), 모양, mdf, 손잡이, 고름: (모양 | '', { mdf, 손잡이 }) => {} } */
   function 열기(o) {
@@ -117,13 +148,15 @@
     const dim = document.createElement('div');
     dim.className = 'spk-dim';
     dim.innerHTML = '<div class="spk-sheet" role="dialog" aria-label="' + esc(제목) + '">' +
-      '<div class="spk-top"><b>' + esc(제목) + '</b><button type="button" class="spk-x" aria-label="닫기">×</button></div>' +
+      '<div class="spk-top"><b>' + esc(제목) + '</b><button type="button" class="spk-edit">목록 정리</button><button type="button" class="spk-x" aria-label="닫기">×</button></div><p class="spk-help" hidden></p>' +
       (가구 ? '<div class="spk-group">① 문짝 모양</div>' : '') +
       묶음들(분류).map((g) => (g.이름 ? '<div class="spk-group">' + esc(g.이름) + '</div>' : '') +
         '<div class="spk-grid' + (샤시 ? ' two' : '') + '">' + g.모양.map((m) => 칸글(분류, m)).join('') + '</div>').join('') +
+      (가구 ? 새링크('가구', '여기 없는 문짝 새로 넣기 (사진으로)') : '') +
       (가구 ? '<div class="spk-group">② 손잡이 모양</div><div class="spk-grid">' + Q.손잡이표.map((h) =>
         '<button type="button" class="spk-it spk-h" data-h="' + esc(h.이름) + '">' + Q.손잡이그림(h.이름, 44, 66) +
-        '<b>' + esc(h.이름) + '</b><span>' + esc(h.설명) + '</span><small>×' + Q.배율글(h.배율) + '</small></button>').join('') + '</div>' +
+        '<b>' + esc(h.이름) + '</b><span>' + esc(h.설명) + '</span><small>×' + Q.배율글(h.배율) + '</small><i class="spk-tag"></i></button>').join('') + '</div>' +
+        새링크('손잡이', '여기 없는 손잡이 새로 넣기 (사진으로)') +
         '<div class="spk-mdf spk-sum" hidden></div>' : '') +
       (샤시 ? '<div class="spk-mdf spk-rail" hidden><b style="font-size:13px">가운데 레일까지 시공</b>' + Q.레일그림(300, 120) +
         '<p>바깥창과 안쪽창 사이 가운데 레일까지 필름을 붙여요. \'일반 2중창\'은 레일은 빼고 창만 해요.</p></div>' : '') +
@@ -131,12 +164,43 @@
         '<div class="spk-two"><button type="button" data-mdf="0">판넬 그대로<small>홈마다 필름</small></button>' +
         '<button type="button" data-mdf="1">MDF로 막고 시공<small>자재+작업 포함 · 같은 금액</small></button></div>' +
         '<div class="spk-stepbox"></div><p>' + esc(Q.MDF글) + '</p></div>' : '') +
-      '<a class="spk-add" href="shape_new.html?kind=' + encodeURIComponent(가구 ? '가구' : 분류) + '" target="_blank" rel="noopener">＋ 여기 없는 모양 새로 넣기 (사진으로)</a>' +
+      (가구 ? '' : 새링크(분류, '여기 없는 모양 새로 넣기 (사진으로)')) +
       '<button type="button" class="spk-ok">이 모양으로</button>' +
       '<button type="button" class="spk-clear">모양 지우기</button></div>';
     document.body.appendChild(dim);
-    const 닫기 = () => dim.remove();
+    const 닫기 = () => { 정리중 = false; dim.remove(); };
+    let 정리 = false;
+    const 칸이름 = (b) => (b.dataset.m != null ? [분류, b.dataset.m] : ['손잡이', b.dataset.h]);
+    const 숨김표시 = () => dim.querySelectorAll('.spk-it').forEach((b) => {
+      const k = 칸이름(b), 숨 = Q.숨겼나(k[0], k[1]), 고른 = k[1] === 모양 || k[1] === 손잡이;
+      b.classList.toggle('hid', 숨 && (정리 || !고른));   // 지금 고른 것은 숨겼어도 보인다
+      b.querySelector('.spk-tag').textContent = k[1] === '민자' ? '' : 숨 ? '다시 보이기' : '숨기기';
+      b.querySelector('.spk-tag').hidden = k[1] === '민자';
+    });
+    const 안내 = (t) => { const p = dim.querySelector('.spk-help'); p.hidden = !t; p.textContent = t || ''; };
+    const 숨김바꾸기 = (b) => {
+      const k = 칸이름(b), 칸 = Q.손잡이있음(k[0]) ? '가구' : k[0];
+      if (k[1] === '민자') return 안내('민자는 배율 기준이라 숨길 수 없어요.');
+      const 전 = Q.숨김목록(), 새 = Q.숨김목록();
+      새[칸] = Q.숨겼나(k[0], k[1]) ? 새[칸].filter((n) => n !== k[1]) : (새[칸] || []).concat(k[1]);
+      Q.숨김넣기(새); 숨김표시();
+      저장줄 = 저장줄.then(숨김저장).catch((e) => { 숨김적기(전); 숨김표시(); 안내(e.message); });
+    };
+    let 저장줄 = Promise.resolve();
+    dim.querySelector('.spk-edit').addEventListener('click', (e) => {
+      const btn = e.currentTarget;
+      const 바꿈 = () => {
+        정리 = !정리; 정리중 = 정리;
+        dim.querySelector('.spk-sheet').classList.toggle('edit', 정리);
+        btn.textContent = 정리 ? '정리 끝' : '목록 정리'; btn.disabled = false;
+        안내(정리 ? '누르면 숨겨지고, 다시 누르면 보여요. 이미 낸 견적서 그림은 그대로예요.' : '');
+        숨김표시();
+      };
+      if (정리) return 바꿈();
+      btn.disabled = true; 새모양받기().then(바꿈);   // 다른 기기에서 숨긴 것을 먼저 받는다
+    });
     const 그리기 = () => {
+      숨김표시();
       dim.querySelectorAll('.spk-it[data-m]').forEach((b) => { b.classList.toggle('on', b.dataset.m === 모양); b.setAttribute('aria-pressed', b.dataset.m === 모양); });
       dim.querySelectorAll('.spk-it[data-h]').forEach((b) => { b.classList.toggle('on', b.dataset.h === 손잡이); b.setAttribute('aria-pressed', b.dataset.h === 손잡이); });
       const 판넬칸 = dim.querySelector('.spk-panel');
@@ -165,8 +229,8 @@
     };
     dim.addEventListener('click', (e) => { if (e.target === dim) 닫기(); });
     dim.querySelector('.spk-x').addEventListener('click', 닫기);
-    dim.querySelectorAll('.spk-it[data-m]').forEach((b) => b.addEventListener('click', () => { 모양 = b.dataset.m; 그리기(); }));
-    dim.querySelectorAll('.spk-it[data-h]').forEach((b) => b.addEventListener('click', () => { 손잡이 = 손잡이 === b.dataset.h ? '' : b.dataset.h; 그리기(); }));
+    dim.querySelectorAll('.spk-it[data-m]').forEach((b) => b.addEventListener('click', () => { if (정리) return 숨김바꾸기(b); 모양 = b.dataset.m; 그리기(); }));
+    dim.querySelectorAll('.spk-it[data-h]').forEach((b) => b.addEventListener('click', () => { if (정리) return 숨김바꾸기(b); 손잡이 = 손잡이 === b.dataset.h ? '' : b.dataset.h; 그리기(); }));
     dim.querySelectorAll('.spk-two button').forEach((b) => b.addEventListener('click', () => { mdf = b.dataset.mdf === '1'; 그리기(); }));
     dim.querySelector('.spk-ok').addEventListener('click', () => {
       닫기();

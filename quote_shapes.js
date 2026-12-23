@@ -221,6 +221,13 @@
     let n = 0;
     (목록 || []).forEach(function (m) {
       if (!m || !m.이름 || !m.설계) return;
+      if (m.분류 === '손잡이') {
+        const 있던손 = 손잡이표.find(function (x) { return x.이름 === m.이름; });
+        if (있던손 && !있던손.새) return;
+        const 새손 = { 이름: String(m.이름), 배율: Number(m.배율) || 1, 설명: String(m.설명 || '새로 넣은 손잡이'), 새: true, 설계: m.설계 };
+        if (있던손) Object.assign(있던손, 새손); else { 손잡이표.push(새손); n++; }
+        return;
+      }
       const 분들 = m.분류 === '가구' ? 장분류 : (m.분류 === '문' || m.분류 === '샤시') ? [m.분류] : [];
       분들.forEach(function (분) {
         const 표 = 모양표[분];
@@ -239,6 +246,32 @@
     const m = (모양표[분류이름] || []).find(function (x) { return x.이름 === 모양; });
     return m && m.작업설명 ? m.작업설명.slice() : [];
   }
+  function 손잡이설계(이름) {
+    const h = 손잡이표.find(function (x) { return x.이름 === 이름 && x.새; });
+    return h ? h.설계 : null;
+  }
+  // 문짝 위에 얹는 손잡이 그림 글 (기본 = quote_shape_art, 새로 넣은 것 = 설계로)
+  function 손잡이속(이름) {
+    const A = 아트();
+    if (이름 && A && A.손잡이[이름]) return A.손잡이[이름];
+    const 설 = 손잡이설계(이름), D = 설 && 설계모듈();
+    return D ? D.손잡이짝(설) : '';
+  }
+
+  /* 고르기 창에서 숨기기 (12/23 사장님). 기본 모양도 새 모양도 이름으로 숨긴다. 지우는 게 아니라서
+     이미 낸 견적서·고른 줄의 그림과 배율은 그대로다. 숨긴것 = { 문: [이름], 샤시: [], 가구: [], 손잡이: [] } */
+  let 숨긴것 = {};
+  function 숨김칸(분류이름) { return 손잡이있음(분류이름) ? '가구' : 분류이름; }
+  function 숨김넣기(o) {
+    숨긴것 = {};
+    ['문', '샤시', '가구', '손잡이'].forEach(function (k) {
+      숨긴것[k] = (o && Array.isArray(o[k]) ? o[k] : []).map(String).filter(function (n) { return n !== '민자'; });
+    });
+    return 숨김목록();
+  }
+  function 숨김목록() { return JSON.parse(JSON.stringify(숨긴것)); }
+  function 숨겼나(분류이름, 이름) { return (숨긴것[숨김칸(분류이름)] || []).indexOf(이름) >= 0; }
+
   function 새모양설계(분류이름, 모양) {
     const m = (모양표[분류이름] || []).find(function (x) { return x.이름 === 모양 && x.새; });
     return m ? m.설계 : null;
@@ -314,7 +347,7 @@
       if (!D) return '';
       문짝 = D.가구짝(설);
     }
-    const 손 = 이름 === '오픈 선반' ? '' : (opts.손잡이 && A.손잡이[opts.손잡이]) || '';
+    const 손 = 이름 === '오픈 선반' ? '' : 손잡이속(opts.손잡이);
     const 한짝 = 문짝 + 손;
     const 이름글 = 이름 + (opts.손잡이 ? ' · ' + opts.손잡이 : '');
     if (opts.two) {
@@ -326,8 +359,9 @@
   // 손잡이만 그린 것 (민자 문짝 위)
   function 손잡이그림(손잡이, w, h) {
     const A = 아트();
-    if (!A || !A.손잡이[손잡이]) return '';
-    return '<svg width="' + (w || 40) + '" height="' + (h || 60) + '" viewBox="0 0 60 90" role="img" aria-label="' + 손잡이 + '">' + A.가구판 + A.손잡이[손잡이] + '</svg>';
+    const 속 = A && 손잡이속(손잡이);
+    if (!속) return '';
+    return '<svg width="' + (w || 40) + '" height="' + (h || 60) + '" viewBox="0 0 60 90" role="img" aria-label="' + 손잡이 + '">' + A.가구판 + 속 + '</svg>';
   }
   // 일반 2중창 + 레일: 위에서 본 모습 (바깥 창 / 가운데 레일 / 안쪽 창)
   function 레일그림(w, h) {
@@ -353,6 +387,7 @@
     근거글: 근거글, 분류글: 분류글, 같은분류에깔기: 같은분류에깔기, 근거사진ID: 근거사진ID, 금액비: 금액비, 비곱한줄: 비곱한줄,
     MDF가능: MDF가능, MDF글: MDF글, 지금이름: 지금이름, 문그림: 문그림, MDF단계그림: MDF단계그림,
     새모양넣기: 새모양넣기, 새모양설계: 새모양설계, 작업설명: 작업설명,
+    손잡이설계: 손잡이설계, 숨김넣기: 숨김넣기, 숨김목록: 숨김목록, 숨겼나: 숨겼나,
     손잡이표: 손잡이표, 손잡이있음: 손잡이있음, 손잡이배율: 손잡이배율, 그림분류: 그림분류, 배율: 배율, 그림: 그림, 손잡이그림: 손잡이그림, 레일그림: 레일그림,
   };
 });

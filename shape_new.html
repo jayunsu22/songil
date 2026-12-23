@@ -19,6 +19,7 @@
       <button type="button" data-k="문">문</button>
       <button type="button" data-k="샤시">샤시</button>
       <button type="button" data-k="가구">가구 문짝</button>
+      <button type="button" data-k="손잡이">가구 손잡이</button>
     </div>
     <div id="groupBox">
       <div class="sn-s">고르기 창 어느 줄에 넣을까요?</div>
@@ -50,8 +51,9 @@
     <div class="sn-t"><span class="sn-n">4</span>이름 · 배율 · 품목설명</div>
     <label class="sn-lab">이름<input id="nameInput" maxlength="20" placeholder="예: 블라인드 유리 + 루바"></label>
     <label class="sn-lab">짧은 설명<input id="descInput" maxlength="24" placeholder="예: 위 블라인드 · 아래 루바"></label>
-    <div class="sn-line"><span>민자보다 시공 시간</span>
+    <div class="sn-line"><span id="rateLab">민자보다 시공 시간</span>
       <span class="sn-step"><button type="button" data-r="-1">−</button><b id="rateVal">×1.0</b><button type="button" data-r="1">＋</button></span></div>
+    <div id="workBox">
     <div class="sn-lab">품목설명에 붙는 글 <small>(이 모양을 고르면 견적서 품목설명 끝에 붙어요)</small></div>
     <div class="sn-chips sn-quick" id="quickChips">
       <button type="button">유리 테두리 실리콘 작업 필요</button>
@@ -60,6 +62,7 @@
       <button type="button">유리 부분은 필름 안 함</button>
     </div>
     <textarea id="workInput" rows="3" placeholder="한 줄에 하나씩 적어요"></textarea>
+    </div>
   </section>
 
   <button type="button" id="saveBtn" class="sn-save" hidden>이 모양 저장하기</button>
@@ -72,8 +75,8 @@
 <div id="toast" class="sn-toast" hidden></div>
 
 <script src="quote_shape_art.js?v=20261222a"></script>
-<script src="quote_shape_design.js?v=20261223a"></script>
-<script src="quote_shapes.js?v=20261223a"></script>
-<script src="shape_new.js?v=20261223a"></script>
+<script src="quote_shape_design.js?v=20261223b"></script>
+<script src="quote_shapes.js?v=20261223b"></script>
+<script src="shape_new.js?v=20261223b"></script>
 </body>
 </html>

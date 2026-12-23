@@ -7,15 +7,16 @@
   const W = 'https://primary-production-a6fa.up.railway.app/webhook/';
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const 묶음표 = { 문: ['유리 없는 문', '작은 유리 있는 문', '유리가 넓거나 많은 문'], 샤시: ['일반 샤시', '시스템 샤시', '상가 샤시'], 가구: [] };
+  const 묶음표 = { 문: ['유리 없는 문', '작은 유리 있는 문', '유리가 넓거나 많은 문'], 샤시: ['일반 샤시', '시스템 샤시', '상가 샤시'], 가구: [], 손잡이: [] };
   const 빈설계 = {
+    손잡이: () => D.손잡이설계정리({}),
     문: () => ({ 칸들: [{ 높이: 1, 종류: '민자', 가로살: 0, 세로살: 0 }], 손잡이: true }),
     가구: () => ({ 칸들: [{ 높이: 1, 종류: '민자', 가로살: 0, 세로살: 0 }], 손잡이: false }),
     샤시: () => ({ 틀: '일반', 줄들: [{ 높이: 1, 칸들: [{ 너비: 1, 종류: '미닫이' }, { 너비: 1, 종류: '미닫이' }] }] }),
   };
 
   const qs = new URLSearchParams(location.search);
-  const st = { 분류: ['문', '샤시', '가구'].includes(qs.get('kind')) ? qs.get('kind') : '문', 묶음: '', 사진: null, 설계: null, 배율: 1.0, AI: false };
+  const st = { 분류: ['문', '샤시', '가구', '손잡이'].includes(qs.get('kind')) ? qs.get('kind') : '문', 묶음: '', 사진: null, 설계: null, 배율: 1.0, AI: false };
   st.묶음 = 묶음표[st.분류][0] || '';
 
   function toast(t) {
@@ -28,6 +29,8 @@
     document.querySelectorAll('#kindChips button').forEach((b) => b.classList.toggle('on', b.dataset.k === st.분류));
     const g = 묶음표[st.분류];
     $('groupBox').hidden = !g.length;
+    $('workBox').hidden = st.분류 === '손잡이';   // 손잡이는 품목설명에 글을 붙이지 않는다
+    $('rateLab').textContent = st.분류 === '손잡이' ? '문짝 배율에 곱하기' : '민자보다 시공 시간';
     $('groupChips').innerHTML = g.map((x) => '<button type="button" data-g="' + esc(x) + '"' + (x === st.묶음 ? ' class="on"' : '') + '>' + esc(x) + '</button>').join('');
   }
   $('kindChips').addEventListener('click', (e) => {
@@ -92,10 +95,12 @@
     그림(); 고치기그리기();
   });
 
+  const 손잡이그림 = (설, w, h) => '<svg width="' + w + '" height="' + h + '" viewBox="0 0 60 90">' + D.가구짝({}) + D.손잡이짝(설) + '</svg>';
   function 그림() {
     $('aiTag').hidden = !st.설계 || !st.AI;
     if (!st.설계) { $('art').innerHTML = '<span style="color:#9ca3af">그림</span>'; $('editCard').hidden = $('infoCard').hidden = $('saveBtn').hidden = true; return; }
     $('art').innerHTML = st.분류 === '샤시' ? D.샤시그림(st.설계, { w: 200, h: 143 })
+      : st.분류 === '손잡이' ? 손잡이그림(st.설계, 150, 225)
       : st.분류 === '가구' ? '<svg width="150" height="225" viewBox="0 0 60 90">' + D.가구짝(st.설계) + '</svg>'
         : D.문그림(st.설계, { w: 130, h: 236 });
     $('editCard').hidden = $('infoCard').hidden = $('saveBtn').hidden = false;
@@ -109,7 +114,14 @@
     const el = $('editor');
     if (!st.설계) { el.innerHTML = ''; return; }
     const H = [];
-    if (st.분류 === '샤시') {
+    if (st.분류 === '손잡이') {
+      const s = st.설계, 긴 = s.종류 === '막대' || s.종류 === '홈';
+      const 줄 = (이름, 안) => H.push('<div class="sn-line"><span>' + 이름 + '</span>' + 안 + '</div>');
+      줄('종류', 고르기('손종류', D.손잡이종류, s.종류));
+      줄('높이 자리', 고르기('손자리', ['위', '가운데', '아래'], s.자리));
+      if (s.종류 !== '컷') 줄('옆 · 중앙', 고르기('손쪽', ['옆', '중앙'], s.쪽));
+      if (긴) { 줄('방향', 고르기('손방향', ['세로', '가로'], s.방향)); 줄('길이', 스텝('손길이', s.길이, s.길이 + 'cm')); }
+    } else if (st.분류 === '샤시') {
       H.push('<div class="sn-line"><span>틀</span>' + 고르기('틀', D.틀종류, st.설계.틀) + '</div>');
       st.설계.줄들.forEach((j, ji) => {
         H.push('<div class="sn-sec" data-j="' + ji + '"><div class="sn-sec-h">' + (st.설계.줄들.length > 1 ? (ji + 1) + '번째 줄 (위에서)' : '창') +
@@ -144,7 +156,11 @@
     const ji = 섹 ? Number(섹.dataset.j) : -1, ki = 칸줄 ? Number(칸줄.dataset.k) : -1;
     const 설 = st.설계;
     const 한 = (v, step, lo, hi) => Math.max(lo, Math.min(hi, Math.round((v + step) * 10) / 10));
-    if (st.분류 === '샤시') {
+    if (st.분류 === '손잡이') {
+      if (a === '손길이') 설.길이 += d * (설.길이 >= 60 && !(설.길이 === 60 && d < 0) ? 10 : 5);
+      else 설[{ 손종류: '종류', 손자리: '자리', 손쪽: '쪽', 손방향: '방향' }[a]] = t.value;
+      st.설계 = D.손잡이설계정리(설);
+    } else if (st.분류 === '샤시') {
       const j = 설.줄들[ji], k = j && j.칸들[ki];
       if (a === '틀') 설.틀 = t.value;
       else if (a === '줄높이') j.높이 = 한(j.높이, d * 0.5, 0.5, 6);
@@ -196,13 +212,13 @@
     const 이름 = $('nameInput').value.trim();
     if (!st.설계) return toast('먼저 그림을 만들어 주세요');
     if (!이름) { $('nameInput').focus(); return toast('이름을 적어 주세요'); }
-    const 겹침 = Q.모양들(st.분류 === '가구' ? '가구' : st.분류).find((m) => m.이름 === 이름 && !m.새);
+    const 겹침 = (st.분류 === '손잡이' ? Q.손잡이표 : Q.모양들(st.분류)).find((m) => m.이름 === 이름 && !m.새);
     if (겹침) return toast('이미 있는 기본 모양 이름이에요. 다른 이름으로 적어 주세요');
     const btn = $('saveBtn');
     btn.disabled = true; btn.textContent = '저장하는 중…';
     try {
       const 몸 = { 이름, 분류: st.분류, 묶음: st.묶음, 배율: st.배율, 설명: $('descInput').value.trim(),
-        작업설명: $('workInput').value.split('\n').map((x) => x.trim()).filter(Boolean), 설계: st.설계 };
+        작업설명: st.분류 === '손잡이' ? [] : $('workInput').value.split('\n').map((x) => x.trim()).filter(Boolean), 설계: st.설계 };
       const 있던 = 목록.find((m) => m.이름 === 이름 && m.분류 === st.분류);
       if (있던) 몸.id = 있던.id;
       const r = await fetch(W + 'shape-save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(몸) });
@@ -228,9 +244,9 @@
     const el = $('myList');
     if (!목록.length) { el.innerHTML = '<div class="sn-s">아직 없어요</div>'; return; }
     el.innerHTML = 목록.map((m, i) => {
-      const g = m.분류 === '샤시' ? D.샤시그림(m.설계, { w: 84, h: 60 }) : m.분류 === '가구'
+      const g = m.분류 === '샤시' ? D.샤시그림(m.설계, { w: 84, h: 60 }) : m.분류 === '손잡이' ? 손잡이그림(m.설계, 40, 60) : m.분류 === '가구'
         ? '<svg width="40" height="60" viewBox="0 0 60 90">' + D.가구짝(m.설계) + '</svg>' : D.문그림(m.설계, { w: 36, h: 66 });
-      return '<div class="sn-it" data-i="' + i + '">' + g + '<b>' + esc(m.이름) + '</b><small>' + esc(m.분류 === '가구' ? '가구' : m.분류) + ' ×' + Number(m.배율 || 1).toFixed(1) + '</small><br>' +
+      return '<div class="sn-it" data-i="' + i + '">' + g + '<b>' + esc(m.이름) + '</b><small>' + esc(m.분류) + ' ×' + Number(m.배율 || 1).toFixed(1) + '</small><br>' +
         '<button type="button" data-x="edit">고치기</button> <button type="button" data-x="hide">숨기기</button></div>';
     }).join('');
   }
