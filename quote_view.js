@@ -69,6 +69,7 @@ function 줄다시그리기(i) {
   const MDF칸 = document.querySelector('.v-mdf[data-i="' + i + '"]');
   if (MDF칸) MDF칸.hidden = !!모양선택[i];
   const 옆면돈 = document.querySelector('.v-side[data-i="' + i + '"] .v-sideamt');
+  document.querySelectorAll('.v-pickb[data-i="' + i + '"]').forEach((b) => { b.querySelector('small').textContent = 고른글(i, b.dataset.w); });
   const 옆면글칸 = document.querySelector('.v-side[data-i="' + i + '"] ul');
   if (옆면글칸) 옆면글칸.innerHTML = 옆면글(l);
   document.querySelectorAll('.v-sideb[data-i="' + i + '"]').forEach((b) => { b.querySelector('small').textContent = 옆면더(i, b.dataset.s, b.dataset.v); });
@@ -190,17 +191,17 @@ function 옆면금액글(l) {
 }
 function 옆면칸(i) {
   const l = 실제줄(i);
-  return '<div class="v-side" data-i="' + i + '"><button type="button" class="v-side3d" data-i="' + i + '"><span>3D 그림을 불러오고 있어요…</span><b>눌러서 돌려 보기</b></button>' + (옆면고르나(DATA.라인들[i]) ? 옆면고르기칸(i) : '') +
+  return '<div class="v-side" data-i="' + i + '"><button type="button" class="v-side3d" data-i="' + i + '"><span>3D 그림을 불러오고 있어요…</span><b>눌러서 돌려 보기</b></button>' +
     '<ul>' + 옆면글(l) + '</ul>' +
     '<p>' + esc(QuoteSide.근거글(l.옆면)) + '</p><p class="v-sideamt">' + 옆면금액글(l) + '</p></div>';
 }
 function 옆면글(l) { return QuoteSide.글들(l.옆면).map((t) => '<li>' + esc(t) + '</li>').join(''); }
-// 왼쪽·오른쪽 옆면을 고르는 단추. 3D 그림 바로 밑이라 누르면 바뀐 모습이 같이 보인다
+// 왼쪽·오른쪽 옆면을 고르는 단추 (고르기 창 안)
 function 옆면고르기칸(i) {
   const 지금 = 지금옆면(i);
   return QuoteSide.고를옆면(DATA.라인들[i]).map((k) => '<div class="v-sidepick" role="group" aria-label="' + k.글 + ' 고르기"><h4>' + k.글 + '</h4><div>' +
     k.표.map((t) => '<button type="button" class="v-sideb' + (지금[k.쪽] === t.이름 ? ' on' : '') + '" aria-pressed="' + (지금[k.쪽] === t.이름) + '" data-i="' + i + '" data-s="' + k.쪽 + '" data-v="' + t.이름 + '">' +
-      esc(t.글) + '<small>' + 옆면더(i, k.쪽, t.이름) + '</small></button>').join('') + '</div></div>').join('');
+      esc(t.글) + (원래옆면(i)[k.쪽] === t.이름 ? '<em>처음 견적</em>' : '') + '<small>' + 옆면더(i, k.쪽, t.이름) + '</small></button>').join('') + '</div></div>').join('');
 }
 function 옆면고름(i, 쪽, 이름) {
   const 새 = Object.assign({}, 지금옆면(i), { [쪽]: 이름 }), 원 = 원래옆면(i);
@@ -208,23 +209,16 @@ function 옆면고름(i, 쪽, 이름) {
   document.querySelectorAll('.v-sideb[data-i="' + i + '"]').forEach((b) => { const 켬 = 새[b.dataset.s] === b.dataset.v; b.classList.toggle('on', 켬); b.setAttribute('aria-pressed', 켬); });
   금액다시쓰기();
   renderSum();
-  // 방금 고른 쪽이 보이게 찍는다
-  옆면찍기(i, 이름 === '없음' ? '' : 쪽 === '왼' ? '왼쪽' : '오른쪽');
 }
-function 옆면찍기(i, 시점) {
+function 옆면찍기(i) {
   const b = document.querySelector('.v-side3d[data-i="' + i + '"]');
   if (!b) return;
-  QuoteSide3D.사진(옆면장(i), 480, 320, 시점).then((src) => {
+  QuoteSide3D.사진(옆면장(i), 480, 320).then((src) => {
     b.querySelector('img, span').outerHTML = '<img src="' + src + '" alt="' + esc(줄이름(DATA.라인들[i])) + ' 3D 그림">';
   }).catch(() => { b.hidden = true; });   // 3D 를 못 여는 기기는 글만
 }
-// 옆으로 미는 모양 탭에서 고른 것이 보이게. 화면은 위아래로 움직이지 않는다
-function 탭가운데(b, 부드럽게) {
-  const r = b && b.closest('.v-shapes.pics');
-  if (r) r.scrollTo({ left: b.offsetLeft - r.offsetLeft - (r.clientWidth - b.offsetWidth) / 2, behavior: 부드럽게 ? 'smooth' : 'instant' });
-}
 function 옆면연결() {
-  document.querySelectorAll('.v-shapes.pics .on').forEach((b) => 탭가운데(b, false));
+  document.querySelectorAll('.v-pickb').forEach((b) => b.addEventListener('click', () => 고르기창(+b.dataset.i, b.dataset.w)));
   const 칸들 = [...document.querySelectorAll('.v-side3d')], 작은칸들 = [...document.querySelectorAll('.v-shapepic[data-3d]')];
   if (!칸들.length && !작은칸들.length) return;
   const io = new IntersectionObserver((es) => es.forEach((e) => {
@@ -260,6 +254,80 @@ function 모양3D찍기(i) {
     칸.classList.add('d3');
     칸.innerHTML = '<img src="' + src + '" width="' + 넓이 + '" alt="' + esc(장.문짝) + ' 3D 그림"><small>돌려 보기</small>';
   }).catch(() => 모양3D찍음.delete(키));
+}
+/* 문짝 모양·옆면 모양은 카드에 버튼만 두고 창에서 고른다 (12/23 사장님: 한 화면에 다 펼치면 너무 길다).
+   창 = 3D 그림 + 그림·금액 단추 + 이 품목 금액. 누르면 바로 바뀌고 [이대로 보기] 는 창만 닫는다 */
+function 모양탭있음(l) { return !!l.모양 && Array.isArray(l.모양들) && l.모양들.length > 1; }
+function 모양단추(i, m) {
+  const l = DATA.라인들[i], 켬 = m.이름 === (모양선택[i] || l.모양), 분 = l.모양분류 || '문', 그림 = 모양그림탭(l);
+  return '<button type="button" class="v-shapeb' + (켬 ? ' on' : '') + '" aria-pressed="' + 켬 + '" data-i="' + i + '" data-m="' + esc(m.이름) + '">' +
+    (그림 ? QuoteShapes.그림(분, m.이름, { w: 34, h: 분 === '문' ? 60 : 50 }) + '<span>' + esc(m.이름) + '</span>' + (m.이름 === l.모양 ? '<em>처음 견적</em>' : '') : esc(m.이름)) +
+    '<small>' + won(줄금액(모양곱(종류만줄(i), i, m.이름))) + '</small></button>';
+}
+function 모양고름(i, m) {
+  if (m === DATA.라인들[i].모양) delete 모양선택[i]; else 모양선택[i] = m;
+  document.querySelectorAll('.v-shapeb[data-i="' + i + '"]').forEach((b) => { const 켬 = b.dataset.m === m; b.classList.toggle('on', 켬); b.setAttribute('aria-pressed', 켬); });
+  금액다시쓰기();
+  renderSum();
+}
+function 모양버튼이름(l) { return (l.모양분류 || '문') === '문' ? '문 모양' : '문짝 모양'; }
+function 고른글(i, 무엇) {
+  if (무엇 === '모양') return 모양선택[i] || DATA.라인들[i].모양;
+  const g = 지금옆면(i), 왼 = g.왼 !== '없음', 오른 = g.오른 !== '없음';
+  return 왼 && 오른 ? '양쪽 보임' : 왼 ? '왼쪽 보임' : 오른 ? '오른쪽 보임' : '벽에 붙음';
+}
+function 고르기버튼칸(i) {
+  const l = DATA.라인들[i], 단추 = (무엇, 글) => '<button type="button" class="v-pickb" data-i="' + i + '" data-w="' + 무엇 + '">' + 글 + ' 바꾸기<small>' + esc(고른글(i, 무엇)) + '</small></button>';
+  const 글 = (모양탭있음(l) && 모양그림탭(l) ? 단추('모양', 모양버튼이름(l)) : '') + (옆면고르나(l) ? 단추('옆면', '옆면 모양') : '');
+  return 글 && '<div class="v-pick">' + 글 + '</div>';
+}
+function 고르기창(i, 무엇) {
+  const l = DATA.라인들[i], 삼디 = 옆면칸있음(l) || 모양3D인가(l), 장 = () => (옆면칸있음(l) ? 옆면장(i) : 모양장(i));
+  const 제목 = 줄이름(l) + ' ' + (무엇 !== '모양' ? '옆면 모양' : (l.모양분류 || '문') === '문' ? '모양' : '문짝 모양');
+  const 창 = document.createElement('div');
+  창.className = 'v-sheet';
+  창.innerHTML = '<div class="v-sheetin" role="dialog" aria-modal="true" aria-label="' + esc(제목) + ' 고르기"><div class="v-sheeth"><b>' + esc(제목) + '</b><button type="button" class="x" aria-label="닫기">✕</button></div>' +
+    '<div class="v-sheetb">' + (삼디 ? '<div class="v-sheet3d">3D 그림을 불러오고 있어요…</div>' : '') +
+    (무엇 === '모양' ? '<div class="v-shapegrid">' + l.모양들.map((m) => 모양단추(i, m)).join('') + '</div>' : 옆면고르기칸(i)) + '</div>' +
+    '<div class="v-sheetf"><span>이 품목 금액<b></b></span><button type="button" class="ok">이대로 보기</button></div></div>';
+  document.body.appendChild(창);
+  const 연곳 = document.activeElement, 금액 = () => { 창.querySelector('.v-sheetf b').textContent = won(줄금액(실제줄(i))); };
+  let 화면 = null, 닫힘 = false;
+  const 닫기 = () => {
+    if (닫힘) return;
+    닫힘 = true;
+    if (화면) 화면.끄기();
+    창.remove();
+    document.body.style.overflow = '';
+    document.removeEventListener('keydown', 키);
+    window.removeEventListener('popstate', 닫기);
+    if (history.state && history.state.고르기창) history.back();
+    if (연곳) 연곳.focus({ preventScroll: true });
+    옆면찍기(i);
+    모양3D찍기(i);
+  };
+  const 키 = (e) => { if (e.key === 'Escape') 닫기(); };
+  창.addEventListener('click', (e) => {
+    if (e.target === 창 || e.target.closest('.x, .ok')) { 닫기(); return; }
+    const m = e.target.closest('.v-shapeb'), k = e.target.closest('.v-sideb');
+    if (!m && !k) return;
+    if (m) 모양고름(i, m.dataset.m); else 옆면고름(i, k.dataset.s, k.dataset.v);
+    금액();
+    if (!화면) return;
+    화면.그리기(장());
+    화면.시점(m ? (장().종류 === '문' ? '비스듬히' : '가까이') : k.dataset.v === '없음' ? '비스듬히' : k.dataset.s === '왼' ? '왼쪽' : '오른쪽');
+  });
+  금액();
+  document.body.style.overflow = 'hidden';
+  const 고른 = 창.querySelector('.v-shapegrid .on');
+  if (고른) 고른.scrollIntoView({ block: 'nearest' });   // 아래쪽 모양을 골라 둔 문도 보이게
+  document.addEventListener('keydown', 키);
+  // 폰의 뒤로 가기를 누르면 견적서가 아니라 이 창만 닫힌다
+  history.pushState({ 고르기창: true }, '');
+  window.addEventListener('popstate', 닫기);
+  창.querySelector('.ok').focus({ preventScroll: true });
+  const 칸 = 창.querySelector('.v-sheet3d');
+  if (칸) QuoteSide3D.보기(칸, 장()).then((v) => { if (닫힘) { v.끄기(); return; } 화면 = v; v.그리기(장()); }).catch(() => { 칸.remove(); });
 }
 // 판넬문 → MDF 막기 → 필름 마감 3단계 그림
 function MDF단계(모양) {
@@ -431,7 +499,6 @@ async function load() {
     render();
     status('');
     $v('#vDoc').hidden = false;
-    document.querySelectorAll('.v-shapes.pics .on').forEach((x) => 탭가운데(x, false));   // 숨겨진 동안엔 자리를 못 재서 여기서
     내메모받기();
   } catch (e) {
     status('견적서를 불러오지 못했습니다. 통신 상태를 확인해 주세요.', true);
@@ -600,18 +667,12 @@ function render() {
         '</div>');
     }
     // 🚪 문 모양 탭 (민자/판넬문/세로홈). 누르면 이 화면에서 그 모양 금액으로 바뀐다
-    if (l.모양 && Array.isArray(l.모양들) && l.모양들.length > 1) {
-      // 문·가구·싱크대·화장대는 모든 모양을 그림과 같이 옆으로 밀어서 고른다 (12/23 사장님: 샤시 단창/2중창처럼).
+    if (모양탭있음(l) && !모양그림탭(l)) {
       // 샤시 모양은 종류(단창·2중창·시스템)와 얽혀 있어 고른 모양과 기준만
-      const 그림탭 = 모양그림탭(l);
-      const 탭모양 = !그림탭 && l.모양들.length > 4 ? l.모양들.filter((m, k) => m.이름 === l.모양 || k === 0) : l.모양들;
-      if (탭모양.length > 1) H.push('<div class="v-seg v-shapes' + (그림탭 ? ' pics' : '') + '" role="group" aria-label="모양 고르기" data-i="' + i + '">' +
-        탭모양.map((m) => '<button type="button" class="v-shapeb' + (m.이름 === l.모양 ? ' on' : '') +
-          '" aria-pressed="' + (m.이름 === l.모양) + '" data-i="' + i + '" data-m="' + esc(m.이름) + '">' +
-          (그림탭 ? QuoteShapes.그림(l.모양분류 || '문', m.이름, { w: 34, h: (l.모양분류 || '문') === '문' ? 60 : 50 }) + '<span>' + esc(m.이름) + '</span>' : esc(m.이름)) +
-          '<small>' + won(줄금액(모양곱(l, i, m.이름))) + '</small></button>').join('') +
-        '</div>');
+      const 탭모양 = l.모양들.length > 4 ? l.모양들.filter((m, k) => m.이름 === l.모양 || k === 0) : l.모양들;
+      if (탭모양.length > 1) H.push('<div class="v-seg v-shapes" role="group" aria-label="모양 고르기" data-i="' + i + '">' + 탭모양.map((m) => 모양단추(i, m)).join('') + '</div>');
     }
+    H.push(고르기버튼칸(i));
     // 카드 안 순서 (12/23 사장님): 모양 고르기 → 3D → 견적기준 → 품목설명 → 사진
     if (옆면칸있음(l)) H.push(옆면칸(i));
     // 이 품목을 짚어주는 사진. 네모를 쳤으면 이미 사진에 박혀 있다.
@@ -740,21 +801,7 @@ function render() {
       renderSum();
     });
   });
-  document.querySelectorAll('.v-sideb').forEach((b) => b.addEventListener('click', () => 옆면고름(+b.dataset.i, b.dataset.s, b.dataset.v)));
-  document.querySelectorAll('.v-shapeb').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const i = +btn.dataset.i;
-      const m = btn.dataset.m;
-      if (m === DATA.라인들[i].모양) delete 모양선택[i]; else 모양선택[i] = m;
-      document.querySelectorAll('.v-shapeb[data-i="' + i + '"]').forEach((b) => { b.classList.toggle('on', b === btn); b.setAttribute('aria-pressed', b === btn); });
-      탭가운데(btn, true);
-      줄다시그리기(i);
-      금액다시쓰기();
-      renderSum();
-      옆면찍기(i);
-      모양3D찍기(i);
-    });
-  });
+  document.querySelectorAll('.v-shapeb').forEach((btn) => btn.addEventListener('click', () => 모양고름(+btn.dataset.i, btn.dataset.m)));
   // 문짝·문틀 체크: 둘 다 = 세트, 하나만 = 그 부품만, 둘 다 뺌 = 그 줄을 뺀 것과 같다
   document.querySelectorAll('.v-partc').forEach((cb) => {
     cb.addEventListener('change', () => {

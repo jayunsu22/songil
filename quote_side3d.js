@@ -4,7 +4,7 @@
      종류 '문' 은 문짝(모양 이름)과 문짝설계만 본다
    QuoteSide3D.크게(제목, 장)                                                화면 가득 열어 돌려 보는 창
    QuoteSide3D.보기(칸, 장) → Promise<{ 그리기(장), 시점(이름), 끄기() }>   손가락으로 돌려 보는 화면
-   QuoteSide3D.사진(장, 너비, 높이, 시점) → Promise<그림 주소>                    견적서에 넣는 멈춘 그림 */
+   QuoteSide3D.사진(장, 너비, 높이) → Promise<그림 주소>                    견적서에 넣는 멈춘 그림 */
 (function (root) {
   const 틀 = 'https://cdn.jsdelivr.net/npm/three@0.147.0/';
   const 받을것 = [
@@ -275,14 +275,14 @@
   // 화면을 새로 여는 데가 가장 오래 걸려서, 이어서 찍는 동안은 열어 두고 4초 쉬면 끈다
   let 차례 = Promise.resolve(), 찍는무대 = null, 끌때 = 0;
   function 무대끄기() { clearTimeout(끌때); if (찍는무대) 찍는무대.끄기(); 찍는무대 = null; }
-  function 사진(장, 너비, 높이, 시점) {
+  function 사진(장, 너비, 높이) {
     const 일 = 차례.then(준비).then(() => {
       clearTimeout(끌때);
       try {
         const m = 찍는무대 || (찍는무대 = 무대(document.createElement('canvas')));
         m.맞추기(너비, 높이, 2);
         m.그리기(장);
-        m.시점(시점 || '비스듬히');
+        m.시점('비스듬히');
         m.찍기();
         // 폰이 화면을 거둬 가면 까만 그림이 나온다 - 버리고 다음엔 새로 연다
         if (m.끊김()) throw new Error('3D 화면이 끊겼어요');
