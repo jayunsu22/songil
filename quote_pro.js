@@ -688,6 +688,15 @@ function buildItem(item, 구역) {
     });
     body.insertBefore(모양그림, 모양칸);
   }
+  // 🧊 옆면 (12/23 사장님): 앞면 폭(m)으로 재는 붙박이장류는 보이는 옆면을 고르면 그 넓이만큼 금액을 더한다
+  let 옆면버튼 = null;
+  if (window.QuoteSidePick && QuoteSide.가능(item.표시_품목명, item.단위)) {
+    옆면버튼 = document.createElement('button');
+    옆면버튼.type = 'button';
+    옆면버튼.className = 'qsd-btn';
+    옆면버튼.addEventListener('click', () => 옆면고르기(item, 구역, row, 평형별));
+    body.appendChild(옆면버튼);
+  }
   body.appendChild(diff);
 
   // 기본 설명이 이번 건과 안 맞을 때가 있다(방화문 '보이는면만' 같은 것).
@@ -714,7 +723,7 @@ function buildItem(item, 구역) {
 
   box.appendChild(body);
 
-  const row = { item: item, box: box, head: head, body: body, diff: diff, shape: 모양칸, shapePic: 모양그림, kind: 종류, half: 반창칸 && 반창칸.querySelector('input'),
+  const row = { item: item, box: box, head: head, body: body, diff: diff, shape: 모양칸, shapePic: 모양그림, side: 옆면버튼, kind: 종류, half: 반창칸 && 반창칸.querySelector('input'),
                 cb: head.querySelector('input'), amt: head.querySelector('.i-amt'),
                 num: body.querySelector('.qnum'), descBtn: 설명버튼, photoHead: 머리사진버튼,
                 req: head.querySelector('.i-req'), scope: 범위칸 };
@@ -808,29 +817,60 @@ function buildItem(item, 구역) {
   }
 
   if (!평형별) {
+    const 한칸 = 옆면버튼 ? 0.5 : 1;
+    if (옆면버튼) { row.num.step = '0.5'; row.num.inputMode = 'decimal'; }
     const 바꾸기 = (v) => {
       const s = state.선택[item.체크_ID];
       if (!s) return;
       고정풀기(s);
-      // 1 미만이나 최대수량 초과로 못 가게 막는다
-      s.수량 = Math.max(1, Math.min(item.최대수량, Math.round(v) || 1));
+      // 1 미만이나 최대수량 초과로 못 가게 막는다. 붙박이장류 폭은 0.5m 씩 (12/23)
+      s.수량 = Math.max(1, Math.min(item.최대수량, Math.round(v / 한칸) * 한칸 || 1));
       row.num.value = s.수량;
       refresh();
       persist();
     };
     body.querySelector('.minus').addEventListener('click', (e) => {
       e.preventDefault();
-      바꾸기((state.선택[item.체크_ID] || {}).수량 - 1);
+      바꾸기((state.선택[item.체크_ID] || {}).수량 - 한칸);
     });
     body.querySelector('.plus').addEventListener('click', (e) => {
       e.preventDefault();
-      바꾸기((state.선택[item.체크_ID] || {}).수량 + 1);
+      바꾸기((state.선택[item.체크_ID] || {}).수량 + 한칸);
     });
     row.num.addEventListener('change', () => 바꾸기(parseFloat(row.num.value)));
   }
 
   syncRow(row);
   return box;
+}
+
+/* 🧊 옆면 고르기 (12/23). 금액 규칙은 quote_side.js, 3D 창은 quote_side_pick.js */
+function 옆면고르기(item, 구역, row, 평형별) {
+  const s = state.선택[item.체크_ID];
+  if (!s) return;
+  const 분 = QuoteShapes.분류(item.표시_품목명);
+  const 문짝 = s.모양 ? QuoteShapes.지금이름(분, s.모양) : '민자';
+  QuoteSidePick.열기({
+    품목명: item.표시_품목명, 폭: s.수량, 최대폭: item.최대수량, 폭고정: 평형별, 옆면: s.옆면,
+    문짝: 문짝, 손잡이: s.손잡이, 문짝설계: QuoteShapes.새모양설계(분, 문짝), 손잡이설계: s.손잡이 ? QuoteShapes.손잡이설계(s.손잡이) : null,
+    // 고치면 고정 금액은 풀리므로 단가로 계산한 금액을 보여 준다
+    금액: (폭, 옆면) => {
+      const 줄 = 품목줄(item, 구역, Object.assign({}, s, { 수량: 폭, 옆면: 옆면, 고정: null }));
+      const 몫 = QuoteCalc.옆면몫(줄);
+      const 합 = QuoteCalc.lineAmount(줄);
+      return { 앞면: 합 - (몫 ? 몫.금액 : 0), 옆면: 몫 ? 몫.금액 : 0 };
+    },
+    고름: (폭, 옆면) => {
+      if (폭 === s.수량 && !옆면 && !s.옆면) return;   // 바뀐 게 없으면 고정 금액을 풀지 않는다
+      delete s.고정;
+      s.수량 = 폭;
+      if (옆면) s.옆면 = { 왼: 옆면.왼, 오른: 옆면.오른, 거울칸: 옆면.거울칸, 거울자리: 옆면.거울자리, 문수: 옆면.문수 };
+      else delete s.옆면;
+      syncRow(row);
+      refresh();
+      persist();
+    },
+  });
 }
 
 /* 품목 금액 직접 고치기 (2026-11-09 사장님). 맨 위 합계를 고치면 인건비·자재비가 자동 계산 비율로 나뉘고,
@@ -980,6 +1020,11 @@ function syncRow(row) {
   if (s) {
     if (row.num) row.num.value = s.수량;
     row.diff.value = String(s.난이도 || 1);
+    // 문짝 × 손잡이 배율(1.95 등)은 목록에 없을 수 있다 - 빈칸으로 보이지 않게 그 값을 넣는다
+    if (row.diff.selectedIndex < 0) {
+      row.diff.add(new Option('난이도 ' + s.난이도, String(s.난이도)));
+      row.diff.value = String(s.난이도);
+    }
     if (row.shape) row.shape.value = s.모양 ? QuoteShapes.지금이름(QuoteShapes.분류(row.item.표시_품목명), s.모양) : '';
     if (row.shapePic) { row.shapePic.innerHTML = ShapePick.버튼글(QuoteShapes.분류(row.item.표시_품목명), s.모양, s.MDF, s.손잡이); row.shapePic.classList.toggle('empty', !s.모양); }
     if (row.kind) row.kind.value = String(s.옵션 || 0);
@@ -1136,7 +1181,7 @@ function 품목줄(item, 구역, s) {
     품목설명: (state.설명 && state.설명[item.체크_ID]) || o.품목설명,
     견적기준: o.견적기준,
     공통설명: o.공통설명,
-  }, 모양줄(item, s), 범위줄(item, s), 고정 ? { 직접금액: 고정.금액, 인건비: 고정.인건비, 자재비: 고정.자재비 } : {}));
+  }, 모양줄(item, s), QuoteSide.가능(item.표시_품목명, o.단위) ? QuoteSide.줄칸(s.옆면, s.수량) : {}, 범위줄(item, s), 고정 ? { 직접금액: 고정.금액, 인건비: 고정.인건비, 자재비: 고정.자재비 } : {}));
 }
 
 /* ✅/❌ 시공 범위 (2026-12-15) — 견적서에 '시공함 / 시공 안 함' 두 칸, 맨 아래 '포함 안 된 것' 으로 나간다 */
@@ -1438,7 +1483,9 @@ function refresh() {
   // 여기서 조정까지 섞으면 사장님이 단가표와 대조할 수 없다.
   const 금액맵 = {};
   const 나눔맵 = {};
+  const 줄맵 = {};
   r.라인들.forEach((l) => {
+    줄맵[l.체크_ID] = l;
     금액맵[l.체크_ID] = l.라인금액;
     나눔맵[l.체크_ID] = 인건비자재비글(l);
   });
@@ -1449,6 +1496,11 @@ function refresh() {
     row.amt.innerHTML = 금액맵[id] != null
       ? esc(won(금액맵[id])) + (나눔맵[id] ? '<small class="i-split">' + esc(나눔맵[id]) + '</small>' : '') + 원래
       : '';
+    // 🧊 고른 옆면과 더해지는 금액 (금액을 직접 고친 줄은 옆면 금액이 따로 없다)
+    if (row.side && 줄맵[id]) {
+      row.side.innerHTML = QuoteSidePick.버튼글(줄맵[id].옆면, 줄맵[id].옆면금액);
+      row.side.classList.toggle('on', !!줄맵[id].옆면);
+    }
   });
 
   document.querySelectorAll('.zone').forEach((det) => {

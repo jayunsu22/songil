@@ -21,7 +21,17 @@
     // != null 로 봐야 한다. 0 을 falsy 로 보고 넘기면 엉뚱한 금액이 나온다.
     if (item.직접금액 != null) return Math.round(item.직접금액);
     const 단가 = ((item.인건비단가 || 0) + (item.자재비단가 || 0)) * (item.자재소모량 || 0);
-    return Math.round(단가 * (item.난이도 || 1) * (item.수량 || 0));
+    return Math.round(단가 * (item.난이도 || 1) * (item.수량 || 0) + 단가 * 옆면m(item));
+  }
+
+  /* 🧊 붙박이장 옆면 (2026-12-23 사장님): 늘어난 넓이만큼 앞면 m 로 바꿔 더한다. 선반·칸 배율은 셈m 에 이미 들어 있고
+     (quote_side.js), 앞면 문짝 모양의 난이도는 옆면에 곱하지 않는다 */
+  function 옆면m(item) { return (item.옆면 && Number(item.옆면.셈m)) || 0; }
+  // 줄 금액 가운데 옆면 몫 { 금액, 인건비 }. 옆면이 없거나 금액을 직접 적은 줄은 null
+  function 옆면몫(item) {
+    if (item.직접금액 != null || !옆면m(item)) return null;
+    const 몫 = (단가) => Math.round((단가 || 0) * (item.자재소모량 || 0) * 옆면m(item));
+    return { 금액: 몫((item.인건비단가 || 0) + (item.자재비단가 || 0)), 인건비: 몫(item.인건비단가) };
   }
 
   /* 인건비 몫.
@@ -39,7 +49,7 @@
       return item.인건비 != null ? Math.round(item.인건비) : null;
     }
     const 단가 = (item.인건비단가 || 0) * (item.자재소모량 || 0);
-    return Math.round(단가 * (item.난이도 || 1) * (item.수량 || 0));
+    return Math.round(단가 * (item.난이도 || 1) * (item.수량 || 0) + 단가 * 옆면m(item));
   }
 
   /* 금액 칸 표시/읽기. '250,000원' 처럼 보여준다.
@@ -112,7 +122,8 @@
     const 라인들 = (items || []).map(function (it) {
       const 라인금액 = lineAmount(it);
       const 인건비금액 = lineWage(it);
-      return Object.assign({}, it, {
+      const 옆 = 옆면몫(it);
+      return Object.assign({}, it, 옆 ? { 옆면금액: 옆.금액, 옆면인건비: 옆.인건비 } : {}, {
         라인금액: 라인금액,
         표시금액: 라인금액,
         // 인건비만 보내는 견적서에서 쓴다. 나눌 수 없는 줄은 null 이다.
@@ -168,7 +179,7 @@
     });
   }
 
-  return { lineAmount: lineAmount, lineWage: lineWage, calcQuote: calcQuote, 시스템2중창옵션: 시스템2중창옵션, 절삭: 절삭, 절삭단위: 절삭단위,
+  return { lineAmount: lineAmount, lineWage: lineWage, 옆면몫: 옆면몫, calcQuote: calcQuote, 시스템2중창옵션: 시스템2중창옵션, 절삭: 절삭, 절삭단위: 절삭단위,
            금액포맷: 금액포맷, 금액파싱: 금액파싱, 금액나누기: 금액나누기, 금액조정: 금액조정,
            조정계산: 조정계산, 총액조정: 총액조정 };
 });

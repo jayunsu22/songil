@@ -1,0 +1,196 @@
+/* 🧊 붙박이장 3D 그림 (2026-12-23 사장님: 앞면만이 아니라 옆면까지 실제처럼). 방문견적 옆면 고르기 창과 견적서가 같이 쓴다.
+   three.js 는 무거워서 처음 볼 때만 받는다. 필름은 고객이 정하므로 흰색 한 가지.
+   장 = { 폭(m), 문짝, 손잡이, 문짝설계, 손잡이설계, 옆면: QuoteSide.정리 값 | null }
+   QuoteSide3D.보기(칸, 장) → Promise<{ 그리기(장), 시점(이름), 끄기() }>   손가락으로 돌려 보는 화면
+   QuoteSide3D.사진(장, 너비, 높이) → Promise<그림 주소>                    견적서에 넣는 멈춘 그림 */
+(function (root) {
+  const 틀 = 'https://cdn.jsdelivr.net/npm/three@0.147.0/';
+  const 받을것 = [
+    ['build/three.min.js', 'sha384-vV17nr/rMaJqmeZkFUzXLpHdQ+ME5QHKdydaqqN+3Ga39RJlNrTatJxHwGV4ml2C'],
+    ['examples/js/controls/OrbitControls.js', 'sha384-I0DMsfimAPIqWT8lF+oA997gRgdUi3jhidoTq3fN0zmn35smXZukD01FLnsPRU9i'],
+  ];
+  let 받는중 = null;
+  function 받기([길, 지문]) {
+    return new Promise((ok, no) => {
+      const s = document.createElement('script');
+      s.src = 틀 + 길; s.integrity = 지문; s.crossOrigin = 'anonymous';
+      s.onload = ok; s.onerror = () => no(new Error('3D 그림을 받지 못했어요'));
+      document.head.appendChild(s);
+    });
+  }
+  function 준비() {
+    if (!받는중) {
+      받는중 = 받기(받을것[0]).then(() => 받기(받을것[1])).then(() => root.Shape3D.쓰기(root.THREE));
+      받는중.catch(() => { 받는중 = null; });   // 다음에 다시 받는다
+    }
+    return 받는중;
+  }
+
+  function 치수(장) {
+    const s = 장.옆면 || {}, 폭 = Math.min(6, Math.max(1, Number(장.폭) || 1));
+    return Object.assign({
+      폭: 폭, 문수: s.문수 || root.QuoteSide.기본문수(폭), 문짝: 장.문짝 || '민자', 손잡이: 장.손잡이 || '',
+      문짝설계: 장.문짝설계, 손잡이설계: 장.손잡이설계, 옆면: s.오른 || '없음', 왼옆면: s.왼 || '없음',
+      거울칸: s.거울칸 || '없음', 거울자리: s.거울자리 || 0,
+    }, root.QuoteSide.크기);
+  }
+
+  function 무대(cv) {
+    const T = root.THREE, R = new T.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+    R.outputEncoding = T.sRGBEncoding;
+    R.shadowMap.enabled = true;
+    R.shadowMap.type = T.PCFSoftShadowMap;
+    R.shadowMap.autoUpdate = false;
+    R.toneMapping = T.ACESFilmicToneMapping;
+    R.toneMappingExposure = 0.86;
+    const sc = new T.Scene();
+    sc.background = new T.Color('#bdb6ab');
+    // 거울·손잡이에 비치는 작은 방: 큰 창 하나 + 천장 등
+    const env = new T.Scene();
+    env.add(new T.Mesh(new T.BoxGeometry(10, 6, 10), new T.MeshBasicMaterial({ color: '#5d5a56', side: T.BackSide })));
+    const lamp = (x, y, z, w, h, ry, rx, c) => {
+      const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c, c, c), side: T.DoubleSide }));
+      m.position.set(x, y, z); m.rotation.set(rx, ry, 0); env.add(m);
+    };
+    lamp(-4.8, 0.5, 2, 5, 3.5, Math.PI / 2, 0, 2.2);
+    lamp(0, 2.9, 1, 4, 4, 0, Math.PI / 2, 1.6);
+    lamp(4.8, 0, 3, 2, 3, Math.PI / 2, 0, 0.5);
+    sc.environment = new T.PMREMGenerator(R).fromScene(env, 0.03).texture;
+    const cam = new T.PerspectiveCamera(42, 1, 0.05, 40);
+    const sun = new T.DirectionalLight('#fff6ea', 0.95);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.radius = 6;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.012;
+    Object.assign(sun.shadow.camera, { left: -4.6, right: 4.6, top: 3.6, bottom: -3.6, near: 0.1, far: 14 });
+    sc.add(sun, sun.target);
+    const std = (o) => new T.MeshStandardMaterial(o);
+    const 흰 = std({ color: '#f1f0ec', roughness: 0.5 });
+    const M = {
+      film: 흰, side: 흰,
+      dark: std({ color: '#24211e', roughness: 1, envMapIntensity: 0.3 }), groove: std({ color: '#37322c', roughness: 1, envMapIntensity: 0.5 }),
+      line: std({ color: '#4b4a49', roughness: 0.4, metalness: 0.5 }), metal: std({ color: '#b9bbbd', roughness: 0.28, metalness: 1 }),
+      glass: std({ color: '#d7e8ee', roughness: 0.12, transparent: true, opacity: 0.42, depthWrite: false }),
+      mirror: std({ color: '#93a8ad', roughness: 0.05, metalness: 1, envMapIntensity: 0.6 }),
+    };
+    const wall = std({ color: '#9d9384', roughness: 0.95 }), floor = std({ color: '#6a645b', roughness: 0.8 }), skirt = std({ color: '#6d675f', roughness: 0.8 });
+    let G = null, 크기 = null;
+
+    function 그리기(장) {
+      if (G) { sc.remove(G); G.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+      const o = 치수(장), B = root.Shape3D.box, W = o.폭, D = o.깊이, H = o.높이;
+      const 왼 = o.왼옆면 !== '없음', 오른 = o.옆면 !== '없음', 양쪽 = 왼 && 오른, 막힘 = !왼 && !오른, 쪽 = 왼 && !오른 ? -1 : 1;
+      G = new T.Group();
+      G.add(root.Shape3D.cabinet(o, M).group);
+      // 방은 '오른쪽이 보이는 장' 으로 짓고, 왼쪽만 보이면 방만 뒤집는다
+      const 방 = new T.Group(), x0 = 양쪽 ? -5 : -0.1;
+      방.add(B(x0, 0, -D - 0.1, W - x0 + (막힘 ? 0 : 양쪽 ? 5 : 1.6), H + 0.02, 0.1, wall), B(x0, -0.05, -D - 0.1, W + (양쪽 ? 10 : 3), 0.05, D + 3.2, floor));
+      if (양쪽) 방.add(B(-5, 0, -D, 5, 0.07, 0.012, skirt));
+      else 방.add(B(-0.1, 0, -D, 0.1, H + 0.02, D + 1.5, wall), B(0, 0, 0, 0.012, 0.07, 1.5, skirt));
+      if (막힘) 방.add(B(W, 0, -D - 0.1, 0.1, H + 0.02, D + 0.1, wall));
+      else 방.add(B(W, 0, -D, 양쪽 ? 5 : 1.6, 0.07, 0.012, skirt));
+      if (쪽 < 0) { 방.scale.x = -1; 방.position.x = W; }
+      G.add(방);
+      G.position.x = -W / 2;
+      sc.add(G);
+      크기 = { W: W, D: D, H: H, 쪽: 쪽 };
+      sun.position.set(2.6 * 쪽, 4.1, 3.4);
+      sun.target.position.set(0, 0.9, -0.3);
+      R.shadowMap.needsUpdate = true;
+    }
+
+    // 이름: 비스듬히 | 앞 | 옆 | 왼쪽 | 오른쪽. 카메라가 볼 곳과 거리를 돌려준다
+    function 시점(이름) {
+      const b = 크기, a = cam.aspect, tan = Math.tan(cam.fov * Math.PI / 360);
+      const 앞 = 이름 === '앞', 옆 = 이름 === '옆', 쪽 = 이름 === '왼쪽' ? -1 : 이름 === '오른쪽' ? 1 : b.쪽;
+      const t = new T.Vector3(0, b.H * 0.5, 앞 ? 0 : -b.D / 2), q = 앞 ? 0 : 옆 ? Math.PI * 0.47 : 0.86;
+      const 놓기 = (r) => {
+        cam.position.set(Math.sin(q) * r * 쪽, t.y + (앞 ? 0.1 : 0.32), t.z + Math.cos(q) * r);
+        cam.lookAt(t);
+        cam.updateMatrixWorld();
+      };
+      // 장의 여덟 모서리가 화면 안에 다 들어올 때까지 조금씩 물러난다
+      const 들어옴 = () => [-1, 1].every((x) => [0, b.H].every((y) => [0, -b.D].every((z) => {
+        const p = new T.Vector3(x * b.W / 2, y, z).project(cam);
+        return Math.abs(p.x) < 0.93 && Math.abs(p.y) < 0.93 && p.z < 1;
+      })));
+      let 거리 = (b.H + 0.1) / 2 / tan * Math.max(1, 0.8 / a);
+      for (놓기(거리); !들어옴() && 거리 < 14; ) 놓기(거리 += 0.1);
+      return { t: t, 거리: 거리 };
+    }
+    function 맞추기(w, h, 배) {
+      R.setPixelRatio(배);
+      R.setSize(w, h, false);
+      cam.aspect = w / h;
+      cam.updateProjectionMatrix();
+    }
+    return { cam: cam, 그리기: 그리기, 시점: 시점, 맞추기: 맞추기, 찍기: () => R.render(sc, cam), 주소: () => cv.toDataURL('image/jpeg', 0.88),
+             끄기: () => { R.dispose(); R.forceContextLoss(); } };
+  }
+
+  function 보기(칸, 장) {
+    return 준비().then(() => {
+      const cv = document.createElement('canvas');
+      cv.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;cursor:grab';
+      cv.setAttribute('aria-label', '손가락으로 돌려 보는 붙박이장 3D 그림');
+      칸.replaceChildren(cv);
+      const m = 무대(cv), ctl = new root.THREE.OrbitControls(m.cam, cv);
+      ctl.enablePan = false;
+      ctl.minDistance = 1;
+      ctl.maxPolarAngle = Math.PI * 0.56;
+      ctl.minPolarAngle = 0.5;
+      let 지금 = '비스듬히', 줄섬 = false, 꺼짐 = false;
+      const 칠 = () => {
+        if (줄섬) return;
+        줄섬 = true;
+        requestAnimationFrame(() => { 줄섬 = false; if (!꺼짐) m.찍기(); });
+      };
+      const 보내기 = (이름) => {
+        지금 = 이름;
+        const v = m.시점(이름);
+        ctl.maxDistance = v.거리 + 2.5;
+        ctl.target.copy(v.t);
+        ctl.update();
+        칠();
+      };
+      ctl.addEventListener('change', 칠);
+      ctl.addEventListener('start', () => { 지금 = ''; });   // 손으로 돌린 뒤에는 그 각도를 지킨다
+      const 재기 = () => {
+        const w = 칸.clientWidth, h = 칸.clientHeight;
+        if (!w || !h) return;
+        m.맞추기(w, h, Math.min(2, root.devicePixelRatio || 1));
+        if (지금) 보내기(지금); else 칠();
+      };
+      m.그리기(장);
+      보내기(지금);
+      재기();
+      const ro = new ResizeObserver(재기);
+      ro.observe(칸);
+      return {
+        그리기: (새) => { m.그리기(새); if (지금) 보내기(지금); else 칠(); },
+        시점: 보내기,
+        끄기: () => { 꺼짐 = true; ro.disconnect(); ctl.dispose(); m.끄기(); },
+      };
+    });
+  }
+
+  // 견적서에 장이 여러 개여도 화면 하나로 차례로 찍고 끈다 (폰은 3D 화면을 몇 개까지만 열 수 있다)
+  let 차례 = Promise.resolve();
+  function 사진(장, 너비, 높이) {
+    const 일 = 차례.then(준비).then(() => {
+      const m = 무대(document.createElement('canvas'));
+      try {
+        m.맞추기(너비, 높이, 2);
+        m.그리기(장);
+        m.시점('비스듬히');
+        m.찍기();
+        return m.주소();
+      } finally { m.끄기(); }
+    });
+    차례 = 일.catch(() => {});
+    return 일;
+  }
+
+  root.QuoteSide3D = { 보기: 보기, 사진: 사진 };
+})(self);

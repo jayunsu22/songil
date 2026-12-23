@@ -187,12 +187,13 @@
     return 새 ? (Number(새.배율) || 1) / 지금 : 1;
   }
 
-  // 줄 금액(표시금액·인건비표시금액)에 비를 곱한 새 줄
+  // 줄 금액(표시금액·인건비표시금액)에 비를 곱한 새 줄. 붙박이장 옆면 몫(옆면금액, 12/23)은 문짝 모양과 상관없어 그대로 둔다
   function 비곱한줄(줄, 비) {
     if (!줄 || 비 === 1) return 줄;
     const o = Object.assign({}, 줄);
-    if (o.표시금액 != null) o.표시금액 = Math.round(Number(o.표시금액) * 비);
-    if (o.인건비표시금액 != null) o.인건비표시금액 = Math.round(Number(o.인건비표시금액) * 비);
+    const 곱 = function (v, 옆) { const n = Number(옆) || 0; return Math.round((Number(v) - n) * 비) + n; };
+    if (o.표시금액 != null) o.표시금액 = 곱(o.표시금액, o.옆면금액);
+    if (o.인건비표시금액 != null) o.인건비표시금액 = 곱(o.인건비표시금액, o.옆면인건비);
     return o;
   }
 

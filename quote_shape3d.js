@@ -1,0 +1,245 @@
+/* 🧊 모양 이름(quote_shapes.js 와 같은 이름) → 3D 문짝·붙박이장 (2026-12-23 사장님). 단위는 m.
+   three.js 는 무거워서 3D 를 볼 때만 받는다 (quote_side3d.js 가 부른다). 옆면 넓이는 quote_side.js 의 표와 같다 (시험으로 확인). */
+(function (root) {
+  let T = root.THREE;   // 나중에 받으므로 쓰기() 로 넣는다
+
+  // 필름 무늬를 그대로 이어 붙이려고 모든 면의 무늬 좌표를 실제 길이(1 = 1m)로 맞춘다
+  function realUV(g) {
+    g = g.index ? g.toNonIndexed() : g;
+    const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i++) {
+      const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      if (az >= ax && az >= ay) { uv[2 * i] = x; uv[2 * i + 1] = y; }
+      else if (ax >= ay) { uv[2 * i] = z; uv[2 * i + 1] = y; }
+      else { uv[2 * i] = z; uv[2 * i + 1] = x; }
+    }
+    g.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    return g;
+  }
+  function mesh(g, m) { const o = new T.Mesh(realUV(g), m); o.castShadow = o.receiveShadow = true; return o; }
+  // 왼쪽 아래 뒤 모서리(x,y,z)에서 시작하는 상자
+  function box(x, y, z, w, h, d, m) {
+    const g = new T.BoxGeometry(w, h, d); g.translate(x + w / 2, y + h / 2, z + d / 2);
+    return mesh(g, m);
+  }
+  function rectPath(P, x, y, w, h) { const s = new P(); s.moveTo(x, y); s.lineTo(x + w, y); s.lineTo(x + w, y + h); s.lineTo(x, y + h); s.closePath(); return s; }
+  function plate(shape, z, d, m, bevel) {
+    const b = bevel || 0;
+    const g = new T.ExtrudeGeometry(shape, { depth: d - b, bevelEnabled: b > 0, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 2, curveSegments: 20 });
+    g.translate(0, 0, z); return mesh(g, m);
+  }
+  function molding(x, y, w, h, z, m) {
+    const s = rectPath(T.Shape, x, y, w, h), t = .022;
+    s.holes.push(rectPath(T.Path, x + t, y + t, w - 2 * t, h - 2 * t));
+    return plate(s, z, .014, m, .005);
+  }
+
+  const 기본손 = {
+    '바 손잡이': { 종류: '막대', 방향: '세로', 자리: '가운데', 쪽: '옆', 길이: 26 }, '노브': { 종류: '동그라미', 자리: '가운데', 쪽: '옆', 길이: 5 },
+    '구멍(타공)': { 종류: '구멍', 자리: '가운데', 쪽: '옆', 길이: 5 }, '곡선 컷': { 종류: '컷', 자리: '가운데', 쪽: '옆', 길이: 5 },
+  };
+  // 새로 넣은 문짝: quote_shape_design.js 설계(위에서 아래로 칸들)를 입체로
+  function designSpec(d, w, h) {
+    const m = Math.min(.065, w * .16), gap = .05, 합 = d.칸들.reduce((a, k) => a + k.높이, 0), H = h - 2 * m - gap * (d.칸들.length - 1), W = w - 2 * m;
+    const out = { cuts: [], bars: [], molds: [] }; let top = h - m;
+    d.칸들.forEach(k => {
+      const kh = H * k.높이 / 합, y = top - kh, 가 = k.가로살, 세 = k.세로살; top = y - gap;
+      const 살 = (n, 세로, b) => { for (let i = 1; i <= n; i++) out.bars.push(세로 ? { x: m + W * i / (n + 1) - b / 2, y, w: b, h: kh } : { x: m, y: y + kh * i / (n + 1) - b / 2, w: W, h: b }); };
+      if (k.종류 === '유리' || k.종류 === '음각') { out.cuts.push({ k: k.종류 === '유리' ? 'glass' : 'panel', x: m, y, w: W, h: kh }); 살(가, false, .02); 살(세, true, .02); }
+      if (k.종류 === '블라인드') { out.cuts.push({ k: 'glass', x: m, y, w: W, h: kh }); 살(가 || Math.max(4, Math.round(kh / .05)), false, .012); }
+      if (k.종류 === '루바') out.cuts.push({ k: 'louver', x: m, y, w: W, h: kh });
+      if (k.종류 === '판넬') { const n = 세 + 1, g = .03, a = (W - g * (n - 1)) / n; if (a > .06 && kh > .06) for (let i = 0; i < n; i++) out.molds.push({ x: m + i * (a + g), y, w: a, h: kh }); }
+      if (k.종류 === '가로홈') for (let i = 1, n = 가 || 3; i <= n; i++) out.cuts.push({ k: 'groove', x: .002, y: y + kh * i / (n + 1), w: w - .004, h: .008 });
+      if (k.종류 === '세로홈') for (let i = 1, n = 세 || 3; i <= n; i++) out.cuts.push({ k: 'groove', x: m + W * i / (n + 1) - .004, y, w: .008, h: kh });
+    });
+    return out;
+  }
+
+  /* 문짝 한 장. 홈(groove)·파임(panel)·유리(glass)·루바(louver)는 앞판에 구멍을 내서 진짜로 파이게 한다 */
+  function leaf(w, h, spec, M, hand) {
+    const G = new T.Group(), t = .02, f = .012, glass = [], front = [];
+    (spec.cuts || []).forEach(c => { front.push(c); if (c.k === 'glass') glass.push(c); });
+    const side = hand && hand.side === 'left' ? -1 : 1;
+    // 손잡이 자리: 기본 손잡이도 새로 넣은 손잡이도 같은 설계(종류·방향·자리·쪽·길이cm)로 그린다
+    const H = hand && (hand.설계 || 기본손[hand.name]), 옆으로 = !!H && H.방향 === '가로';
+    const edge = H && H.종류 === '구멍' ? .06 : .045, hx = H && H.쪽 === '중앙' ? w / 2 : side > 0 ? w - edge : edge;
+    const hy = !H || H.자리 === '가운데' ? h * .47 : H.자리 === '위' ? h - Math.min(.12, h * .2) : Math.min(.12, h * .2);
+    const HL = H ? Math.max(.05, Math.min(옆으로 ? w - .05 : h - .06, H.길이 / 100)) : 0, 끼움 = (v, 반, 끝) => Math.max(반 + .02, Math.min(끝 - 반 - .02, v));
+    const bx = 옆으로 ? 끼움(hx, HL / 2, w) : hx, by = 옆으로 ? hy : 끼움(hy, HL / 2, h), 컷 = !!H && H.종류 === '컷';
+    const outline = () => {
+      const s = new T.Shape(); s.moveTo(0, 0); s.lineTo(w, 0);
+      if (컷 && side > 0) { s.lineTo(w, hy - .08); s.quadraticCurveTo(w - .07, hy, w, hy + .08); }
+      s.lineTo(w, h); s.lineTo(0, h);
+      if (컷 && side < 0) { s.lineTo(0, hy + .08); s.quadraticCurveTo(.07, hy, 0, hy - .08); }
+      s.closePath(); return s;
+    };
+    const back = outline(), face = outline();
+    glass.forEach(c => back.holes.push(rectPath(T.Path, c.x, c.y, c.w, c.h)));
+    front.forEach(c => face.holes.push(rectPath(T.Path, c.x, c.y, c.w, c.h)));
+    if (H && H.종류 === '구멍') {
+      const c = new T.Path(); c.absarc(hx, hy, .0175, 0, Math.PI * 2, true); face.holes.push(c);
+      const d = new T.Mesh(new T.CircleGeometry(.0176, 28), M.dark); d.position.set(hx, hy, t - f + .0006); G.add(d);
+    }
+    G.add(plate(back, 0, t - f, M.film)); G.add(plate(face, t - f, f, M.film, .0015));
+    front.forEach(c => {
+      if (c.k === 'glass') { const g = box(c.x, c.y, .007, c.w, c.h, .005, M.glass); g.castShadow = false; G.add(g); }
+      if (c.k === 'groove') G.add(box(c.x, c.y, t - f, c.w, c.h, .0005, M.groove));
+      if (c.k === 'louver') for (let y = c.y + .018; y < c.y + c.h - .01; y += .036) {
+        const s = mesh(new T.BoxGeometry(c.w, .034, .006), M.film); s.position.set(c.x + c.w / 2, y, t - .004); s.rotation.x = -.42; G.add(s);
+      }
+    });
+    (spec.bars || []).forEach(b => G.add(box(b.x, b.y, .001, b.w, b.h, t - .001, M.film)));
+    (spec.molds || []).forEach(b => G.add(molding(b.x, b.y, b.w, b.h, t, M.film)));
+    if (H) {
+      const rod = (r, l, 가로) => { const m = mesh(new T.CylinderGeometry(r, r, l, 20), M.metal); if (가로) m.rotation.z = Math.PI / 2; return m; };
+      const pin = (r, l) => { const m = mesh(new T.CylinderGeometry(r, r, l, 20), M.metal); m.rotation.x = Math.PI / 2; return m; };
+      if (H.종류 === '막대') {
+        const a = rod(.006, HL, 옆으로); a.position.set(bx, by, t + .03); G.add(a);
+        [-1, 1].forEach(d => { const p = pin(.004, .03), e = d * HL * .39; p.position.set(bx + (옆으로 ? e : 0), by + (옆으로 ? 0 : e), t + .015); G.add(p); });
+      } else if (H.종류 === '동그라미') {
+        const p = pin(.006, .02); p.position.set(hx, hy, t + .01); G.add(p);
+        const k = mesh(new T.SphereGeometry(.015, 24, 16), M.metal); k.scale.z = .7; k.position.set(hx, hy, t + .024); G.add(k);
+      } else if (H.종류 === '홈') {
+        const a = 옆으로 ? HL : .02, b = 옆으로 ? .02 : HL; G.add(box(bx - a / 2, by - b / 2, t - .001, a, b, .002, M.line));
+      }
+    }
+    if (hand && hand.name === '세로 라인') G.add(box(side > 0 ? w - .02 : 0, .002, t - .001, .02, h - .004, .002, M.line));
+    return G;
+  }
+
+  // 가구 문짝: 테두리 폭은 실제 치수(6~7cm)로
+  function furnitureSpec(name, w, h) {
+    const m = Math.min(.065, w * .16), g = .008, L = [.25, .5, .75];
+    const panel = k => ({ k, x: m, y: m, w: w - 2 * m, h: h - 2 * m });
+    return {
+      '민자': {}, '가로 분할·라인': { cuts: L.map(r => ({ k: 'groove', x: .002, y: h * r, w: w - .004, h: g })) },
+      '테두리 음각': { cuts: [panel('panel')] }, '유리 문짝': { cuts: [panel('glass')] }, '루바': { cuts: [panel('louver')] },
+      '클래식 2단 판넬': { molds: [{ x: m, y: h * .61, w: w - 2 * m, h: h * .39 - m }, { x: m, y: m, w: w - 2 * m, h: h * .56 - m }] },
+      '세로홈': { cuts: [.2, .4, .6, .8].map(r => ({ k: 'groove', x: w * r, y: .03, w: g, h: h - .06 })) },
+    }[name] || {};
+  }
+  // 방문: quote_shapes.js 문속 그림의 자리(가로 40 × 세로 102 칸)를 그대로 옮긴다
+  function doorSpec(name, w, h) {
+    const R = (k, x, y, a, b) => ({ k, x: (x - 10) / 40 * w, y: h - (y + b - 4) / 102 * h, w: a / 40 * w, h: b / 102 * h });
+    const hg = y => ({ k: 'groove', x: .1 * w, y: h - (y - 4) / 102 * h, w: .8 * w, h: .009 }), vg = x => ({ k: 'groove', x: (x - 10) / 40 * w - .0045, y: h * .05, w: .009, h: h * .9 });
+    const barY = (y, t) => ({ x: .15 * w, w: .7 * w, y: h - (y - 4) / 102 * h - t / 2, h: t }), barX = x => ({ x: (x - 10) / 40 * w - .0125, w: .025, y: h * .08, h: h * .86 });
+    return {
+      '민자': {}, '가로홈': { cuts: [30, 55, 80].map(hg) }, '세로홈': { cuts: [20, 30, 40].map(vg) },
+      '사각 몰딩 판넬': { molds: [R('', 15, 10, 30, 40), R('', 15, 60, 30, 40)] },
+      '6판 판넬': { molds: [[15, 10, 18], [33, 10, 18], [15, 34, 18], [33, 34, 18], [15, 62, 36], [33, 62, 36]].map(a => R('', a[0], a[1], 12, a[2])) },
+      '테두리 음각': { cuts: [R('panel', 16, 12, 28, 88)] }, '작은 창': { cuts: [R('glass', 22, 14, 16, 22)] },
+      '세로 긴 유리': { cuts: [R('glass', 24, 10, 12, 88)] }, '위 유리·아래 루바': { cuts: [R('glass', 16, 10, 28, 40), R('louver', 16, 58, 28, 40)] },
+      '통유리': { cuts: [R('glass', 15, 10, 30, 90)] }, '이단 유리': { cuts: [R('glass', 16, 10, 28, 88)], bars: [barY(54, .06)] },
+      '가로살 유리': { cuts: [R('glass', 16, 10, 28, 88)], bars: [32, 54, 76].map(y => barY(y, .025)) },
+      '바둑판 유리': { cuts: [R('glass', 16, 10, 28, 88)], bars: [32, 54, 76].map(y => barY(y, .025)).concat(barX(30)) },
+    }[name] || {};
+  }
+
+  function door(name, M) {
+    const G = new T.Group(), w = .9, h = 2.1, c = .07, d = .16;
+    const L = leaf(w - .008, h - .008, doorSpec(name, w - .008, h - .008), M); L.position.set(.004, .006, -.045); L.scale.z = 1.9; G.add(L);
+    [[-c, 0, c, h + c], [w, 0, c, h + c], [0, h, w, c]].forEach(a => { G.add(box(a[0], a[1], -d + .015, a[2], a[3], d, M.film)); });
+    [[-c, 0, .012, h], [w, 0, .012, h]].forEach((a, i) => G.add(box(i ? w - .012 : 0, 0, -.075, .012, h, .03, M.film)));
+    const hx = w - .06, hy = 1, rod = (r, l) => mesh(new T.CylinderGeometry(r, r, l, 24), M.metal);
+    const rose = rod(.026, .008); rose.rotation.x = Math.PI / 2; rose.position.set(hx, hy, -.003); G.add(rose);
+    const neck = rod(.009, .045); neck.rotation.x = Math.PI / 2; neck.position.set(hx, hy, .02); G.add(neck);
+    const lever = rod(.009, .12); lever.rotation.z = Math.PI / 2; lever.position.set(hx - .05, hy, .042); G.add(lever);
+    return { group: G, w: w, h: h + c };
+  }
+
+  /* 붙박이장. 앞 = z 0, 오른쪽 옆면 = x W, 왼쪽 옆면 = x 0.
+     o: 폭·높이·깊이·안깊이(m), 문수, 문짝, 손잡이, 옆면(오른쪽), 왼옆면, 거울칸, 거울자리(왼쪽부터 0)
+     옆면: 없음(벽에 붙음) / 평평 / 사진(위 선반 + 거울 칸 + 아래 문) / 선반(전부 오픈 선반)
+     거울칸(앞면 한 칸): 없음 / 거울민자(위 거울 + 아래 민자 문) / 움푹(안으로 들어간 거울 칸 + 아래 민자 문) / 전체(문 전체 거울) */
+  const TOP = .08, BASE = .04, 칸있음 = k => k === '사진' || k === '선반';
+  function openings(o, kind) {
+    const H = o.높이, k = H / 2.3;
+    const f = .06, w = o.깊이 - 2 * f, lo = .66 * k, mid = 1.75 * k, hi = H - .13;
+    if (kind === '사진') return { f, w, list: [{ y: mid + .03, h: hi - mid - .03 }, { y: lo + .03, h: mid - lo - .03, mirror: true }], door: { y: .05, h: lo - .06 } };
+    if (kind === '선반') { const n = 5, t = .03, e = (hi - .08 - t * (n - 1)) / n; return { f, w, list: Array.from({ length: n }, (_, i) => ({ y: .08 + i * (e + t), h: e })) }; }
+    return { f, w, list: [] };
+  }
+  const endOf = (o, kind) => 칸있음(kind) ? o.안깊이 + .03 : 0;
+  function bays(o) {
+    const L = endOf(o, o.왼옆면), W1 = o.폭 - L - endOf(o, o.옆면), hh = o.높이 - TOP - BASE;
+    return { L, W1, bw: W1 / o.문수, hh, low: hh * .36, m: o.거울칸 && o.거울칸 !== '없음' ? Math.min(o.거울자리 || 0, o.문수 - 1) : -1 };
+  }
+  // 오른쪽 옆면 한 벌 (왼쪽은 뒤집어서 쓴다)
+  function sideUnit(o, kind, M) {
+    const S = new T.Group(), W = o.폭, H = o.높이, D = o.깊이, t = .018, F = M.film, SF = M.side;
+    if (!칸있음(kind)) { S.add(box(W - t, 0, -D, t, H, D - .0202, kind === '평평' ? SF : F)); return S; }
+    const op = openings(o, kind), end = endOf(o, kind), x0 = W - end;
+    S.add(box(x0, 0, -t, end, H, t, F));                                   // 앞쪽 막음판
+    S.add(box(x0, 0, -D, .012, H, D - t, SF));                             // 칸 안쪽 뒤판
+    const s = rectPath(T.Shape, 0, 0, D - t, H);                           // 옆면 테두리 (구멍 = 칸)
+    op.list.concat(op.door ? [op.door] : []).forEach(c => s.holes.push(rectPath(T.Path, op.f, c.y, op.w - t, c.h)));
+    const face = plate(s, 0, t, SF); face.rotation.y = Math.PI / 2; face.position.set(W - t, 0, -t); S.add(face);
+    const zA = -t - op.f, zB = zA - (op.w - t), dx = W - t - x0;
+    S.add(box(x0, 0, zA, dx, H, .012, SF), box(x0, 0, zB - .012, dx, H, .012, SF));
+    op.list.forEach(c => {
+      [c.y - .012, c.y + c.h].forEach(y => S.add(box(x0, y, zB, dx, .012, op.w - t, SF)));
+      if (c.mirror) S.add(box(x0 + .012, c.y, zB + .001, .004, c.h, op.w - t - .002, M.mirror));
+    });
+    if (op.door) {
+      const c = op.door, L = leaf(op.w - t - .006, c.h - .006, {}, Object.assign({}, M, { film: SF }));
+      L.rotation.y = Math.PI / 2; L.position.set(W - .02, c.y + .003, zA - .003); S.add(L);
+      S.add(box(W - .03, c.y, zB, .003, c.h, op.w - t, M.dark));
+    }
+    return S;
+  }
+  function cabinet(o, M) {
+    const G = new T.Group(), W = o.폭, H = o.높이, D = o.깊이, t = .018, F = M.film;
+    const { L, W1, bw, hh, low, m } = bays(o), open = o.문짝 === '오픈 선반', seen = open || o.문짝 === '유리 문짝' || !!o.문짝설계 && o.문짝설계.칸들.some(k => k.종류 === '유리' || k.종류 === '블라인드'), y0 = BASE, n = o.문수;
+    const e = .0006, x = L + e, w1 = W1 - 2 * e;
+    // 뒤판 + 위 막음 + 아래 받침
+    G.add(box(x, H - TOP, -D, w1, TOP, D, F), box(x, .0005, -D, w1, BASE, D, F), box(x, 0, -D, w1, H - .001, .01, F));
+    if (seen) for (let i = 1; i < n; i++) G.add(box(L + i * bw - t / 2, y0, -D, t, hh, D - .022, F));
+    const J = o.손잡이 === '손잡이 없음' && !open ? .03 : 0;
+    const dark = (i, h) => G.add(box(L + i * bw + .001, y0, -.0255, bw - .002, h, .005, M.dark));
+    for (let i = 0; i < n; i++) {
+      const bx = L + i * bw, w = bw - .004, hand = { name: o.손잡이, 설계: o.손잡이설계, side: i % 2 && o.손잡이 !== '세로 라인' ? 'left' : 'right' };
+      const put = (h, spec, hd, y) => { const f = leaf(w, h, spec, M, hd); f.position.set(bx + .002, y, -.02); G.add(f); };
+      if (i === m) {
+        const all = o.거울칸 === '전체', nic = o.거울칸 === '움푹';
+        dark(i, nic ? low : hh);
+        if (!all) put(low - .004 - J, {}, hand, y0 + .002);
+        const my = all ? y0 + .002 : y0 + low + .002, mh = y0 + hh - .002 - my;
+        if (!nic) G.add(box(bx + .002, my, -.02, w, mh, .014, F), box(bx + .004, my + .002, -.006, w - .004, mh - .004, .005, M.mirror));
+        else {
+          const d = o.안깊이, a = .012, zb = -d;
+          G.add(box(bx, y0 + low, zb, a, hh - low, d, F), box(bx + bw - a, y0 + low, zb, a, hh - low, d, F),
+            box(bx + a, y0 + low, zb, bw - 2 * a, a, d, F), box(bx + a, y0 + hh - a, zb, bw - 2 * a, a, d, F),
+            box(bx, y0 + low, zb - a, bw, hh - low, a, F), box(bx + a, y0 + low + a, zb, bw - 2 * a, hh - low - 2 * a, .004, M.mirror));
+        }
+        continue;
+      }
+      if (seen) for (let s = 1; s < 6; s++) G.add(box(bx, y0 + hh * s / 6, -D, bw, t, D - .025, F)); else dark(i, hh);
+      if (!open) { const h = hh - .004 - J; put(h, o.문짝설계 ? designSpec(o.문짝설계, w, h) : furnitureSpec(o.문짝, w, h), hand, y0 + .002); }
+    }
+    G.add(sideUnit(o, o.옆면, M));
+    const left = sideUnit(o, o.왼옆면 || '없음', M); left.scale.x = -1; left.position.x = W; G.add(left);
+    return { group: G, w: W, h: H, d: D };
+  }
+
+  /* 필름이 붙는 면적(㎡)과 따로 재단하는 면 수. 거울은 뺀다. 문짝 모서리 감는 분량·버리는 분량도 뺀 값 */
+  function measureSide(o, kind) {
+    if (!kind || kind === '없음') return { area: 0, flat: 0, n: 0 };
+    const op = openings(o, kind), flat = o.높이 * o.깊이; let area = flat, n = 1;
+    op.list.forEach(c => {
+      area += 2 * (op.w + c.h) * o.안깊이 - (c.mirror ? op.w * c.h : 0); n += c.mirror ? 4 : 5;
+    });
+    return { area, flat, n: n + (op.door ? 1 : 0) };
+  }
+  function measure(o) {
+    const { bw, hh, low, m } = bays(o), R = measureSide(o, o.옆면), L = measureSide(o, o.왼옆면), open = o.문짝 === '오픈 선반';
+    let front = o.폭 * o.높이, frontN = 1 + (칸있음(o.옆면) ? 1 : 0) + (칸있음(o.왼옆면) ? 1 : 0) + (open ? 0 : o.문수), mirror = 0;
+    if (m >= 0) {
+      const all = o.거울칸 === '전체', h = all ? hh : hh - low;
+      mirror = bw * h; front -= mirror; frontN += (open ? 1 : 0) - (all ? 1 : 0);
+      if (o.거울칸 === '움푹') { front += 2 * (bw + h) * o.안깊이; frontN += 4; }
+    }
+    return { front, frontN, mirror, side: R.area + L.area, flat: R.flat + L.flat, sideN: R.n + L.n, right: R.area, left: L.area };
+  }
+  root.Shape3D = { door, cabinet, measure, box, 쓰기(three) { T = three; } };
+})(self);

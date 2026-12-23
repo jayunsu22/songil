@@ -68,6 +68,8 @@ function 줄다시그리기(i) {
   // 업체가 다른 모양 탭을 누르면 판넬 MDF 그림은 숨긴다
   const MDF칸 = document.querySelector('.v-mdf[data-i="' + i + '"]');
   if (MDF칸) MDF칸.hidden = !!모양선택[i];
+  const 옆면돈 = document.querySelector('.v-side[data-i="' + i + '"] .v-sideamt');
+  if (옆면돈) 옆면돈.textContent = 옆면금액글(l);
   const 쪼갬 = document.querySelector('.v-split[data-i="' + i + '"]');
   if (쪼갬) { 쪼갬.innerHTML = 쪼갬글(l); 쪼갬.hidden = !쪼갬.innerHTML; }
   const 설명 = document.querySelector('.v-desc[data-i="' + i + '"]');
@@ -145,6 +147,58 @@ function 모양그림(i) {
   // 12/22 가구(문짝 + 손잡이, 2짝 장)·샤시 그림
   if (분 === '샤시') return QuoteShapes.그림('샤시', m, { w: 84, h: 60 });
   return QuoteShapes.그림(분, m, { two: true, 손잡이: l.손잡이, w: 80, h: 60 });
+}
+/* 🧊 붙박이장 옆면 (12/23 사장님): 줄에 실린 옆면(왼·오른·거울칸·넓이·옆면금액)으로 3D 그림과 더 드는 까닭을 보여준다.
+   그림은 화면에 들어올 때 한 장 찍고, 누르면 크게 열어 손가락으로 돌려 본다 */
+function 옆면장(i) {
+  const l = DATA.라인들[i], 바꿈 = 모양선택[i];
+  return { 폭: l.수량, 문짝: 바꿈 || l.모양 || '민자', 손잡이: l.손잡이, 문짝설계: 바꿈 ? null : l.모양설계, 손잡이설계: l.손잡이설계, 옆면: l.옆면 };
+}
+function 옆면금액글(l) {
+  if (!l.옆면금액) return '';
+  const 몫만 = !한쪽만() || !나뉨(l) ? l.옆면금액 : 몫.인건 ? l.옆면인건비 : l.옆면금액 - l.옆면인건비;
+  return '위 금액에 옆면 ' + won(몫만) + ' 포함';
+}
+function 옆면칸(i) {
+  const l = DATA.라인들[i];
+  return '<div class="v-side" data-i="' + i + '"><button type="button" class="v-side3d" data-i="' + i + '"><span>3D 그림을 불러오고 있어요…</span><b>눌러서 돌려 보기</b></button>' +
+    '<ul>' + QuoteSide.글들(l.옆면).map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>' +
+    '<p>' + esc(QuoteSide.근거글(l.옆면)) + '</p><p class="v-sideamt">' + 옆면금액글(l) + '</p></div>';
+}
+function 옆면찍기(i) {
+  const b = document.querySelector('.v-side3d[data-i="' + i + '"]');
+  if (!b) return;
+  QuoteSide3D.사진(옆면장(i), 480, 320).then((src) => {
+    b.querySelector('img, span').outerHTML = '<img src="' + src + '" alt="' + esc(줄이름(DATA.라인들[i])) + ' 3D 그림">';
+  }).catch(() => { b.hidden = true; });   // 3D 를 못 여는 기기는 글만
+}
+function 옆면연결() {
+  const 칸들 = [...document.querySelectorAll('.v-side3d')];
+  if (!칸들.length) return;
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (e.isIntersecting) { io.unobserve(e.target); 옆면찍기(+e.target.dataset.i); }
+  }), { rootMargin: '300px' });
+  칸들.forEach((b) => { io.observe(b); b.addEventListener('click', () => 옆면크게(+b.dataset.i)); });
+}
+function 옆면크게(i) {
+  const l = DATA.라인들[i], s = l.옆면, 양쪽 = s.왼 !== '없음' && s.오른 !== '없음';
+  const 창 = document.createElement('div');
+  창.className = 'v-sidebig';
+  창.setAttribute('role', 'dialog');
+  창.setAttribute('aria-label', 줄이름(l) + ' 3D 그림');
+  창.innerHTML = '<div class="v-sidebar"><b>손가락으로 돌려 보세요</b><button type="button" class="x">닫기</button></div><div class="v-sideview"></div>' +
+    '<div class="v-sideat">' + (양쪽 ? ['왼쪽', '앞', '오른쪽'] : ['비스듬히', '앞', '옆']).map((v) => '<button type="button" data-at="' + v + '">' + v + (v === '비스듬히' ? '' : '에서') + '</button>').join('') + '</div>';
+  document.body.appendChild(창);
+  let 화면 = null, 닫힘 = false;
+  const 닫기 = () => { 닫힘 = true; if (화면) 화면.끄기(); document.removeEventListener('keydown', 키); 창.remove(); };
+  const 키 = (e) => { if (e.key === 'Escape') 닫기(); };
+  document.addEventListener('keydown', 키);
+  창.addEventListener('click', (e) => {
+    if (e.target.closest('.x')) 닫기();
+    else if (e.target.dataset.at && 화면) 화면.시점(e.target.dataset.at);
+  });
+  QuoteSide3D.보기(창.querySelector('.v-sideview'), 옆면장(i)).then((v) => { if (닫힘) v.끄기(); else 화면 = v; })
+    .catch(() => { if (!닫힘) 창.querySelector('.v-sideview').textContent = '이 기기에서는 3D 그림을 열 수 없어요.'; });
 }
 // 판넬문 → MDF 막기 → 필름 마감 3단계 그림
 function MDF단계(모양) {
@@ -518,6 +572,7 @@ function render() {
           '" alt="' + esc(l.모양) + ' ' + esc(QuoteShapes.분류글(l.모양분류)) + ' 근거 사진" loading="lazy"></div>');
       });
     }
+    if (l.옆면) H.push(옆면칸(i));
     사진들.forEach((사진) => {
       H.push('<div class="v-shot"><img src="' + esc(사진.url) +
         '" alt="' + esc(l.품목명) + ' 위치" loading="lazy"></div>');
@@ -604,6 +659,7 @@ function render() {
 
   // 체크박스를 그리는 곳과 이벤트를 다는 곳이 따로 있다. 한쪽만 풀면
   // 네모는 보이는데 눌러도 금액이 안 바뀐다.
+  옆면연결();
   document.querySelectorAll('.v-segb').forEach((btn) => {
     btn.addEventListener('click', () => {
       const i = +btn.dataset.i;
@@ -623,6 +679,7 @@ function render() {
       줄다시그리기(i);
       금액다시쓰기();
       renderSum();
+      옆면찍기(i);
     });
   });
   // 문짝·문틀 체크: 둘 다 = 세트, 하나만 = 그 부품만, 둘 다 뺌 = 그 줄을 뺀 것과 같다

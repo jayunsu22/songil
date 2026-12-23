@@ -543,3 +543,21 @@ body.view { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); backg
 
 /* 🏢 상가 품목 설명 (12/15) */
 .v-sgdesc { margin: 6px 0 2px; padding: 8px 10px; border-radius: 10px; background: #f7f3ec; color: #3b2f20; font-size: 14px; line-height: 1.55; white-space: pre-line; }
+
+/* ---------- 🧊 붙박이장 옆면 3D (2026-12-23) ---------- */
+.v-side { margin-top: 10px; padding: 10px 12px 12px; background: #fbf6ee; border-radius: 10px; font-size: 14px; line-height: 1.5; color: #4a3416; word-break: keep-all; }
+.v-side3d { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #bdb6ab; aspect-ratio: 3 / 2; font-family: inherit; cursor: pointer; }
+.v-side3d[hidden] { display: none; }
+.v-side3d img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.v-side3d > span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13.5px; color: #3f3a33; }
+.v-side3d > b { position: absolute; right: 8px; bottom: 8px; padding: 6px 12px; border-radius: 16px; background: rgba(33, 30, 27, .85); color: #fff; font-size: 13px; }
+.v-side ul { margin: 10px 0 0; padding: 0; list-style: none; font-weight: 700; }
+.v-side p { margin: 4px 0 0; font-size: 13.5px; }
+.v-side p:empty { display: none; }
+.v-sideamt { font-weight: 700; color: #7a5a2f; }
+.v-sidebig { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; background: #211e1b; color: #fff; }
+.v-sidebar, .v-sideat { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 8px 12px; }
+.v-sideat { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.v-sidebig button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #fff; color: #211e1b; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.v-sideat button { flex: 1; }
+.v-sideview { flex: 1; min-width: 0; min-height: 0; line-height: 3; text-align: center; color: #211e1b; background: #bdb6ab; overflow: hidden; }
