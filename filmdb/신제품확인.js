@@ -13,8 +13,12 @@
  *   현대  GET  /Product/Product/ListData?...&pageSize=10000  (JSON 이 아니라 HTML 조각)
  *   한솔  GET  /extension/deco/product/index.do?...&pageIndex=N  (코드가 없어 이름으로 맞춘다)
  *
- * 예림은 못 한다. 홈페이지 제품목록에 인테리어필름이 17건밖에 없다(우리 DB 는 242건).
- * 전체 목록을 공개하지 않는다 - 우리 데이터는 다른 경로로 들어온 것이다.
+ *   예림  GET  /kor/products/products-list.html?depth1=7&page=N  (한 쪽 8건, 31쪽)
+ *
+ * 예림 주의: depth1=7 이 '인테리어 필름' 이다. 2026-12-23 에 이걸 '하드웨어' 로 잘못 읽고
+ * "예림은 목록을 공개하지 않는다(17건뿐)" 고 단정해 사장님께 그렇게 보고한 적이 있다.
+ * 실제로는 248건이 다 올라와 있었다. depth2/depth3 를 빼고 depth1=7 만 주면 전체보기다.
+ * 쪽 수는 페이징의 $('#page').val(N) 에서 읽는다 - 페이지에 총 건수가 안 적혀 있다.
  *
  * '단종후보' 라고 부르는 이유: 사이트에서 빠졌다고 반드시 단종은 아니다.
  * 재고만 남겨두고 목록에서 내리기도 하고, 사이트 개편 중 누락되기도 한다. 사람이 확인해야 한다.
@@ -127,6 +131,42 @@ const 수집 = {
       것.push({ 코드: 코드, 이름: '', 주소: 'https://www.ebodaq.com/Product/Product/List' });
     }
     return 것;
+  },
+
+  async 예림() {
+    // 목록 li 하나가 uid 와 '코드 색상명' 을 준다.
+    //   <p class="itembox-list__title">HO4306 체네레바크 베이지</p>
+    // 같은 제품이 제 분류와 '하임 X 개나리 벽지' 양쪽에 uid 를 달리해 두 번 오른다(6건).
+    // 그래서 uid 가 아니라 코드로 맞춘다 - 코드키 가 중복을 걸러낸다.
+    const 것 = [];
+    let 끝 = 1;
+    for (let 쪽 = 1; 쪽 <= 끝 && 쪽 <= 80; 쪽++) {
+      const 글 = await 받기('https://www.yerim.net/kor/products/products-list.html?depth1=7&page=' + 쪽);
+      if (쪽 === 1) {
+        const 쪽번호 = Array.from(글.matchAll(/val\((\d+)\);/g)).map((m) => +m[1]);
+        if (쪽번호.length) 끝 = Math.max.apply(null, 쪽번호);
+      }
+      const 처음 = 글.indexOf('S : 제품 리스트 섹션');
+      const 마지막 = 글.indexOf('E : 제품 리스트 섹션');
+      if (처음 < 0 || 마지막 < 0) break;
+      const 칸 = 글.slice(처음, 마지막);
+      const 정규 = /products-view\.html\?uid=(\d+)[^"]*"[\s\S]*?itembox-list__title">([^<]*)</g;
+      let m;
+      while ((m = 정규.exec(칸))) {
+        // 제목 앞에 '[방염가능]' 같은 표가 붙은 것이 51건 있다. 떼지 않으면 그걸 코드로 읽어
+        // 51건이 코드 하나로 뭉쳐 248 건이 193 건으로 줄어든다.
+        // 이름은 '코드 / 별명 / 색상명' 꼴이 많다(HWB1003 / 예림100 / 소프트워시오크).
+        // 우리 DB 색상명은 이미 '예림100 | 소프트워시오크' 로 들어 있으므로 ' | ' 로 맞춘다.
+        const 쪼갬 = m[2].replace(/^\s*\[[^\]]*\]\s*/, '').trim().split(/\s+/);
+        것.push({
+          코드: 쪼갬[0].replace(/\/$/, ''),
+          이름: 쪼갬.slice(1).join(' ').replace(/^\/\s*/, '').replace(/\s*\/\s*/g, ' | '),
+          주소: 'https://www.yerim.net/kor/products/products-view.html?uid=' + m[1] + '&depth1=7',
+        });
+      }
+      await 쉬기(300);
+    }
+    return 것.filter((x) => x.코드);
   },
 
   async 한솔() {
