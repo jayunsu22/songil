@@ -1,10 +1,12 @@
 /* 🧊 붙박이장 옆면 고르기 창 (2026-12-23 사장님). 방문견적(quote_pro.js)에서 앞면 폭으로 재는 장에만 나온다.
    위에 3D 그림, 아래에서 앞면 폭(1~5m, 옆으로 미는 눈금)·보이는 옆면·거울 칸·문짝 수를 고른다. 금액 규칙은 quote_side.js.
    QuoteSidePick.버튼글(옆면, 더한금액, 종류) = 고르기 버튼 안 글
-   QuoteSidePick.열기({ 품목명, 종류, 폭, 최대폭, 폭고정, 문짝, 손잡이, 문짝설계, 손잡이설계, 옆면,
-     금액: (폭, 옆면) => { 앞면, 옆면 }, 고름: (폭, 옆면 | null) => {} }) */
+   문짝 모양 × 손잡이도 이 창에서 고른다 (12/23 사장님) - 모양·배율은 quote_shapes.js 한 곳, '모양 고르기' 와 같은 값.
+   QuoteSidePick.열기({ 품목명, 종류, 폭, 최대폭, 폭고정, 분류, 모양, 손잡이, 옆면,
+     금액: (폭, 옆면, 문) => { 앞면, 옆면 }, 고름: (폭, 옆면 | null, 문) => {} })
+     문 = { 모양, 손잡이 }, 창에서 바꾸지 않았으면 null */
 (function () {
-  const S = window.QuoteSide;
+  const S = window.QuoteSide, Q = window.QuoteShapes;
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const won = (n) => Math.round(n).toLocaleString('ko-KR') + '원';
 
@@ -21,7 +23,7 @@
 .qsd-view{position:relative;flex:0 0 36%;background:#bdb6ab;overflow:hidden}
 .qsd-view p{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:20px;text-align:center;font-size:14px;color:#3f3a33}
 .qsd-at{display:flex;gap:6px;padding:8px 12px;background:#2a2723}
-.qsd-at button{flex:1;min-height:44px;border:0;border-radius:22px;background:#fff;color:#211e1b;font-size:14px;font-weight:700}
+.qsd-at button{flex:1 1 auto;padding:0 4px;white-space:nowrap;min-height:44px;border:0;border-radius:22px;background:#fff;color:#211e1b;font-size:14px;font-weight:700}
 .qsd-body{flex:1;min-height:0;overflow:auto;overflow-x:hidden;padding:4px 14px 16px}
 .qsd-h{display:flex;justify-content:space-between;align-items:baseline;margin:16px 0 6px;font-size:14px;font-weight:700}
 .qsd-h output{font-size:22px;color:#1e40af}
@@ -40,12 +42,18 @@
 .qsd-rail button::before{content:"";position:absolute;left:50%;top:8px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#fff;border:3px solid #6b7280;box-sizing:border-box}
 .qsd-rail button[aria-pressed=true]{color:#1e40af;font-weight:700;font-size:20px}
 .qsd-rail button[aria-pressed=true]::before{background:#2563eb;border-color:#2563eb;transform:scale(1.3)}
+.qsd-strip{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;margin:0 -14px;padding:0 14px 6px;scrollbar-width:none}
+.qsd-strip::-webkit-scrollbar{display:none}
+.qsd-strip button{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;width:82px;padding:8px 4px;border:1px solid #d0d4da;border-radius:10px;background:#fff;font-size:13px;line-height:1.25}
+.qsd-strip button[aria-pressed=true]{border:2px solid #2563eb;background:#eff4ff;font-weight:700}
+.qsd-strip small{margin-top:auto;color:#1e40af;font-weight:700}
+.qsd-h small{font-size:13px;color:#1e40af}
 .qsd-note{margin:12px 0 0;font-size:13px;color:#4b5563}
 .qsd-foot{padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e3e5e9}
 .qsd-sum{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px;margin-bottom:8px}
 .qsd-sum b{font-size:19px;white-space:nowrap}
-.qsd-go{display:grid;grid-template-columns:1fr 2fr;gap:8px}
-.qsd-go button{min-height:50px;border-radius:12px;border:1px solid #d0d4da;background:#fff;font-weight:700}
+.qsd-go{display:grid;grid-template-columns:auto 1fr;gap:8px}
+.qsd-go button{padding:0 12px;min-height:50px;border-radius:12px;border:1px solid #d0d4da;background:#fff;font-weight:700}
 .qsd-go .ok{border:0;background:#2563eb;color:#fff;font-size:16px}
 `;
   let 붙임 = false;
@@ -60,7 +68,7 @@
   function 버튼글(옆면, 더한금액, 종류) {
     스타일();
     const 글 = S.글들(옆면);
-    if (!글.length) return 종류 && 종류 !== '장' ? '🧊 3D · ' + (종류 === '상부장' ? '모양' : '모양 · 아일랜드') + ' 넣기' : '🧊 3D · 옆면 · 거울 넣기';
+    if (!글.length) return 종류 && 종류 !== '장' ? '🧊 3D · ' + (종류 === '상부장' ? '문짝 모양' : '문짝 모양 · 아일랜드') + ' 넣기' : '🧊 3D · 옆면 · 거울 넣기';
     return '🧊 <span>' + 글.map(esc).join('<br>') + '</span>' + (더한금액 ? '<small>+' + won(더한금액) + '</small>' : '');
   }
 
@@ -74,7 +82,10 @@
       거울칸: 처음.거울칸 || '없음', 거울자리: 처음.거울자리 || 0, 문수: 처음.문수 || 0,
       배치: 처음.배치 || '일자', 꺾1: 처음.꺾1 || 0, 꺾2: 처음.꺾2 || 0, 뒤집기: !!처음.뒤집기,
       식탁: 처음.식탁 || '없음', 식탁폭: 처음.식탁폭 || 1.5, 냉장고장: !!처음.냉장고장, 키큰장: !!처음.키큰장,
+      문짝: Q.지금이름(o.분류, o.모양 || '') || '민자', 손잡이: o.손잡이 || '',
     };
+    let 문바뀜 = false;
+    const 고른문 = () => (문바뀜 ? { 모양: st.문짝, 손잡이: st.문짝 === '오픈 선반' ? '' : st.손잡이 } : null);
     const 낱말 = 장인가 ? '옆면' : '모양';
     // 싱크대는 꺾인 쪽까지 더한 길이라 10m 까지 (장은 5m)
     const 폭목록 = (장인가 ? S.폭들 : Array.from({ length: 19 }, (_, i) => 1 + i / 2)).filter((v) => v <= (o.최대폭 || 5));
@@ -82,7 +93,7 @@
     폭목록.sort((a, b) => a - b);
     const 지금 = () => S.정리(st, st.폭, 종류);
     const 문수 = () => (지금() || {}).문수 || Math.min(S.최대문수(st.폭, st), S.기본문수(st.폭, 종류));
-    const 장 = () => ({ 종류: 종류, 폭: st.폭, 문짝: o.문짝, 손잡이: o.손잡이, 문짝설계: o.문짝설계, 손잡이설계: o.손잡이설계, 옆면: 지금() || { 문수: 문수() } });
+    const 장 = () => ({ 종류: 종류, 폭: st.폭, 문짝: st.문짝, 손잡이: st.손잡이, 문짝설계: Q.새모양설계(o.분류, st.문짝), 손잡이설계: st.손잡이 ? Q.손잡이설계(st.손잡이) : null, 옆면: 지금() || { 문수: 문수() } });
 
     const dim = document.createElement('div');
     dim.className = 'qsd-dim';
@@ -90,7 +101,7 @@
       '<div class="qsd-top"><b>' + esc(o.품목명) + ' ' + 낱말 + ' 고르기</b><button type="button" class="qsd-x" aria-label="닫기">✕</button></div>' +
       '<div class="qsd-view"><p>3D 그림을 불러오고 있어요…</p></div>' +
       '<div class="qsd-at"></div><div class="qsd-body"></div>' +
-      '<div class="qsd-foot"><div class="qsd-sum"></div><div class="qsd-go"><button type="button" class="off">' + 낱말 + ' 빼기</button><button type="button" class="ok">이대로 넣기</button></div></div></div>';
+      '<div class="qsd-foot"><div class="qsd-sum"></div><div class="qsd-go"><button type="button" class="off">' + (장인가 ? '옆면' : 종류 === '상부장' ? '배치' : '배치 · 식탁') + ' 빼기</button><button type="button" class="ok">이대로 넣기</button></div></div></div>';
     document.body.appendChild(dim);
     const $ = (q) => dim.querySelector(q);
     let 화면 = null, 닫힘 = false;
@@ -98,6 +109,16 @@
     const 단추 = (k, v, 글, 켬) => '<button type="button" data-k="' + k + '" data-v="' + esc(v) + '" aria-pressed="' + !!켬 + '">' + esc(글) + '</button>';
     const 고르기 = (k, 제목, 표) => '<div class="qsd-h">' + 제목 + '</div><div class="qsd-g">' + 표.map((t) => 단추(k, t.이름, t.글, st[k] === t.이름)).join('') + '</div>';
     const 길이눈금 = (k, 제목, 표, 값) => '<div class="qsd-h">' + 제목 + '<output>' + 값 + 'm</output></div><div class="qsd-rail" role="group" data-rail="' + k + '" aria-label="' + 제목 + '">' + 표.map((v) => 단추(k, v, v + 'm', 값 === v)).join('') + '</div>';
+    // 문짝 모양 × 손잡이. 숨긴 모양은 빼되 지금 고른 것은 보인다
+    function 문짝칸() {
+      const 카드 = (k, m, 그림) => '<button type="button" data-k="' + k + '" data-v="' + esc(m.이름) + '" aria-pressed="' + (st[k] === m.이름) + '">' + 그림 + '<span>' + esc(m.이름) + '</span><small>×' + Q.배율글(m.배율) + '</small></button>';
+      const 줄 = (k, 분류, 표, 그림) => '<div class="qsd-strip" role="group" data-rail="' + k + '" aria-label="' + (k === '문짝' ? '문짝 모양' : '손잡이') + '">' +
+        표.filter((m) => m.이름 === st[k] || !Q.숨겼나(분류, m.이름)).map((m) => 카드(k, m, 그림(m.이름))).join('') + '</div>';
+      const 손 = st.문짝 === '오픈 선반' ? '' : st.손잡이;
+      return '<div class="qsd-h">문짝 모양<small>' + esc(st.문짝 + (손 ? ' + ' + 손 : '')) + ' ×' + Q.배율(o.분류, st.문짝, 손) + '</small></div>' +
+        줄('문짝', o.분류, Q.모양들(o.분류), (n) => Q.그림(o.분류, n, { w: 44, h: 66 })) +
+        (st.문짝 === '오픈 선반' ? '' : '<div class="qsd-h">손잡이</div>' + 줄('손잡이', '손잡이', Q.손잡이표, (n) => Q.손잡이그림(n, 44, 66)));
+    }
     // 싱크대: 배치 → 길이 → 식탁 → 큰 장. 길이를 나눠도 앞면 길이(금액)는 그대로다
     function 싱크칸() {
       const 옆 = 지금() || {}, 꺾수 = 옆.배치 === 'ㄷ자' ? 2 : 옆.배치 === 'ㄱ자' ? 1 : 0;
@@ -128,6 +149,7 @@
         '<div class="qsd-h">' + (장인가 ? '앞면 폭' : '앞면 길이 (벽 쪽 모두 더해서)') + '<output>' + st.폭 + 'm</output></div>' +
         (o.폭고정 ? '<p class="qsd-note">이 품목은 평형에 맞춰 폭이 정해져 있어요.</p>'
           : '<div class="qsd-rail" role="group" data-rail="폭" aria-label="앞면 폭">' + 폭목록.map((v) => 단추('폭', v, v + 'm', st.폭 === v)).join('') + '</div>') +
+        문짝칸() +
         (장인가 ? '' : 싱크칸()) +
         (가림.왼 ? '' : 고르기('왼', 장인가 ? '왼쪽 옆면' : '왼쪽 끝 옆판', 규격.옆면표)) + (가림.오른 ? '' : 고르기('오른', 장인가 ? '오른쪽 옆면' : '오른쪽 끝 옆판', 규격.옆면표)) +
         (장인가 ? 고르기('거울칸', '앞면 거울 칸', S.거울표) : '') +
@@ -136,12 +158,12 @@
         '<div class="qsd-h">' + (장인가 ? '앞면' : '가운데 벽') + ' 문짝 수</div><div class="qsd-g four">' + 문수들.map((v) => 단추('문수', v, v + '짝', n === v)).join('') + '</div>' +
         '<p class="qsd-note">' + (장인가 ? '높이 2.3m, 옆면 폭 65cm, 칸 깊이 30cm로 계산해요. 거울 칸은 그림에만 나오고 금액은 바뀌지 않아요.'
           : '보통 싱크대 크기로 계산해요. ' + (종류 === '하부장' ? '' : '상부장 높이 70cm · 깊이 32cm. ') + (종류 === '상부장' ? '' : '하부장 높이 82cm · 깊이 58cm.') + (st.식탁 === '섬' ? ' 아일랜드 깊이 80cm.' : st.식탁 === '붙은' ? ' 식탁 깊이 60cm.' : '')) + '</p>';
-      $('.qsd-at').innerHTML = (양쪽 ? ['왼쪽', '앞', '오른쪽'] : ['비스듬히', '앞', '옆']).map((v) => '<button type="button" data-at="' + v + '">' + v + (v === '비스듬히' ? '' : '에서') + '</button>').join('');
-      const 돈 = o.금액(st.폭, 지금());
+      $('.qsd-at').innerHTML = (양쪽 ? ['왼쪽', '앞', '오른쪽'] : ['비스듬히', '앞', '옆']).concat('가까이').map((v) => '<button type="button" data-at="' + v + '">' + v + (v === '비스듬히' || v === '가까이' ? '' : '에서') + '</button>').join('');
+      const 돈 = o.금액(st.폭, 지금(), 고른문());
       $('.qsd-sum').innerHTML = '<span>앞면 ' + won(돈.앞면) + (돈.옆면 ? '<br>' + (장인가 ? '옆면' : '옆판 · 식탁') + ' +' + won(돈.옆면) : '') + '</span><b>' + won(돈.앞면 + 돈.옆면) + '</b>';
     }
     function 눈금가운데(부드럽게, 어느) {
-      dim.querySelectorAll('.qsd-rail').forEach((r) => { if (!어느 || r.dataset.rail === 어느) 하나가운데(r, 부드럽게); });
+      dim.querySelectorAll('[data-rail]').forEach((r) => { if (!어느 || r.dataset.rail === 어느) 하나가운데(r, 부드럽게); });
     }
     function 하나가운데(r, 부드럽게) {
       const b = r.querySelector('[aria-pressed=true]');
@@ -160,7 +182,7 @@
     // 마우스로도 눈금을 끌 수 있게 (손가락은 원래 밀린다). 끌다가 놓은 자리의 단추는 안 눌린다
     let 끌기 = null, 움직임 = false;
     dim.addEventListener('pointerdown', (e) => {
-      const r = e.target.closest('.qsd-rail');
+      const r = e.target.closest('[data-rail]');
       움직임 = false;
       끌기 = r && e.pointerType === 'mouse' ? { r: r, x: e.clientX, 왼: r.scrollLeft } : null;
     });
@@ -177,27 +199,30 @@
     dim.addEventListener('click', (e) => {
       if (움직임) { 움직임 = false; return; }
       if (e.target === dim || e.target.closest('.qsd-x')) { 닫기(); return; }
-      if (e.target.closest('.ok')) { const v = 지금(); 닫기(); o.고름(st.폭, v); return; }
-      if (e.target.closest('.off')) { 닫기(); o.고름(st.폭, null); return; }
+      if (e.target.closest('.ok')) { const v = 지금(), 문 = 고른문(); 닫기(); o.고름(st.폭, v, 문); return; }
+      if (e.target.closest('.off')) { const 문 = 고른문(); 닫기(); o.고름(st.폭, null, 문); return; }
       const at = e.target.closest('[data-at]');
       if (at) { if (화면) 화면.시점(at.dataset.at); return; }
       const b = e.target.closest('[data-k]');
       if (!b) return;
       const k = b.dataset.k, v = b.dataset.v, 앞눈금 = {};
-      dim.querySelectorAll('.qsd-rail').forEach((r) => { 앞눈금[r.dataset.rail] = r.scrollLeft; });
-      const 켜기 = k === '뒤집기' || k === '냉장고장' || k === '키큰장';
+      dim.querySelectorAll('[data-rail]').forEach((r) => { 앞눈금[r.dataset.rail] = r.scrollLeft; });
+      const 전 = st[k], 켜기 = k === '뒤집기' || k === '냉장고장' || k === '키큰장';
       st[k] = 켜기 ? v === '1' : ['폭', '거울자리', '문수', '꺾1', '꺾2', '식탁폭'].indexOf(k) >= 0 ? Number(v) : v;
+      if (k === '손잡이' && 전 === v) st.손잡이 = '';   // 고른 손잡이를 한 번 더 누르면 뺀다
+      if (k === '문짝' || k === '손잡이') 문바뀜 = true;
       if (k === '배치') { st.꺾1 = 0; st.꺾2 = 0; st.문수 = 0; }   // 길이에 맞춰 다시 나눈다
       if (k === '폭' || k === '꺾1' || k === '꺾2') st.문수 = 0;   // 폭을 바꾸면 문짝 수는 폭에 맞춰 다시
       그리기();
-      dim.querySelectorAll('.qsd-rail').forEach((r) => { if (앞눈금[r.dataset.rail] == null) 하나가운데(r, false); else r.scrollLeft = 앞눈금[r.dataset.rail]; });
-      if (b.closest('.qsd-rail')) { 눈금가운데(true, k); if (k === '폭') ['꺾1', '꺾2'].forEach((x) => 눈금가운데(false, x)); }
+      dim.querySelectorAll('[data-rail]').forEach((r) => { if (앞눈금[r.dataset.rail] == null) 하나가운데(r, false); else r.scrollLeft = 앞눈금[r.dataset.rail]; });
+      if (b.closest('[data-rail]')) { 눈금가운데(true, k); if (k === '폭') ['꺾1', '꺾2'].forEach((x) => 눈금가운데(false, x)); }
       const 다시 = [...dim.querySelectorAll('[data-k]')].find((x) => x.dataset.k === k && (켜기 && k !== '뒤집기' || x.dataset.v === v));
       if (다시) 다시.focus({ preventScroll: true });
       if (화면) {
         화면.그리기(장());
         if (['배치', '꺾1', '꺾2', '식탁', '식탁폭', '냉장고장', '키큰장', '뒤집기'].indexOf(k) >= 0) 화면.시점('비스듬히');
         if (k === '왼' || k === '오른') 화면.시점(st.왼 !== '없음' && st.오른 !== '없음' ? (k === '왼' ? '왼쪽' : '오른쪽') : '비스듬히');
+        if (k === '문짝' || k === '손잡이') 화면.시점('가까이');
         if (k === '거울칸' || k === '거울자리') 화면.시점('앞');
       }
     });

@@ -129,6 +129,7 @@
     const M = {
       film: 흰, side: 흰,
       dark: std({ color: '#24211e', roughness: 1, envMapIntensity: 0.3 }), groove: std({ color: '#37322c', roughness: 1, envMapIntensity: 0.5 }),
+      shade: std({ color: '#a59d91', roughness: 1, envMapIntensity: 0.3 }),
       line: std({ color: '#4b4a49', roughness: 0.4, metalness: 0.5 }), metal: std({ color: '#b9bbbd', roughness: 0.28, metalness: 1 }),
       glass: std({ color: '#d7e8ee', roughness: 0.12, transparent: true, opacity: 0.42, depthWrite: false }),
       top: std({ map: 무늬('돌', 0.6, 돌), roughness: 0.22 }), tile: std({ map: 무늬('타일', 0.6, 타일), roughness: 0.18 }),
@@ -169,7 +170,7 @@
         sc.add(G);
         // 일자에 이어진 식탁은 뒷판이 왼쪽을 보므로 왼쪽에서, 나머지는 꺾인 쪽 앞면이 보이는 쪽에서 본다
         const 앞쪽 = 물건.팔들[0] || o.모양.식탁 !== '붙은' ? 1 : -1;
-        크기 = { W: b.max.x - b.min.x, D: 물건.d, 앞: b.max.z, H: 물건.h, y0: 물건.y0, 쪽: 뒤집 ? -앞쪽 : 앞쪽, 각: 물건.팔들[1] ? 0.3 : 0.55, 위: 1.5 };
+        크기 = { W: b.max.x - b.min.x, D: 물건.d, 앞: b.max.z, 벽가운데: (뒤집 ? -1 : 1) * 물건.w / 2 + G.position.x, H: 물건.h, y0: 물건.y0, 쪽: 뒤집 ? -앞쪽 : 앞쪽, 각: 물건.팔들[1] ? 0.3 : 0.55, 위: 1.5 };
         sun.position.set(크기.쪽 * 2.2, 3, 크기.앞 + 3.6);
         sun.target.position.set(0, 0.9, 크기.앞 / 2);
         return;
@@ -188,9 +189,16 @@
       크기 = { W: W, D: D, H: 물건.h, y0: 물건.y0 || 0, 쪽: 쪽, 각: 0.86 };
     }
 
-    // 이름: 비스듬히 | 앞 | 옆 | 왼쪽 | 오른쪽. 카메라가 볼 곳과 거리를 돌려준다
+    // 이름: 비스듬히 | 앞 | 옆 | 왼쪽 | 오른쪽 | 가까이(문짝 모양이 보이게 앞면 가운데로 다가간다). 카메라가 볼 곳과 거리를 돌려준다
     function 시점(이름) {
       const b = 크기, a = cam.aspect, tan = Math.tan(cam.fov * Math.PI / 360);
+      if (이름 === '가까이') {
+        const t = new T.Vector3(b.벽가운데 || 0, Math.max(b.y0 + 0.35, Math.min(1.2, (b.y0 + b.H) / 2)), 0), r = 1.75;
+        cam.position.set(t.x + Math.sin(0.4) * r * b.쪽, t.y + 0.25, Math.cos(0.4) * r);
+        cam.lookAt(t);
+        cam.updateMatrixWorld();
+        return { t: t, 거리: r };
+      }
       const 앞 = 이름 === '앞', 옆 = 이름 === '옆', 쪽 = 이름 === '왼쪽' ? -1 : 이름 === '오른쪽' ? 1 : b.쪽;
       const t = new T.Vector3(0, (b.y0 + b.H) / 2, 앞 ? b.앞 || 0 : ((b.앞 || 0) - b.D) / 2), q = 앞 ? 0 : 옆 ? Math.PI * 0.47 : b.각;
       const 놓기 = (r) => {
