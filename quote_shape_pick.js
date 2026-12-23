@@ -3,7 +3,7 @@
    판넬문(사각 몰딩 판넬·6판 판넬)을 고르면 [판넬 그대로] / [MDF로 막고 시공] 을 고른다 - 금액은 같다.
    12/22 가구(문짝 × 손잡이)·샤시도 같은 창으로.
    ShapePick.버튼글(분류, 모양, mdf, 손잡이) = 고르기 버튼 안에 넣을 HTML
-   ShapePick.열기({ 분류, 모양, mdf, 손잡이, 고름: (모양 | '', { mdf, 손잡이 }) => {} }) = 아래에서 올라오는 고르기 창
+   ShapePick.열기({ 분류, 품목명, 모양, mdf, 손잡이, 고름: (모양 | '', { mdf, 손잡이 }) => {} }) = 아래에서 올라오는 고르기 창
    12/23 사장님이 '새 모양 추가'(shape_new.html)로 넣은 모양도 서버 목록(shape-list)에서 받아 같이 보인다 (폰에도 저장해 둠).
    12/23 [목록 정리]: 안 쓰는 모양·손잡이를 숨기고 다시 보이게 한다 (서버에 저장, 이미 낸 견적서 그림은 그대로). */
 (function () {
@@ -129,9 +129,10 @@
   }
 
   // 줄마다 제목 (문: 유리 없는 문 / 작은 유리 / 넓은 유리, 샤시: 일반 / 시스템 / 상가). 묶음 없는 분류는 한 덩어리
-  function 묶음들(분류) {
+  function 묶음들(분류, 품목명, 고른) {
     const out = [];
     Q.모양들(분류).forEach((m) => {
+      if (m.이름 !== 고른 && !Q.품목에맞나(m, 품목명)) return;   // 새 문짝은 넣을 때 고른 품목에만
       const 이름 = m.묶음 || '';
       let g = out.find((x) => x.이름 === 이름);
       if (!g) out.push(g = { 이름: 이름, 모양: [] });
@@ -163,9 +164,9 @@
     dim.innerHTML = '<div class="spk-sheet" role="dialog" aria-label="' + esc(제목) + '">' +
       '<div class="spk-top"><b>' + esc(제목) + '</b>' + (가구 && window.ShapeSet ? '<button type="button" class="spk-set">순서 · 배율</button>' : '') + '<button type="button" class="spk-edit">목록 정리</button><button type="button" class="spk-x" aria-label="닫기">×</button></div><p class="spk-help" hidden></p>' +
       (가구 ? '<div class="spk-group">① 문짝 모양</div>' : '') +
-      묶음들(분류).map((g) => (g.이름 ? '<div class="spk-group">' + esc(g.이름) + '</div>' : '') +
+      묶음들(분류, o.품목명, 모양).map((g) => (g.이름 ? '<div class="spk-group">' + esc(g.이름) + '</div>' : '') +
         '<div class="spk-grid' + (샤시 ? ' two' : '') + '">' + g.모양.map((m) => 칸글(분류, m)).join('') + '</div>').join('') +
-      (가구 ? 새링크('가구', '여기 없는 문짝 새로 넣기 (사진으로)', 분류) : '') +
+      (가구 ? 새링크('가구', '여기 없는 문짝 새로 넣기 (사진으로)', o.품목명 || 분류) : '') +
       (가구 ? '<div class="spk-group">② 손잡이 모양</div><div class="spk-grid">' + Q.손잡이들().map((h) =>
         '<button type="button" class="spk-it spk-h" data-h="' + esc(h.이름) + '">' + Q.손잡이그림(h.이름, 44, 66) +
         '<b>' + esc(h.이름) + '</b><span>' + esc(h.설명) + '</span><small>×' + Q.배율글(h.배율) + '</small><i class="spk-tag"></i></button>').join('') + '</div>' +

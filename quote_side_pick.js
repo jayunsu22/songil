@@ -123,7 +123,7 @@
         '<a href="shape_new.html?kind=' + encodeURIComponent(k === '문짝' ? '가구' : '손잡이') + '&item=' + encodeURIComponent(o.품목명) + '" target="_blank" rel="noopener">＋ 새 ' + (k === '문짝' ? '문짝' : '손잡이') + '<br>사진으로</a></div>';
       const 손 = st.문짝 === '오픈 선반' ? '' : st.손잡이;
       return '<div class="qsd-h">문짝 모양<small>' + esc(st.문짝 + (손 ? ' + ' + 손 : '')) + ' ×' + Q.배율(o.분류, st.문짝, 손) + '</small></div>' +
-        줄('문짝', o.분류, Q.모양들(o.분류), (n) => Q.그림(o.분류, n, { w: 44, h: 66 })) +
+        줄('문짝', o.분류, Q.모양들(o.분류).filter((m) => m.이름 === st.문짝 || Q.품목에맞나(m, o.품목명)), (n) => Q.그림(o.분류, n, { w: 44, h: 66 })) +
         (st.문짝 === '오픈 선반' ? '' : '<div class="qsd-h">손잡이</div>' + 줄('손잡이', '손잡이', Q.손잡이들(), (n) => Q.손잡이그림(n, 44, 66)));
     }
     // 싱크대: 배치 → 길이 → 식탁 → 큰 장. 길이를 나눠도 앞면 길이(금액)는 그대로다

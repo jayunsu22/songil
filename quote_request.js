@@ -758,6 +758,7 @@ function 요청줄카드(줄) {
       if (분 !== '기타') {
         요청줄들().forEach((x) => {
           if (x === 줄 || x.직접 || x.모양 || QuoteShapes.분류(x.품목명) !== 분) return;
+          if (!QuoteShapes.모양들(분, x.품목명).some((m) => m.이름 === ms.value)) return;   // 그 품목에 안 쓰는 새 문짝
           x.모양 = ms.value; x.난이도 = 배율; if (줄.손잡이) x.손잡이 = 줄.손잡이; n++;
         });
       }
@@ -774,7 +775,7 @@ function 요청줄카드(줄) {
       pb.type = 'button';
       pb.className = 'spk-btn' + (줄.모양 ? '' : ' empty');
       pb.innerHTML = ShapePick.버튼글(분, 줄.모양, 줄.MDF, 줄.손잡이);
-      pb.addEventListener('click', () => ShapePick.열기({ 분류: 분, 모양: 줄.모양, mdf: 줄.MDF, 손잡이: 줄.손잡이, 고름: (m, x) => {
+      pb.addEventListener('click', () => ShapePick.열기({ 분류: 분, 품목명: 줄.품목명, 모양: 줄.모양, mdf: 줄.MDF, 손잡이: 줄.손잡이, 고름: (m, x) => {
         const mdf = x.mdf;
         줄.MDF = mdf || undefined;
         줄.손잡이 = x.손잡이 || undefined;

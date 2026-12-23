@@ -678,7 +678,7 @@ function buildItem(item, 구역) {
     모양그림.addEventListener('click', () => {
       const s = state.선택[item.체크_ID];
       if (!s) return;
-      ShapePick.열기({ 분류: 모양분류, 모양: s.모양, mdf: s.MDF, 손잡이: s.손잡이, 고름: (m, x) => {
+      ShapePick.열기({ 분류: 모양분류, 품목명: item.표시_품목명, 모양: s.모양, mdf: s.MDF, 손잡이: s.손잡이, 고름: (m, x) => {
         if (x.mdf) s.MDF = true; else delete s.MDF;
         if (x.손잡이) s.손잡이 = x.손잡이; else delete s.손잡이;
         모양칸.value = m;
@@ -1345,7 +1345,7 @@ function 모양줄(item, s) {
   // 가구는 손잡이 배율까지 곱한 배율로 싣는다 (견적서 모양 탭은 문짝만 바꾸고 손잡이는 그대로)
   const 손 = QuoteShapes.손잡이있음(분) && s.손잡이 ? s.손잡이 : '';
   return Object.assign({ 모양: QuoteShapes.지금이름(분, s.모양), 모양분류: 분,
-    모양들: QuoteShapes.견적모양들(분, s.모양, 손) },
+    모양들: QuoteShapes.견적모양들(분, s.모양, 손, item.표시_품목명) },
     손 ? { 손잡이: 손 } : {},
     s.MDF && QuoteShapes.MDF가능(분, QuoteShapes.지금이름(분, s.모양)) ? { MDF: true } : {});
 }
@@ -1355,7 +1355,7 @@ function 직접모양줄(c) {
   if (!c || !c.모양 || !c.모양분류) return {};
   const 손 = QuoteShapes.손잡이있음(c.모양분류) && c.손잡이 ? c.손잡이 : '';
   return Object.assign({ 모양: c.모양, 모양분류: c.모양분류,
-    모양들: QuoteShapes.견적모양들(c.모양분류, c.모양, 손) },
+    모양들: QuoteShapes.견적모양들(c.모양분류, c.모양, 손, c.품목명) },
     손 ? { 손잡이: 손 } : {}, c.MDF ? { MDF: true } : {});
 }
 
