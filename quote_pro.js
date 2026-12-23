@@ -688,12 +688,14 @@ function buildItem(item, 구역) {
     body.insertBefore(모양그림, 모양칸);
   }
   // 🧊 옆면 (12/23 사장님): 앞면 폭(m)으로 재는 붙박이장류는 보이는 옆면을 고르면 그 넓이만큼 금액을 더한다
+  // 길이·모양·난이도도 그 창에서 고르므로 품목 칸에서는 숨기고 요약 버튼 하나만 둔다 (12/23 사장님, quote_style.css .by3d)
   let 옆면버튼 = null;
   if (window.QuoteSidePick && QuoteSide.가능(item.표시_품목명, item.단위)) {
     옆면버튼 = document.createElement('button');
     옆면버튼.type = 'button';
     옆면버튼.className = 'qsd-btn';
     옆면버튼.addEventListener('click', () => 옆면고르기(item, 구역, row, 평형별));
+    body.classList.add('by3d');
     body.appendChild(옆면버튼);
   }
   // 🧊 문은 고른 모양을 3D 로 돌려 본다 (12/23 사장님)
@@ -725,8 +727,9 @@ function buildItem(item, 구역) {
   // 사진은 구역 📷 → 태그 화면을 거쳐도 붙일 수 있지만, 품목을 다시 찾아야 한다.
   // 여기서 열면 사진 한 장 고르는 것으로 이 품목의 네모 표시까지 바로 간다.
   const 범위칸 = 범위칸만들기(item);
-  body.appendChild(범위칸);
-  body.appendChild(사진버튼만들기(구역, item.체크_ID, item.표시_품목명));
+  const 몸통사진 = 사진버튼만들기(구역, item.체크_ID, item.표시_품목명);
+  if (옆면버튼) body.append(몸통사진, 범위칸);   // 설명·사진을 한 줄에
+  else body.append(범위칸, 몸통사진);
 
   // 체크 안 한 품목에도 사진을 붙일 수 있어야 한다. 현장에서 견적에 안 넣은 것도
   // 일단 찍어두면, 나중에 "그것도 넣어주세요" 할 때 사진 보고 바로 넣는다.
@@ -902,6 +905,8 @@ function 옆면고르기(item, 구역, row, 평형별) {
       return { 앞면: 합 - (몫 ? 몫.금액 : 0), 옆면: 몫 ? 몫.금액 : 0 };
     },
     고름: (폭, 옆면, 문) => {
+      // 창에 보이던 민자 그대로 [이대로 넣기] 하면 민자를 고른 것 (손으로 고친 난이도·고정 금액이 있으면 안 건드린다)
+      if (!문 && !s.모양 && !s.고정 && (s.난이도 || 1) === 1) 문 = { 모양: '민자', 손잡이: '' };
       if (!문 && 폭 === s.수량 && !옆면 && !s.옆면) return;   // 바뀐 게 없으면 고정 금액을 풀지 않는다
       delete s.고정;
       s.수량 = 폭;
@@ -1572,8 +1577,9 @@ function refresh() {
       : '';
     // 🧊 고른 옆면과 더해지는 금액 (금액을 직접 고친 줄은 옆면 금액이 따로 없다)
     if (row.side && 줄맵[id]) {
-      row.side.innerHTML = QuoteSidePick.버튼글(줄맵[id].옆면, 줄맵[id].옆면금액, QuoteSide.종류(row.item.표시_품목명, row.item.단위));
-      row.side.classList.toggle('on', !!줄맵[id].옆면);
+      const s = state.선택[id];
+      row.side.innerHTML = QuoteSidePick.버튼글({ 폭: s.수량, 분류: QuoteShapes.분류(row.item.표시_품목명), 모양: s.모양, 손잡이: s.손잡이, 난이도: s.난이도,
+        옆면: 줄맵[id].옆면, 더한금액: 줄맵[id].옆면금액, 종류: QuoteSide.종류(row.item.표시_품목명, row.item.단위) });
     }
   });
 

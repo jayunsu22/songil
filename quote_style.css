@@ -154,6 +154,8 @@ header {
 /* display:flex 는 UA 스타일의 [hidden]{display:none} 을 덮어쓴다.
    이게 없으면 체크 안 한 품목에도 수량/난이도 컨트롤이 그대로 보인다. */
 .item-body[hidden] { display: none; }
+/* 3D 창에서 길이·모양·난이도를 고르는 품목(붙박이장·싱크대류)은 겹치는 칸을 숨긴다 */
+.item-body.by3d > .qty, .item-body.by3d > .fixed-qty, .item-body.by3d > .diff, .item-body.by3d > .spk-btn { display: none; }
 .qty { display: flex; align-items: center; gap: 6px; }
 .qty button {
   width: var(--tap); height: var(--tap);
