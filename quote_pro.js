@@ -695,8 +695,7 @@ function buildItem(item, 구역) {
     옆면버튼.type = 'button';
     옆면버튼.className = 'qsd-btn';
     옆면버튼.addEventListener('click', () => 옆면고르기(item, 구역, row, 평형별));
-    body.classList.add('by3d');
-    body.appendChild(옆면버튼);
+    box.classList.add('by3d');
   }
   // 🧊 문은 고른 모양을 3D 로 돌려 본다 (12/23 사장님)
   let 문3D = null;
@@ -728,7 +727,19 @@ function buildItem(item, 구역) {
   // 여기서 열면 사진 한 장 고르는 것으로 이 품목의 네모 표시까지 바로 간다.
   const 범위칸 = 범위칸만들기(item);
   const 몸통사진 = 사진버튼만들기(구역, item.체크_ID, item.표시_품목명);
-  if (옆면버튼) body.append(몸통사진, 범위칸);   // 설명·사진을 한 줄에
+  if (옆면버튼) {   // 흰 판 하나에: 작은 3D + 요약 / 어디까지 / 설명 · 사진 · 안 하는 것 (12/23 사장님이 고른 '가' 디자인)
+    const 판 = document.createElement('div'), 도구 = document.createElement('div'), 안함 = document.createElement('button');
+    판.className = 'i-sheet';
+    도구.className = 'i-tools';
+    안함.type = 'button';
+    안함.className = 'i-not';
+    안함.textContent = '안 하는 것';
+    안함.addEventListener('click', () => { const b = 범위칸.querySelector('.sc-more') || 범위칸.querySelector('.sc-etc'); if (b.className === 'sc-more') b.click(); else b.focus(); });
+    범위칸.classList.add('flat');
+    도구.append(설명버튼, 몸통사진, 안함);
+    판.append(옆면버튼, 범위칸, 도구);
+    body.appendChild(판);
+  }
   else body.append(범위칸, 몸통사진);
 
   // 체크 안 한 품목에도 사진을 붙일 수 있어야 한다. 현장에서 견적에 안 넣은 것도
@@ -1306,15 +1317,15 @@ function 범위칸만들기(item) {
 }
 
 function 범위칸그리기(el, item, s) {
-  const 부위들 = QuoteScope.부위들(item.표시_품목명);
+  const 부위들 = QuoteScope.부위들(item.표시_품목명), 납작 = el.classList.contains('flat');
   const r = (s && s.범위) || {};
   const 부위 = r.부위 || {};
   const H = [];
   if (부위들.length) {
-    H.push('<div class="sc-row"><span class="sc-lb">어디까지?</span>' + 부위들.map((p) => {
+    H.push('<div class="sc-row"><span class="sc-lb">' + (납작 ? '어디까지 시공하나요?' : '어디까지?') + '</span>' + 부위들.map((p) => {
       const v = 부위[p] || '';
       return '<button type="button" class="sc-part' + (v === '함' ? ' yes' : v === '안함' ? ' no' : '') + '" data-part="' + esc(p) + '">' +
-        (v === '함' ? '✅ ' : v === '안함' ? '❌ ' : '') + esc(p) + '</button>';
+        (v === '함' ? (납작 ? '✓ ' : '✅ ') : v === '안함' ? (납작 ? '✕ ' : '❌ ') : '') + esc(p) + '</button>';
     }).join('') + '</div>');
   }
   if (QuoteScope.실리콘필요(item.표시_품목명)) {
@@ -1578,7 +1589,7 @@ function refresh() {
     // 🧊 고른 옆면과 더해지는 금액 (금액을 직접 고친 줄은 옆면 금액이 따로 없다)
     if (row.side && 줄맵[id]) {
       const s = state.선택[id];
-      row.side.innerHTML = QuoteSidePick.버튼글({ 폭: s.수량, 분류: QuoteShapes.분류(row.item.표시_품목명), 모양: s.모양, 손잡이: s.손잡이, 난이도: s.난이도,
+      QuoteSidePick.버튼그리기(row.side, { 폭: s.수량, 분류: QuoteShapes.분류(row.item.표시_품목명), 모양: s.모양, 손잡이: s.손잡이, 난이도: s.난이도,
         옆면: 줄맵[id].옆면, 더한금액: 줄맵[id].옆면금액, 종류: QuoteSide.종류(row.item.표시_품목명, row.item.단위) });
     }
   });

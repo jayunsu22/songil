@@ -154,8 +154,36 @@ header {
 /* display:flex 는 UA 스타일의 [hidden]{display:none} 을 덮어쓴다.
    이게 없으면 체크 안 한 품목에도 수량/난이도 컨트롤이 그대로 보인다. */
 .item-body[hidden] { display: none; }
-/* 3D 창에서 길이·모양·난이도를 고르는 품목(붙박이장·싱크대류)은 겹치는 칸을 숨긴다 */
-.item-body.by3d > .qty, .item-body.by3d > .fixed-qty, .item-body.by3d > .diff, .item-body.by3d > .spk-btn { display: none; }
+/* 3D 창에서 길이·모양·난이도를 고르는 품목(붙박이장·싱크대류, 12/23): 겹치는 칸은 숨기고, 흰 판 하나에 모은다 */
+.by3d .qty, .by3d .fixed-qty, .by3d .diff, .by3d .spk-btn { display: none; }
+.by3d > .item-body { padding: 2px 14px 14px; }
+.by3d.on .i-name { font-size: 17px; font-weight: 700; }
+.by3d.on .i-amt { font-size: 18px; font-weight: 800; }
+.i-sheet { flex: 1 1 100%; min-width: 0; background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 1px 3px rgba(30, 50, 100, .1); }
+.i-sheet > * + * { border-top: 1px solid var(--line); }
+.scope.flat { margin: 0; padding: 10px 12px; border-width: 1px 0 0; border-style: solid; border-color: var(--line); border-radius: 0; }
+.scope.flat .sc-lb { flex: 1 0 100%; margin: 0 0 2px; font-weight: 400; color: var(--muted); }
+.scope.flat .sc-part { flex: 1 1 auto; min-height: 44px; padding: 0 6px; border-width: 1px; border-color: #cfd5de; border-radius: 10px; font-size: 14.5px; font-weight: 700; white-space: nowrap; }
+.scope.flat .sc-part.yes { border-color: #16a34a; }
+.scope.flat .sc-part.no { border-color: #dc2626; text-decoration-thickness: 1px; }
+.scope.flat .sc-more { display: none; }
+.i-tools { display: flex; }
+.item-body .i-tools > button {
+  flex: 1 1 0; min-width: 0; height: 48px; padding: 0 4px; border: 0; border-radius: 0; background: none;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font: inherit; font-size: 14.5px; font-weight: 700; color: #374151; white-space: nowrap;
+}
+.item-body .i-tools > button[hidden] { display: none; }
+.item-body .i-tools > button + button { border-left: 1px solid var(--line); }
+.i-tools > button::before { content: ''; flex: none; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+.i-tools > .desc-btn { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 4h14v16H5zM8.5 9h7M8.5 13h7M8.5 17h4'/%3E%3C/svg%3E"); }
+.i-tools > .photo-btn { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h3.5L9 5.5h6L16.5 8H20v11H4z'/%3E%3Ccircle cx='12' cy='13' r='3.2'/%3E%3C/svg%3E"); }
+.i-tools > .i-not { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cpath d='M6.5 6.5l11 11'/%3E%3C/svg%3E"); }
+.i-tools > .photo-btn:has(.pb-thumb)::before { display: none; }
+.item-body .i-tools > .desc-btn.on { background: #fdf6ea; color: #7c5620; }
+.item-body .i-tools > .photo-btn.on { background: #edf9f1; color: #1f6b41; }
+.i-tools > button:active { background: #f3f6fd; }
+.i-tools > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .qty { display: flex; align-items: center; gap: 6px; }
 .qty button {
   width: var(--tap); height: var(--tap);

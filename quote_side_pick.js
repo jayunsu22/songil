@@ -1,6 +1,6 @@
 /* 🧊 붙박이장 옆면 고르기 창 (2026-12-23 사장님). 방문견적(quote_pro.js)에서 앞면 폭으로 재는 장에만 나온다.
    위에 3D 그림(아래로 내리면 같이 올라간다, 12/23 사장님), 아래에서 앞면 폭(1~5m, 옆으로 미는 눈금)·보이는 옆면·거울 칸·문짝 수를 고른다. 금액 규칙은 quote_side.js.
-   QuoteSidePick.버튼글({ 폭, 분류, 모양, 손잡이, 난이도, 옆면, 더한금액, 종류 }) = 품목 칸의 요약 버튼 안 글
+   QuoteSidePick.버튼그리기(버튼, { 품목명, 폭, 분류, 모양, 손잡이, 난이도, 옆면, 더한금액, 종류 }) = 품목 칸의 작은 3D 그림 + 요약 버튼
      (12/23 사장님: 길이·모양·난이도 칸이 이 창과 겹쳐서 품목 칸에는 이 버튼 하나만 둔다)
    문짝 모양 × 손잡이도 이 창에서 고른다 (12/23 사장님) - 모양·배율은 quote_shapes.js 한 곳, '모양 고르기' 와 같은 값.
    QuoteSidePick.열기({ 품목명, 종류, 폭, 최대폭, 폭고정, 분류, 모양, 손잡이, 옆면,
@@ -12,12 +12,15 @@
   const won = (n) => Math.round(n).toLocaleString('ko-KR') + '원';
 
   const css = `
-.qsd-btn{flex:1 1 100%;display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 12px;border:1px solid #1e40af;border-radius:12px;background:#fff;font:inherit;color:#1c1e21;cursor:pointer;text-align:left;word-break:keep-all}
-.qsd-btn svg{flex:none}
-.qsd-btn>span{flex:1;min-width:0;display:grid;gap:2px;font-size:13px;color:#4b5563;line-height:1.4}
-.qsd-btn b{font-size:15px;color:#1c1e21}
-.qsd-btn small{font-size:13px;color:#1e40af;font-weight:700;white-space:nowrap}
-.qsd-btn em{flex:none;font-style:normal;font-size:14px;font-weight:700;color:#1e40af}
+.qsd-btn{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px 10px 10px;border:0;background:none;font:inherit;color:#1c1e21;cursor:pointer;text-align:left;word-break:keep-all}
+.qsd-btn:active{background:#f3f6fd}
+.qsd-btn:focus-visible{outline:2px solid #2563eb;outline-offset:-2px;border-radius:14px}
+.qsd-pic{flex:none;display:grid;place-items:center;width:104px;height:104px;border-radius:10px;background:#e6e0d6;overflow:hidden}
+.qsd-pic img{display:block;width:100%;height:100%;object-fit:cover}
+.qsd-txt{flex:1;min-width:0;display:grid;font-size:14px;color:#4b5563;line-height:1.45}
+.qsd-txt b{font-size:17px;color:#1c1e21}
+.qsd-txt small{font-size:inherit;color:#2563eb;font-weight:700;white-space:nowrap}
+.qsd-txt em{font-style:normal;font-weight:700;color:#2563eb;margin-top:2px}
 .qsd-dim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:2147483600;display:flex;align-items:flex-end;justify-content:center}
 .qsd-sheet{background:#f6f7f9;color:#1c1e21;width:100%;max-width:560px;height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;word-break:keep-all}
 .qsd-sheet button{font:inherit;color:inherit;cursor:pointer}
@@ -75,17 +78,51 @@
     document.head.appendChild(st);
   }
 
-  function 버튼글(o) {
-    스타일();
-    const 이름 = o.모양 ? Q.지금이름(o.분류, o.모양) : '', 배율 = 이름 ? Q.배율(o.분류, 이름, o.손잡이) : 1;
+  function 버튼글(o, 이름) {
+    const 배율 = 이름 ? Q.배율(o.분류, 이름, o.손잡이) : 1;
     const 줄 = ['<b>' + o.폭 + 'm' + (이름 ? ' · ' + esc(이름) : '') + (배율 !== 1 ? ' <small>×' + Q.배율글(배율) + '</small>' : '') + '</b>'];
     if (이름 && o.손잡이) 줄.push(esc(o.손잡이));
     if ((o.난이도 || 1) !== 배율) 줄.push('난이도 ' + o.난이도 + '로 고쳐 둠');
-    const 글 = S.글들(o.옆면).map(esc), 더 = o.더한금액 ? '<small>+' + won(o.더한금액) + '</small>' : '';
+    // 좁은 칸이라 앞말은 줄인다
+    const 글 = S.글들(o.옆면).map((t) => esc(t.replace(/^(싱크대 모양|함께 있는 장): /, '').replace('옆면: ', '옆면 ').replace(/ \+ /g, '+')));
+    const 더 = o.더한금액 ? '<small>+' + won(o.더한금액) + '</small>' : '';
     if (글.length === 1) 줄.push(글[0] + ' ' + 더);
     else if (글.length) 줄.push.apply(줄, 글.concat(더 ? '더한 금액 ' + 더 : []));   // 여러 줄이면 어느 한 줄의 금액처럼 안 보이게
-    if (줄.length === 1 && !이름) 줄.push('길이 · 문짝 모양 · ' + (o.종류 === '장' ? '옆면' : o.종류 === '상부장' ? '옆판' : '아일랜드') + ' 고르기');
-    return (이름 ? Q.그림(o.분류, 이름, { w: 26, h: 42, 손잡이: o.손잡이 }) : '🧊') + '<span>' + 줄.map((t) => '<span>' + t + '</span>').join('') + '</span><em>' + (이름 || o.옆면 ? '바꾸기' : '고르기') + ' ›</em>';
+    if (줄.length === 1 && !이름) 줄.push('길이 · 문짝 모양 · ' + (o.종류 === '장' ? '옆면' : o.종류 === '상부장' ? '옆판' : '아일랜드'));
+    return 줄.map((t) => '<span>' + t + '</span>').join('') + '<em>' + (이름 || o.옆면 ? '바꾸기' : '고르기') + '</em>';
+  }
+
+  // 품목 칸의 작은 3D 그림: 화면에 보일 때만 찍고, 같은 장은 한 번만. 못 찍는 기기는 납작한 그림 그대로
+  const 찍음 = new Map();
+  const 보임 = window.IntersectionObserver ? new IntersectionObserver((es) => es.forEach((e) => { e.target._보임 = e.isIntersecting; if (e.isIntersecting) 찍기(e.target); }), { rootMargin: '200px' }) : null;
+  function 찍기(b) {
+    const 키 = b._키;
+    if (!window.QuoteSide3D || b._찍은키 === 키) return;
+    b._찍은키 = 키;
+    if (!찍음.has(키)) 찍음.set(키, window.QuoteSide3D.사진(JSON.parse(키), 104, 104));
+    찍음.get(키).then((src) => {
+      if (b._키 !== 키) return;   // 그새 다른 모양을 골랐다
+      const img = new Image();
+      img.alt = '';
+      img.src = src;
+      b.firstChild.replaceChildren(img);
+    }).catch(() => { 찍음.delete(키); if (b._키 === 키) b._찍은키 = ''; });
+  }
+  function 버튼그리기(b, o) {
+    스타일();
+    const 이름 = o.모양 ? Q.지금이름(o.분류, o.모양) : '';
+    if (!b.firstChild) {
+      b.innerHTML = '<span class="qsd-pic"></span><span class="qsd-txt"></span>';
+      if (보임) 보임.observe(b);
+    }
+    b.lastChild.innerHTML = 버튼글(o, 이름);
+    const 키 = JSON.stringify({ 종류: o.종류, 폭: o.폭, 문짝: 이름 || '민자', 손잡이: o.손잡이 || '', 문짝설계: Q.새모양설계(o.분류, 이름 || '민자'),
+      손잡이설계: o.손잡이 ? Q.손잡이설계(o.손잡이) : null, 옆면: o.옆면 || { 문수: S.기본문수(o.폭, o.종류) } });
+    if (b._키 === 키) return;
+    b._키 = 키;
+    // 3D 그림이 이미 있으면 새 그림이 올 때까지 그대로 둔다 (깜빡이지 않게)
+    if (!b.firstChild.querySelector('img')) b.firstChild.innerHTML = Q.그림(o.분류, 이름 || '민자', { w: 44, h: 72, 손잡이: o.손잡이 });
+    if (b._보임) 찍기(b);
   }
 
   function 열기(o) {
@@ -268,5 +305,5 @@
     });
   }
 
-  window.QuoteSidePick = { 버튼글: 버튼글, 열기: 열기 };
+  window.QuoteSidePick = { 버튼그리기: 버튼그리기, 열기: 열기 };
 })();
