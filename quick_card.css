@@ -41,16 +41,14 @@
 .qk-sum b { margin-left: auto; font-size: 24px; white-space: nowrap; }
 .qk-sum small { font-size: 11.5px; color: #cbbfb3; white-space: nowrap; }
 .qk-consult-wrap { margin: 10px 14px 4px; }
-.qk-consult { width: 100%; padding: 14px; border: 0; border-radius: 14px; background: #3b82f6; color: #fff; font-size: 16px; font-weight: 900; cursor: pointer; font-family: inherit; }
-.qk-consult:disabled { background: #cbd5e1; }
 .qk-form { padding: 14px; border: 1.5px solid #e4d8c8; border-radius: 16px; background: #fffdf9; }
 .qk-form-t { font-weight: 900; font-size: 16px; margin-bottom: 8px; }
 .qk-form-list { font-size: 13.5px; line-height: 1.7; color: #4b3b2f; margin-bottom: 10px; }
 .qk-phone { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1.5px solid #e4d8c8; border-radius: 12px; font-size: 16px; margin-bottom: 10px; font-family: inherit; }
 .qk-form-bt { display: flex; gap: 8px; }
 .qk-form-bt button { flex: 1; padding: 12px; border-radius: 12px; font-weight: 800; font-size: 15px; cursor: pointer; font-family: inherit; }
-.qk-cancel { border: 1.5px solid #e4d8c8; background: #fff; color: #6b5b4b; }
 .qk-send { border: 0; background: #3b82f6; color: #fff; }
+.qk-send:disabled { background: #cbd5e1; }
 .qk-done { text-align: center; padding: 14px; border-radius: 14px; background: #ecfdf5; color: #059669; font-weight: 800; }
 .qk-notice { margin: 12px 16px 0; font-size: 12.5px; color: #6b5b4b; line-height: 1.6; }
 .qk-notice b { color: #c0392b; }

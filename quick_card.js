@@ -258,11 +258,13 @@
   /* ---------- 화면 (브라우저) ----------
      opts: { cart, partner: { manager, phone, notice }, onChange(cart), onConsult(cart, done(ok)), onAddMore() } */
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  let 적던번호 = '';   // 채팅으로 품목을 더해 카드가 새로 그려져도 적던 연락처를 남긴다 (화면이 켜져 있는 동안만)
   function view(opts) {
     const o = opts || {};
     let cart = 카트읽기(o.cart);
     const 새로 = Array.isArray(o.hot) ? o.hot : [];   // 방금 들어오거나 바뀐 줄 — 잠깐 빛나게
     let 표 = null;                 // 단가표 { 시공_품목명: 줄 } — 종류 탭·추가 견적에 쓴다
+    let 상담 = '';                 // '' | '보내는중' | '접수됨'
     const 추가 = { 열림: false, 품목: null, 고른: {}, 오류: '' };
     const box = document.createElement('div');
     box.className = 'qk-card';
@@ -275,7 +277,7 @@
       paint();
     }).catch(() => { 표 = null; });
     const 삼디 = () => (typeof QuickCard3D !== 'undefined' ? QuickCard3D : null);
-    const 바뀜 = () => { 새로.length = 0; if (o.onChange) o.onChange(cart); paint(); };
+    const 바뀜 = () => { if (상담 === '접수됨') 상담 = ''; 새로.length = 0; if (o.onChange) o.onChange(cart); paint(); };
     function paint() {
       const total = 합계(cart);
       const H = [];
@@ -320,10 +322,13 @@
         H.push('</div>');
       });
       H.push('<div class="qk-sum"><span>합계</span><b>' + 원(total) + '</b><small>부가세 별도</small></div>');
-      H.push('<div class="qk-consult-wrap"><button type="button" class="qk-consult" data-act="consult"' + (total > 0 ? '' : ' disabled') + '>☎ 이대로 상담신청</button></div>');
+      H.push('<div class="qk-consult-wrap">' + 상담HTML(total) + '</div>');
       if (o.partner && o.partner.notice) H.push('<div class="qk-notice"><b>📌 알립니다!</b><br>' + esc(o.partner.notice).replace(/\n/g, '<br>') + '</div>');
       if (o.partner && o.partner.phone) H.push('<a class="qk-tel" href="tel:' + esc(o.partner.phone) + '">📞 ' + esc(o.partner.phone) + (o.partner.manager ? ' <small>' + esc(o.partner.manager) + '</small>' : '') + '</a>');
+      const 전칸 = box.querySelector('.qk-phone'), 적는중 = !!전칸 && document.activeElement === 전칸, 커서 = 전칸 ? 전칸.selectionStart : 0;
       box.innerHTML = H.join('');
+      const 새칸 = 적는중 && box.querySelector('.qk-phone');
+      if (새칸) { 새칸.focus({ preventScroll: true }); 새칸.setSelectionRange(커서, 커서); }   // 번호를 적는 중에 다시 그려진 때만
       if (삼디()) 삼디().채우기(box, cart.items);
     }
     box.addEventListener('click', (e) => {
@@ -333,7 +338,7 @@
       if (act === 'more') { 추가열기(); return; }
       if (act === 'chat') { 추가.열림 = false; paint(); if (o.onAddMore) o.onAddMore(); return; }
       if (act.indexOf('ad-') === 0) { 추가누름(act, b); return; }
-      if (act === 'consult') { openConsult(); return; }
+      if (act === 'send') { 상담보내기(); return; }
       if (act === 'copy-id') { 번호복사(b); return; }
       const row = b.closest('.qk-it');
       const it = row && cart.items.find((x) => x.id === row.dataset.id);
@@ -438,33 +443,33 @@
       }
     }
 
-    // 상담신청: 고른 품목 요약 + 연락처 → onConsult
-    function openConsult() {
-      const wrap = box.querySelector('.qk-consult-wrap');
-      if (!wrap || wrap.querySelector('.qk-form')) return;
-      const lines = 고른글(cart).split('\n');
-      wrap.innerHTML = '<div class="qk-form"><div class="qk-form-t">☎ 이대로 상담신청</div>' +
-        '<div class="qk-form-list">' + lines.map((l) => '<div>' + esc(l.replace(/^- /, '')) + '</div>').join('') + '</div>' +
-        '<input type="tel" class="qk-phone" inputmode="numeric" placeholder="연락처 010-0000-0000" autocomplete="tel">' +
-        '<div class="qk-form-bt"><button type="button" class="qk-cancel">취소</button><button type="button" class="qk-send">신청하기</button></div></div>';
-      const input = wrap.querySelector('.qk-phone');
-      input.focus();
-      input.addEventListener('input', () => {
-        const d = input.value.replace(/[^0-9]/g, '').slice(0, 11);
-        input.value = d.length > 7 ? d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7) : d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d;
+    // 상담신청 칸은 처음부터 펼쳐 둔다 (12/24 사장님): 고른 품목 요약 + 연락처 → onConsult. 다시 그려도 적던 번호는 남는다
+    function 상담HTML(total) {
+      if (상담 === '접수됨') return '<div class="qk-done">✅ 상담 신청이 접수됐어요! 곧 연락드릴게요.</div>';
+      const 보냄 = 상담 === '보내는중';
+      return '<div class="qk-form"><div class="qk-form-t">☎ 이대로 상담신청</div>' +
+        '<div class="qk-form-list">' + 고른글(cart).split('\n').map((l) => '<div>' + esc(l.replace(/^- /, '')) + '</div>').join('') + '</div>' +
+        '<input type="tel" class="qk-phone" inputmode="numeric" placeholder="연락처 010-0000-0000" aria-label="연락처" autocomplete="tel" value="' + esc(적던번호) + '">' +
+        '<div class="qk-form-bt"><button type="button" class="qk-send" data-act="send"' + (보냄 || total <= 0 ? ' disabled' : '') + '>' + (보냄 ? '접수 중…' : '신청하기') + '</button></div></div>';
+    }
+    box.addEventListener('input', (e) => {
+      if (!e.target.classList.contains('qk-phone')) return;
+      const d = e.target.value.replace(/[^0-9]/g, '').slice(0, 11);
+      적던번호 = e.target.value = d.length > 7 ? d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7) : d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d;
+    });
+    function 상담보내기() {
+      const input = box.querySelector('.qk-phone');
+      const n = input.value.replace(/[^0-9]/g, '').length;
+      if (n < 9 || n > 11) { alert('올바른 연락처를 입력해 주세요. (예: 010-1234-5678)'); input.focus(); return; }
+      if (!o.onConsult) return;
+      상담 = '보내는중';
+      input.blur();
+      paint();
+      o.onConsult(cart, input.value.trim(), (ok) => {
+        상담 = ok ? '접수됨' : '';
+        paint();
+        if (!ok) alert('신청 중 오류가 발생했어요. 다시 시도해 주세요.');
       });
-      wrap.querySelector('.qk-cancel').onclick = () => paint();
-      wrap.querySelector('.qk-send').onclick = () => {
-        const digits = input.value.replace(/[^0-9]/g, '');
-        if (digits.length < 9 || digits.length > 11) { alert('올바른 연락처를 입력해 주세요. (예: 010-1234-5678)'); input.focus(); return; }
-        const send = wrap.querySelector('.qk-send');
-        send.disabled = true; send.textContent = '접수 중…';
-        if (!o.onConsult) return;
-        o.onConsult(cart, input.value.trim(), (ok) => {
-          if (ok) wrap.innerHTML = '<div class="qk-done">✅ 상담 신청이 접수됐어요! 곧 연락드릴게요.</div>';
-          else { send.disabled = false; send.textContent = '신청하기'; alert('신청 중 오류가 발생했어요. 다시 시도해 주세요.'); }
-        });
-      };
     }
     paint();
     box.repaint = paint;

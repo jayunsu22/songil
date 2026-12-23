@@ -245,7 +245,7 @@ const CONFIG = {
         /* [2026-10-26] 아래 고정 합계 막대 (방문견적처럼). 채팅칸 바로 위에 붙어서, 빼고 더할 때마다 합계가 바로 바뀐다.
            - 카드 안의 합계 줄이 화면에 보일 때는 겹치니 숨긴다 (IntersectionObserver)
            - 채팅칸을 눌러 자판이 올라오면 화면이 좁아지니 숨긴다
-           - [＋ 추가] 는 카드의 추가 견적 받기를, [☎ 상담] 은 카드의 상담신청을 연다 */
+           - [＋ 추가] 는 카드의 추가 견적 받기를, [☎ 상담] 은 카드의 연락처 칸으로 간다 */
         let qkBarObserver = null, qkSumVisible = false, qkTyping = false;
         function quickTotalBar() {
             let bar = document.getElementById('qkTotalBar');
@@ -262,7 +262,7 @@ const CONFIG = {
                 const act = (e.target.closest('[data-bar]') || {}).dataset;
                 const go = (el) => el && el.scrollIntoView({ block: 'center', behavior: 'smooth' });
                 if (act && act.bar === 'add') { const b = card.querySelector('[data-act="more"]'); if (b) b.click(); go(card.querySelector('.qk-wiz') || card); return; }
-                if (act && act.bar === 'consult') { const b = card.querySelector('.qk-consult'); if (b && !b.disabled) { b.click(); setTimeout(() => go(card.querySelector('.qk-consult-wrap')), 60); } return; }
+                if (act && act.bar === 'consult') { const p = card.querySelector('.qk-phone'); if (p) p.focus({ preventScroll: true }); setTimeout(() => go(card.querySelector('.qk-consult-wrap')), 60); return; }
                 go(card.querySelector('.qk-sum'));
             });
             if (userInput) {
