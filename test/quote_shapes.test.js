@@ -24,10 +24,11 @@ test('가구·싱크대·화장대·샤시 분류', () => {
   ['싱크대', '싱크대 상부장', '싱크대 하부장'].forEach((n) => assert.strictEqual(S.분류(n), '싱크대', n));
   assert.strictEqual(S.분류('화장대'), '화장대');
   ['샤시1 (샤시(단창))', '시스템샤시', '상가샤시(한쪽시공)', '샤시(2중창)'].forEach((n) => assert.strictEqual(S.분류(n), '샤시', n));
-  assert.strictEqual(S.기본배율('싱크대', '손잡이홈'), 1.2);
-  assert.strictEqual(S.기본배율('샤시', '격자창'), 1.5);
+  assert.strictEqual(S.기본배율('싱크대', '테두리 음각'), 1.3);
+  assert.strictEqual(S.기본배율('싱크대', '판넬'), 1.3);   // 옛 이름
+  assert.strictEqual(S.기본배율('샤시', '일반 2중창 + 레일'), 1.2);
   assert.strictEqual(S.근거글('세로홈', 1.5, '싱크대', '민자'), '세로홈 싱크대 기준 · 민자보다 시공 시간 1.5배');
-  assert.strictEqual(S.근거글('격자창', 1.5, '샤시', '일반'), '격자창 샤시 기준 · 일반보다 시공 시간 1.5배');
+  assert.strictEqual(S.근거글('일반 2중창 + 레일', 1.2, '샤시', '일반 단창'), '일반 2중창 + 레일 샤시 기준 · 일반 단창보다 시공 시간 1.2배');
 });
 
 test('깔기는 같은 분류끼리만', () => {
@@ -85,7 +86,7 @@ test('업체가 모양 탭을 누르면 금액이 배율 비로 바뀐다 (손 �
 test('문 모양 12가지 그림 · 판넬문 MDF 막기 (12/13)', () => {
   const Q = require('../quote_shapes.js');
   const 문 = Q.모양들('문');
-  assert.strictEqual(문.length, 12);
+  assert.strictEqual(문.length, 13);
   assert.strictEqual(문[0].이름, '민자');
   문.forEach((m) => assert.ok(Q.문그림(m.이름).indexOf('<svg') === 0, m.이름 + ' 그림'));
   assert.strictEqual(Q.기본배율('문', '사각 몰딩 판넬'), 2.0);
@@ -103,4 +104,38 @@ test('문 모양 12가지 그림 · 판넬문 MDF 막기 (12/13)', () => {
   const 선택 = { a: { 난이도: 2, 모양: '6판 판넬', MDF: true }, b: { 난이도: 1 } };
   Q.같은분류에깔기(선택, (id) => ({ a: '방1문', b: '욕실문' }[id]), 'a', '6판 판넬', true);
   assert.deepStrictEqual(선택.b, { 난이도: 2, 모양: '6판 판넬', MDF: true });
+});
+
+test('가구 문짝 × 손잡이, 샤시 그림 12가지 (12/22)', () => {
+  assert.strictEqual(S.모양들('가구').length, 8);
+  assert.strictEqual(S.모양들('샤시').length, 12);
+  assert.strictEqual(S.배율('가구', '테두리 음각', '바 손잡이'), 1.43);
+  assert.strictEqual(S.배율('문', '세로홈', '바 손잡이'), 1.5);   // 문엔 손잡이 안 곱함
+  assert.ok(S.그림분류('싱크대') && S.그림분류('샤시') && S.그림분류('문') && !S.그림분류('몰딩'));
+  S.모양들('가구').forEach((m) => assert.ok(S.그림('가구', m.이름, { 손잡이: '노브' }).indexOf('<svg') === 0, m.이름));
+  S.모양들('샤시').forEach((m) => assert.ok(S.그림('샤시', m.이름).indexOf('<svg') === 0, m.이름));
+  S.손잡이표.forEach((h) => assert.ok(S.손잡이그림(h.이름).indexOf('<svg') === 0, h.이름));
+  assert.ok(S.그림('가구', '민자', { two: true }).indexOf('scale(-1,1)') > 0);
+  assert.strictEqual(S.근거글('루바', 1.98, '가구', '민자', false, '바 손잡이'), '루바 · 바 손잡이 가구 기준 · 민자보다 시공 시간 2.0배');
+  const 선택 = { a: { 난이도: 1.43, 모양: '테두리 음각', 손잡이: '바 손잡이' }, b: { 난이도: 1 } };
+  S.같은분류에깔기(선택, (id) => ({ a: '붙박이장', b: '신발장' }[id]), 'a', '테두리 음각', false, '바 손잡이');
+  assert.deepStrictEqual(선택.b, { 난이도: 1.43, 모양: '테두리 음각', 손잡이: '바 손잡이' });
+});
+
+test('새 모양 추가: 설계로 그림·배율·작업설명 (12/23)', () => {
+  const Q = require('../quote_shapes.js');
+  const D = require('../quote_shape_design.js');
+  // 이상한 값은 정해진 범위·종류로
+  const d = D.정리('문', { 칸들: [{ 높이: 99, 종류: '<script>', 가로살: 500 }] });
+  assert.deepStrictEqual(d.칸들[0], { 높이: 10, 종류: '민자', 가로살: 20, 세로살: 0 });
+  assert.ok(!D.문그림({ 칸들: [{ 종류: '"><img onerror=1>' }] }).includes('onerror'));
+  Q.새모양넣기([{ 이름: '시험 새 문', 분류: '문', 배율: 1.7, 작업설명: ['실리콘 작업 필요'], 설계: { 칸들: [{ 종류: '블라인드' }] } },
+    { 이름: '민자', 분류: '문', 배율: 1.9, 설계: { 칸들: [] } },
+    { 이름: '시험 새 장', 분류: '가구', 배율: 1.4, 설계: { 칸들: [{ 종류: '유리' }] } }]);
+  assert.strictEqual(Q.배율('문', '시험 새 문'), 1.7);
+  assert.strictEqual(Q.배율('문', '민자'), 1, '기본 모양은 덮지 않는다');
+  assert.deepStrictEqual(Q.작업설명('문', '시험 새 문'), ['실리콘 작업 필요']);
+  assert.ok(Q.그림('문', '시험 새 문').startsWith('<svg'));
+  assert.strictEqual(Q.배율('싱크대', '시험 새 장', '바 손잡이'), 1.54);
+  assert.ok(Q.그림('화장대', '시험 새 장', { two: true }).includes('scale(-1,1)'));
 });
