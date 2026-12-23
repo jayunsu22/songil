@@ -73,9 +73,11 @@ function 줄다시그리기(i) {
   const 쪼갬 = document.querySelector('.v-split[data-i="' + i + '"]');
   if (쪼갬) { 쪼갬.innerHTML = 쪼갬글(l); 쪼갬.hidden = !쪼갬.innerHTML; }
   const 설명 = document.querySelector('.v-desc[data-i="' + i + '"]');
-  if (설명) { 설명.textContent = l.품목설명 || ''; 설명.hidden = !l.품목설명; }
+  if (설명) { 설명.textContent = 설명글(l, i); 설명.hidden = !설명.textContent.trim(); }
 }
 
+// 지금 고른 모양과 안 맞는 '민자 기준' 줄은 뺀 품목설명
+function 설명글(l, i) { return QuoteShapes.모양맞춘설명(l.품목설명, 모양선택[i] || DATA.라인들[i].모양); }
 function 나뉨(l) { return l.인건비표시금액 != null; }
 function 자재몫(l) { return l.표시금액 - l.인건비표시금액; }
 // 그 줄에 보여줄 금액 - 체크한 몫만. 나눌 수 없는 줄은 전액
@@ -598,7 +600,8 @@ function render() {
       });
     }
     if (설명포함 && (l.품목설명 || l.종류들)) {
-      H.push('<div class="v-desc" data-i="' + i + '"' + (l.품목설명 ? '' : ' hidden') + '>' + esc(l.품목설명) + '</div>');
+      const 글 = 설명글(l, i);
+      H.push('<div class="v-desc" data-i="' + i + '"' + (글.trim() ? '' : ' hidden') + '>' + esc(글) + '</div>');
     }
     사진들.forEach((사진) => {
       H.push('<div class="v-shot"><img src="' + esc(사진.url) +
