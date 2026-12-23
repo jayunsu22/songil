@@ -800,6 +800,7 @@ function buildItem(item, 구역) {
     모양칸.addEventListener('change', () => {
       const s = state.선택[item.체크_ID];
       if (!s) return;
+      if (모양칸.value === 배율설정) { 모양칸.value = s.모양 || ''; ShapeSet.열기({ 품목명: item.표시_품목명 }); return; }
       고정풀기(s);
       if (모양칸.value) {
         s.모양 = 모양칸.value;
@@ -875,17 +876,21 @@ function buildItem(item, 구역) {
 
 function 모양선택지(분, 품목명) {
   return '<option value="">모양 고르기</option>' + QuoteShapes.모양들(분, 품목명).map((m) =>
-    '<option value="' + esc(m.이름) + '">' + esc(m.이름) + ' ×' + QuoteShapes.배율글(m.배율) + '</option>').join('');
+    '<option value="' + esc(m.이름) + '">' + esc(m.이름) + ' ×' + QuoteShapes.배율글(m.배율) + '</option>').join('') +
+    // 그림 없이 글로 고르는 품목(몰딩·벽·그 밖)은 고르기 창이 없어 여기서 배율 설정을 연다 (12/24 사장님)
+    (window.ShapeSet && !QuoteShapes.그림분류(분) ? '<option value="' + 배율설정 + '">⚙ 배율 설정</option>' : '');
 }
+const 배율설정 = '__set';
 // 새로 넣은 모양을 받으면(새 모양 추가에서 돌아왔을 때) 이미 그려진 줄의 고르기 칸에도 넣는다. 고른 값은 그대로 (12/23)
-document.addEventListener('shape-list', () => {
+function 모양칸새로() {
   ROWS.forEach((row) => {
     if (!row.shape) return;
     const v = row.shape.value;
     row.shape.innerHTML = 모양선택지(QuoteShapes.분류(row.item.표시_품목명), row.item.표시_품목명);
     row.shape.value = v;
   });
-});
+}
+document.addEventListener('shape-list', 모양칸새로);
 
 /* 순서·배율 설정(quote_shape_set.js)을 저장하면, 지금 쓰던 견적에서 그 모양의 배율 그대로인 줄만 새 배율로 맞춘다.
    난이도를 손으로 고쳤거나 금액을 고정한 줄은 그대로 둔다 (12/23 사장님) */
@@ -895,6 +900,7 @@ document.addEventListener('shape-setting', (e) => {
   QuoteShapes.숨김넣기(e.detail.전);
   Object.keys(state.선택).forEach((id) => { const s = state.선택[id]; if (s.모양 && !s.고정 && ROWS.get(id) && 셈(id) === s.난이도) 맞출.push(id); });
   QuoteShapes.숨김넣기(새);
+  모양칸새로();
   맞출.forEach((id) => { state.선택[id].난이도 = 셈(id); syncRow(ROWS.get(id)); });
   if (맞출.length) { refresh(); persist(); }
 });

@@ -162,7 +162,7 @@
     const dim = document.createElement('div');
     dim.className = 'spk-dim';
     dim.innerHTML = '<div class="spk-sheet" role="dialog" aria-label="' + esc(제목) + '">' +
-      '<div class="spk-top"><b>' + esc(제목) + '</b>' + ((가구 || 분류 === '문') && window.ShapeSet ? '<button type="button" class="spk-set">순서 · 배율</button>' : '') + '<button type="button" class="spk-edit">모양 지우기</button><button type="button" class="spk-x" aria-label="닫기">×</button></div><p class="spk-help" hidden></p>' +
+      '<div class="spk-top"><b>' + esc(제목) + '</b>' + (window.ShapeSet ? '<button type="button" class="spk-set">순서 · 배율</button>' : '') + '<button type="button" class="spk-edit">모양 지우기</button><button type="button" class="spk-x" aria-label="닫기">×</button></div><p class="spk-help" hidden></p>' +
       묶음들(분류, o.품목명, 모양).map((g) => (g.이름 ? '<div class="spk-group">' + esc(g.이름) + '</div>' : '') +
         '<div class="spk-grid' + (샤시 ? ' two' : '') + '">' + g.모양.map((m) => 칸글(분류, m)).join('') + '</div>').join('') +
       (가구 ? 새링크('가구', '여기 없는 문짝 새로 넣기 (사진으로)', o.품목명 || 분류) : '') +
@@ -183,13 +183,13 @@
     const 숨김표시 = () => dim.querySelectorAll('.spk-it').forEach((b) => {
       const k = 칸이름(b), 숨 = Q.숨겼나(k[0], k[1]), 고른 = k[1] === 모양;
       b.classList.toggle('hid', 숨 && (정리 || !고른));   // 지금 고른 것은 숨겼어도 보인다
-      b.querySelector('.spk-tag').textContent = k[1] === '민자' ? '' : 숨 ? '다시 넣기' : '지우기';
-      b.querySelector('.spk-tag').hidden = k[1] === '민자';
+      b.querySelector('.spk-tag').textContent = Q.기준인가(k[0], k[1]) ? '' : 숨 ? '다시 넣기' : '지우기';
+      b.querySelector('.spk-tag').hidden = Q.기준인가(k[0], k[1]);
     });
     const 안내 = (t) => { const p = dim.querySelector('.spk-help'); p.hidden = !t; p.textContent = t || ''; };
     const 숨김바꾸기 = (b) => {
       const k = 칸이름(b), 칸 = Q.손잡이있음(k[0]) ? '가구' : k[0];
-      if (k[1] === '민자') return 안내('민자는 배율 기준이라 지울 수 없어요.');
+      if (Q.기준인가(k[0], k[1])) return 안내(k[1] + '은(는) 배율 기준이라 지울 수 없어요.');
       const 전 = Q.숨김목록(), 새 = Q.숨김목록();
       새[칸] = Q.숨겼나(k[0], k[1]) ? 새[칸].filter((n) => n !== k[1]) : (새[칸] || []).concat(k[1]);
       Q.숨김넣기(새); 숨김표시();

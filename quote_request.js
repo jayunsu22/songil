@@ -750,8 +750,10 @@ function 요청줄카드(줄) {
     const ms = document.createElement('select');
     ms.className = 'req-shape';
     ms.innerHTML = '<option value="">모양 고르기</option>' + QuoteShapes.모양들(분, 줄.품목명).map((m) =>
-      '<option value="' + esc(m.이름) + '"' + (m.이름 === 줄.모양 ? ' selected' : '') + '>' + esc(m.이름) + ' ×' + QuoteShapes.배율글(m.배율) + '</option>').join('');
+      '<option value="' + esc(m.이름) + '"' + (m.이름 === 줄.모양 ? ' selected' : '') + '>' + esc(m.이름) + ' ×' + QuoteShapes.배율글(m.배율) + '</option>').join('') +
+      (window.ShapeSet && !QuoteShapes.그림분류(분) ? '<option value="__set">⚙ 배율 설정</option>' : '');
     ms.addEventListener('change', () => {
+      if (ms.value === '__set') { ms.value = 줄.모양 || ''; ShapeSet.열기({ 품목명: 줄.품목명, 닫음: (바뀜) => { if (바뀜) 바꿈({}); } }); return; }
       if (!ms.value) { 바꿈({ 모양: undefined, 손잡이: undefined, 난이도: 1 }); return; }
       const 배율 = QuoteShapes.배율(분, ms.value, 줄.손잡이);
       let n = 0;
