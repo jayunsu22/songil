@@ -24,6 +24,12 @@
     return mesh(g, m);
   }
   function rectPath(P, x, y, w, h) { const s = new P(); s.moveTo(x, y); s.lineTo(x + w, y); s.lineTo(x + w, y + h); s.lineTo(x, y + h); s.closePath(); return s; }
+  // 뚫는 자리 하나 (c.arch = 위가 둥근 아치 유리)
+  function cutPath(P, c) {
+    if (!c.arch) return rectPath(P, c.x, c.y, c.w, c.h);
+    const s = new P(), r = c.w / 2, y = c.y + c.h - r;
+    s.moveTo(c.x, c.y); s.lineTo(c.x + c.w, c.y); s.lineTo(c.x + c.w, y); s.absarc(c.x + r, y, r, 0, Math.PI, false); s.closePath(); return s;
+  }
   function plate(shape, z, d, m, bevel) {
     const b = bevel || 0;
     const g = new T.ExtrudeGeometry(shape, { depth: d - b, bevelEnabled: b > 0, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 2, curveSegments: 20 });
@@ -75,15 +81,15 @@
       s.closePath(); return s;
     };
     const back = outline(), face = outline();
-    glass.forEach(c => back.holes.push(rectPath(T.Path, c.x, c.y, c.w, c.h)));
-    front.forEach(c => face.holes.push(rectPath(T.Path, c.x, c.y, c.w, c.h)));
+    glass.forEach(c => back.holes.push(cutPath(T.Path, c)));
+    front.forEach(c => face.holes.push(cutPath(T.Path, c)));
     if (H && H.종류 === '구멍') {
       const c = new T.Path(); c.absarc(hx, hy, .0175, 0, Math.PI * 2, true); face.holes.push(c);
       const d = new T.Mesh(new T.CircleGeometry(.0176, 28), M.dark); d.position.set(hx, hy, t - f + .0006); G.add(d);
     }
     G.add(plate(back, 0, t - f, M.film)); G.add(plate(face, t - f, f, M.film, .0015));
     front.forEach(c => {
-      if (c.k === 'glass') { const g = box(c.x, c.y, .007, c.w, c.h, .005, M.glass); g.castShadow = false; G.add(g); }
+      if (c.k === 'glass') { const g = c.arch ? plate(cutPath(T.Shape, c), .007, .005, M.glass) : box(c.x, c.y, .007, c.w, c.h, .005, M.glass); g.castShadow = false; G.add(g); }
       if (c.k === 'groove') G.add(box(c.x, c.y, t - f, c.w, c.h, .0005, M.groove));
       if (c.k === 'louver') for (let y = c.y + .018; y < c.y + c.h - .01; y += .036) {
         const s = mesh(new T.BoxGeometry(c.w, .034, .006), M.film); s.position.set(c.x + c.w / 2, y, t - .004); s.rotation.x = -.42; G.add(s);
@@ -361,5 +367,5 @@
     }
     return { front, frontN, mirror, side: R.area + L.area, flat: R.flat + L.flat, sideN: R.n + L.n, right: R.area, left: L.area };
   }
-  root.Shape3D = { door, cabinet, kitchen, measure, box, 쓰기(three) { T = three; } };
+  root.Shape3D = { door, cabinet, kitchen, measure, box, leaf, plate, cutPath, rectPath, furnitureSpec, three: () => T, 쓰기(three) { T = three; } };
 })(self);

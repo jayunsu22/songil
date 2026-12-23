@@ -147,6 +147,18 @@
       R.shadowMap.needsUpdate = true;
       sun.position.set(2.6 * 쪽, 4.1, 3.4);
       sun.target.position.set(0, 0.9, -0.3);
+      if (장.종류 === '더보기') {   // 중문·현관문·냉장고장·싱크대 새 모양 (quote_shape3d_more.js)
+        const d = root.Shape3DMore.만들기(장.분류, 장.모양이름, M), w = d.w, 천 = Math.max(2.4, d.h + 0.05);
+        G.add(d.group);
+        if (d.벽 === '구멍') G.add(B(-2.4, 0, -0.13, 2.4 - d.틀, 천, 0.13, wall), B(w + d.틀, 0, -0.13, 2.4 - d.틀, 천, 0.13, wall), B(-d.틀, d.h, -0.13, w + 2 * d.틀, 천 - d.h, 0.13, wall),
+          B(-2.4, 0, -2.6, w + 4.8, 천, 0.05, wall), B(-3, -0.05, -2.6, w + 6, 0.05, 7, floor), B(-2.4, 0, 0, 2.4 - d.틀, 0.07, 0.012, skirt), B(w + d.틀, 0, 0, 2.4 - d.틀, 0.07, 0.012, skirt));
+        else G.add(B(-1.6, 0, -d.d - 0.1, w + 3.2, 천, 0.1, wall), B(-2.6, -0.05, -d.d - 0.1, w + 5.2, 0.05, d.d + 3.4, floor));
+        if (d.벽 === '구석') G.add(B(-0.1, 0, -d.d, 0.1, 천, d.d, wall));
+        G.position.x = -w / 2;
+        sc.add(G);
+        크기 = { W: w + 0.15, D: d.벽 === '구멍' ? 0.1 : d.d, H: d.h, y0: 0, 쪽: 1, 각: d.벽 === '구석' ? 0.75 : 0.45 };
+        return;
+      }
       if (o.종류 === '문') {
         const d = root.Shape3D.door(o.문짝, M, o.문짝설계), w = d.w, 천 = 2.4;
         G.add(d.group, B(-2.4, 0, -0.13, 2.33, 천, 0.13, wall), B(w + 0.07, 0, -0.13, 2.33, 천, 0.13, wall), B(-0.07, d.h, -0.13, w + 0.14, 천 - d.h, 0.13, wall),
