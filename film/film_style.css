@@ -542,9 +542,12 @@ main { max-width: 720px; margin: 0 auto; padding: 0 16px; }
 .고르기[aria-pressed="true"] { background: var(--포인트); border-color: #fff; font-weight: 700; }
 .카드.골라짐 { border-color: var(--포인트); box-shadow: 0 0 0 2px var(--포인트옅은); }
 
-/* 제조사 목록에서 내려간 제품 표. 오른쪽 위는 고르기 단추 자리라 왼쪽 위에 둔다.
+/* 제조사 목록에서 내려간 제품 표(아직 단종이 아니다 - 의심이다).
+   사장님이 확인해 단종으로 표시한 것은 .단종표 가 가운데에 크게 붙는다.
+   그것과 뜻도 무게도 다르므로 이름을 섞지 않는다 - 이쪽은 작고 조용한 표다.
+   오른쪽 위는 고르기 단추 자리라 왼쪽 위에 둔다.
    흰 바탕을 깔아야 밝은 필름 썸네일 위에서도 글자가 읽힌다. */
-.단종표 {
+.내려감표 {
   position: absolute; top: 6px; left: 6px; z-index: 2;
   padding: 2px 6px; border-radius: 999px;
   background: rgba(255,255,255,.92); color: var(--경고);
@@ -553,7 +556,7 @@ main { max-width: 720px; margin: 0 auto; padding: 0 16px; }
   white-space: nowrap; pointer-events: none;
   box-shadow: 0 1px 3px rgba(0,0,0,.18);
 }
-.카드.밝은카드 .단종표 { top: 7px; left: 7px; }
+.카드.밝은카드 .내려감표 { top: 7px; left: 7px; }
 
 .고른바 {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 55;
