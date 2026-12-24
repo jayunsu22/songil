@@ -172,6 +172,9 @@ async function loadMaster() {
   }
 }
 
+// 머리줄 한 줄·접힌 품목 칸 (quote_simple.js). 캐시로 먼저 그릴 때는 그 파일이 아직 없어서, 그쪽 끝에서 한 번 부른다
+function 간단히(이름, 값) { if (window.QuoteSimple) QuoteSimple[이름](값); }
+
 function setStatus(msg, isErr) {
   const el = $('#status');
   el.textContent = msg || '';
@@ -335,10 +338,12 @@ function buildAll() {
     sum.innerHTML =
       '<span class="z-name">' + esc(표시구역명(z.구역)) + '</span>' +
       (바뀜 ? '<span class="z-orig">' + esc(z.구역) + '</span>' : '') +
-      '<button type="button" class="z-edit" aria-label="구역 이름 바꾸기">✎</button>' +
-      '<button type="button" class="z-cam" aria-label="구역 사진">📷</button>' +
+      '<button type="button" class="z-edit" aria-label="구역 이름 바꾸기">이름 바꾸기</button>' +
+      '<button type="button" class="z-cam" aria-label="구역 사진">사진</button>' +
       '<span class="z-count"></span><span class="z-sum"></span>';
     det.appendChild(sum);
+    // 구역 하나만 볼 때는 늘 펼쳐 둔다 ([전체] 에서만 접고 편다)
+    sum.addEventListener('click', (e) => { if (wrap.classList.contains('one')) e.preventDefault(); });
 
     // summary 안의 버튼이라 기본 동작(구역 접기/펴기)을 막아야 한다
     sum.querySelector('.z-edit').addEventListener('click', (e) => {
@@ -385,7 +390,8 @@ function buildAll() {
     det._sum = sum.querySelector('.z-sum');
     det._cam = sum.querySelector('.z-cam');
   });
-  if (!상가) 구역탭만들기(wrap, 첫빌드);
+  wrap.classList.toggle('one', false);
+  if (!상가) 구역탭만들기(wrap);
   if (상가) {
     const add = document.createElement('button');
     add.type = 'button';
@@ -397,33 +403,31 @@ function buildAll() {
 }
 
 /* ---------- 구역 탭 (2026-12-16) ----------
-   전체공통 아래에 구역 탭 줄. 탭을 누르면 그 구역만 펼쳐 보인다 ([전체] = 예전처럼 다).
+   구역 탭 줄. 고른 구역만 펼쳐 보인다. 전체공통이 첫 탭, 맨 끝 [전체] 는 구역마다 접힌 줄로 다 (12/24 사장님이 고른 '가 · 정리').
    목록을 쭉 내리지 않고 바로 그 구역 품목으로 간다. 탭 줄은 위에 붙어 따라온다.
    구역마다 고른 품목은 맨 위로 모은다 - 탭을 누르거나 구역을 펼칠 때 정렬한다
    (체크하는 순간 줄이 튀어 오르면 손가락 밑 줄이 바뀌어 헷갈리니 그때는 안 옮긴다). */
-let 보는구역 = '';   // '' = 전체
-const 탭색수 = 8;
-function 구역탭만들기(wrap, 첫빌드) {
-  const 구역들 = [...wrap.querySelectorAll(':scope > .zone')].filter((d) => d._zone !== '전체공통');
+const 전체탭 = '*';
+let 보는구역 = '';   // '' = 첫 구역
+function 구역탭만들기(wrap) {
+  const 구역들 = [...wrap.querySelectorAll(':scope > .zone')];
   if (!구역들.length) return;
-  if (보는구역 && !구역들.some((d) => d._zone === 보는구역)) 보는구역 = '';
+  if (보는구역 !== 전체탭 && !구역들.some((d) => d._zone === 보는구역)) 보는구역 = 구역들[0]._zone;
   const bar = document.createElement('nav');
   bar.id = 'zoneTabs';
   bar.className = 'ztabs';
-  const 탭 = (이름, 값, i) => {
+  const 탭 = (이름, 값) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'ztab zc' + i;
+    b.className = 'ztab';
     b.dataset.z = 값;
     b.innerHTML = '<span>' + esc(이름) + '</span><b hidden></b>';
     b.addEventListener('click', () => 구역탭고르기(값));
     bar.appendChild(b);
   };
-  탭('전체', '', 0);
-  구역들.forEach((d, i) => 탭(표시구역명(d._zone), d._zone, (i % 탭색수) + 1));
-  const 전체공통 = wrap.querySelector(':scope > .zone');
-  if (전체공통 && 전체공통._zone === '전체공통') 전체공통.after(bar);
-  else wrap.prepend(bar);
+  구역들.forEach((d) => 탭(표시구역명(d._zone), d._zone));
+  탭('전체', 전체탭);
+  wrap.prepend(bar);
   wrap.querySelectorAll(':scope > .zone').forEach((det) => {
     고른품목위로(det);
     det.addEventListener('toggle', () => { if (det.open) 고른품목위로(det); });
@@ -437,9 +441,21 @@ function 구역탭고르기(z) {
   구역탭보이기(true);
 }
 
+/* 이 구역들에 방금 품목이 들어갔다 — 보던 탭에 없으면 그중 첫 구역을 보여 준다 */
+function 구역보기(구역들) {
+  document.querySelectorAll('#zones > .zone').forEach((d) => { if (구역들.has(d._zone)) d.open = true; });
+  if (!$('#zoneTabs') || !구역들.size || 보는구역 === 전체탭 || 구역들.has(보는구역)) return;
+  const 첫 = [...document.querySelectorAll('#zones > .zone')].find((d) => 구역들.has(d._zone));
+  if (!첫) return;
+  보는구역 = 첫._zone;
+  구역탭보이기(false);
+}
+
 function 구역탭보이기(옮기기) {
   const bar = $('#zoneTabs');
   if (!bar) return;
+  const 다 = 보는구역 === 전체탭;
+  $('#zones').classList.toggle('one', !다);
   let 켜진 = null;
   bar.querySelectorAll('.ztab').forEach((b) => {
     const on = b.dataset.z === 보는구역;
@@ -447,20 +463,17 @@ function 구역탭보이기(옮기기) {
     if (on) 켜진 = b;
   });
   document.querySelectorAll('#zones > .zone').forEach((det) => {
-    if (det._zone === '전체공통') return;
-    if (!보는구역) { det.hidden = false; return; }
+    if (다) { det.hidden = false; if (옮기기) det.open = false; return; }
     det.hidden = det._zone !== 보는구역;
     if (!det.hidden) { det.open = true; 고른품목위로(det); }
   });
-  if (켜진) 켜진.scrollIntoView({ block: 'nearest', inline: 'center' });
+  // scrollIntoView 는 화면까지 위아래로 움직여서 탭 줄만 옆으로 민다
+  if (켜진) bar.scrollLeft = 켜진.offsetLeft - (bar.clientWidth - 켜진.offsetWidth) / 2;
   if (옮기기) {
-    // 탭 줄이 위에 붙는 자리로 화면을 올려 그 구역 첫 줄부터 보이게
-    const 목표 = 보는구역 ? [...document.querySelectorAll('#zones > .zone')].find((d) => d._zone === 보는구역) : bar;
-    if (목표) {
-      const 위 = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr')) || 0) + (보는구역 ? bar.offsetHeight : 0);
-      const y = 목표.getBoundingClientRect().top + window.scrollY - 위;
-      if (window.scrollY > y || 보는구역) window.scrollTo({ top: Math.max(0, y) });
-    }
+    // 내려가 있었으면 탭 줄이 위에 붙는 자리로 올려 그 구역 첫 줄부터 보이게
+    const 위 = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr')) || 0;
+    const y = Math.max(0, $('#zones').getBoundingClientRect().top + window.scrollY - 위);
+    if (window.scrollY > y) window.scrollTo({ top: y });
   }
   구역탭숫자();
 }
@@ -474,7 +487,7 @@ function 구역탭숫자() {
     수[det._zone] = (det._items || []).filter((it) => state.선택[it.체크_ID]).length + 직접품목들(det._zone).length;
   });
   bar.querySelectorAll('.ztab').forEach((b) => {
-    const n = b.dataset.z ? (수[b.dataset.z] || 0) : 0;
+    const n = 수[b.dataset.z] || 0;
     const el = b.querySelector('b');
     el.hidden = !n;
     el.textContent = n;
@@ -498,7 +511,7 @@ function 고른품목위로(det) {
   if (고른.length) {
     const h = document.createElement('div');
     h.className = 'zsel-h';
-    h.textContent = '✔ 고른 품목 ' + 고른.length;
+    h.textContent = '고른 품목 ' + 고른.length;
     붙이기(h);
     고른.forEach(붙이기);
     if (나머지.length) {
@@ -751,6 +764,9 @@ function buildItem(item, 구역) {
   head.insertBefore(머리사진버튼, head.querySelector('.i-amt'));
 
   box.appendChild(body);
+  // 체크한 줄에는 수량만 두고 모양·난이도·설명·범위는 [모양 · 사진 · 설명] 을 눌러 편다 (12/24 '가 · 정리').
+  // 3D 요약 판이 있는 붙박이장·싱크대류와 상가 구역은 그대로 둔다
+  if (!옆면버튼 && !상가인가()) body.classList.add('fold');
 
   const row = { item: item, box: box, head: head, body: body, diff: diff, shape: 모양칸, shapePic: 모양그림, side: 옆면버튼, door3d: 문3D, kind: 종류, half: 반창칸 && 반창칸.querySelector('input'),
                 cb: head.querySelector('input'), amt: head.querySelector('.i-amt'),
@@ -1135,8 +1151,10 @@ function syncRow(row) {
     // 머리줄은 품목명·금액이 같이 있어 짧게. 원래 금액은 인건비·자재비 줄 아래에 (refresh)
     row.req.textContent = s && s.고정 && s.고정.고침 ? '고침' : '견적요청';
   }
-  // 체크하면 몸통 줄의 사진 버튼이 보이므로 제목 줄 것은 감춘다. 둘 다 있으면 헷갈린다.
-  if (row.photoHead) row.photoHead.hidden = !!s || !사진가능;
+  // 제목 줄 사진 버튼은 견적에 안 넣었는데 사진은 있는 품목에만 보인다 (12/24 '가 · 정리').
+  // 안 넣은 품목의 사진은 구역 [사진] → 품목 태그로 붙인다
+  if (row.photoHead) row.photoHead.hidden = !!s || !사진가능 || !표시된품목.has(row.item.체크_ID);
+  간단히('줄', row);
   if (row.descBtn) {
     const 고침 = !!(state.설명 && state.설명[row.item.체크_ID]);
     row.descBtn.classList.toggle('on', 고침);
@@ -1635,6 +1653,8 @@ function refresh() {
     (r.절삭액 ? ' <small>절삭 -' + won(r.절삭액) + '</small>' : '');
   $('#publishBtn').disabled = items.length === 0;
 
+  간단히('머리');
+  ROWS.forEach((row) => 간단히('줄', row));
   window.__quote = { items: items, result: r };   // Task 6(발행)에서 읽는다
 }
 
@@ -1643,6 +1663,7 @@ function persist() {
   state.메모 = $('#memoText').value.trim();
   state.전달사항 = $('#relayText').value.trim();
   state.내부메모 = $('#privText').value.trim();
+  간단히('머리');
   // 안내문구는 여기서 건드리지 않는다. #noteText 는 발행 창 안에 있어서
   // 창을 안 열면 빈 칸이고, persist() 는 품목을 체크할 때마다 불린다.
   // 여기서 읽으면 발행 뒤 돌아와 품목 하나만 눌러도 문구가 지워진다.
@@ -1854,6 +1875,7 @@ async function 새견적시작(조용히) {
   // 평형도 같이 초기화한다. 앞 현장 평형이 남아 있으면 다음 현장에서
   // 그 평형의 몰딩/걸레받이가 그대로 보여 잘못 체크하기 쉽다.
   state = { 현장ID: '', 현장코드: '', 현장명: '', 평형: '확인안됨', 자재비: null, 선택: {}, 직접품목: [], 설명: {}, 조정: [null, null, null], 구역명: {}, 메모: '', 전달사항: '', 안내문구: '', 내부메모: '', 방수: 3, 업체: null, 도면핀: [], 도면품목: [], 부가: [] };
+  보는구역 = '';
   현장ID확보();     // 새 현장이 시작됐다. 사진이 앞 현장에 섞이면 안 된다.
   $('#siteName').value = '';
   $('#sizeSelect').value = '확인안됨';
@@ -3505,6 +3527,7 @@ function 업체줄그리기() {
   btn.textContent = 현 && 현.이름 ? '🏢 ' + (v && v.이름 ? v.이름 + ' · ' : '') + 현.이름
     : ((v && v.이름) ? '🏢 ' + v.이름 : '🏢 업체 선택');
   btn.classList.toggle('on', !!(v && v.이름));
+  간단히('머리');
 
   const 칸 = $('#vendorNote');
   const 단가 = v ? [
@@ -3753,7 +3776,7 @@ async function 구역장수갱신() {
   document.querySelectorAll('.zone').forEach((det) => {
     if (!det._cam) return;
     const n = 장수맵[det._zone] || 0;
-    det._cam.textContent = n ? '📷 ' + n : '📷';
+    det._cam.textContent = n ? '사진 ' + n : '사진';
     det._cam.classList.toggle('has', n > 0);
   });
   document.querySelectorAll('.photo-btn').forEach((b) => 사진버튼칠하기(b, b.dataset.id));
@@ -3816,7 +3839,7 @@ async function 사진진입() {
   persist();
   await 구역장수갱신();
   // 사진이 있는 구역을 펼쳐 둔다. 어느 구역에 사진이 있는지 바로 보이게
-  document.querySelectorAll('.zone').forEach((det) => { if (장수맵[det._zone]) det.open = true; });
+  구역보기(new Set(Object.keys(장수맵).filter((z) => 장수맵[z])));
   // 구역 미정이거나 현장사진 앱에서 임의로 추가한 구역(마스터에 없음)은 어느 구역에도 안 나온다
   const 안보임 = 사진들.filter((p) => !p.구역 || !MASTER.zones.some((z) => z.구역 === p.구역)).length;
   toast('사진 ' + 사진들.length + '장' + (체크수 ? ' · 품목 ' + 체크수 + '개 체크' : '') + '를 불러왔습니다' +
@@ -3953,7 +3976,8 @@ function 사진버튼칠하기(b, 체크_ID) {
   }
   // 제목 줄 버튼은 체크 여부로도 감추므로(syncRow) 여기서는 못 쓰는 경우만 감춘다
   if (!사진가능) b.hidden = true;
-  else if (!b.closest('.item-head') || !state.선택[체크_ID]) b.hidden = false;
+  else if (b.closest('.item-head')) b.hidden = !!state.선택[체크_ID] || !있음;
+  else b.hidden = false;
 }
 
 /* 썸네일 objectURL 은 다 쓰면 반드시 풀어준다.

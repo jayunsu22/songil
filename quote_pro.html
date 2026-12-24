@@ -11,16 +11,30 @@
 <link rel="stylesheet" href="quote_photos.css?v=20261216a">
 <link rel="stylesheet" href="quote_request.css?v=20261213a">
 <link rel="stylesheet" href="plan_quote.css?v=20261224e">
+<link rel="stylesheet" href="quote_simple.css?v=20261224f">
 </head>
 <body>
 
+<!-- 머리줄은 한 줄 (12/24 사장님이 고른 '가 · 정리' 화면). 현장명·평형·방·업체는 현장명을 눌러 여는 창(#infoSheet),
+     가끔 쓰는 것은 ⋮(#moreSheet), 자재비·부가·조정·내 메모는 아래 금액을 눌러 여는 창(#finSheet) — quote_simple.js -->
 <header>
+  <button type="button" id="headSite" aria-haspopup="dialog"><b id="headName">현장 이름 넣기</b><span id="headSub"></span></button>
+  <!-- 자동저장이 되지만 눌러서 저장한 게 아니면 안심이 안 된다고 하셔서 둔 버튼.
+       저장함에 이름 붙여 담는다 - 자동저장은 한 건뿐이라 '새 견적' 에 덮인다. -->
+  <button id="saveBtn" type="button">저장</button>
+  <button type="button" id="moreBtn" aria-label="더 보기" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01"/></svg></button>
+</header>
+
+<div class="q-back" id="infoBack" hidden></div>
+<section class="q-sheet" id="infoSheet" role="dialog" aria-label="현장 정보" hidden>
+  <h2>현장 정보</h2>
   <!-- 📍 는 칸 안쪽 오른쪽에 붙인다. 머리줄이 이미 꽉 차서 버튼을 옆에 두면
        현장명 칸이 더 좁아진다. 누르면 GPS → 카카오 지도로 '동 + 건물명' 을 채운다. -->
   <div class="site-wrap">
     <input id="siteName" type="text" placeholder="현장명 (예: 레스코 역곡 42평)" autocomplete="off">
     <button id="geoBtn" type="button" aria-label="현재 위치로 현장명 채우기" title="현재 위치">📍</button>
   </div>
+  <div class="q-two">
   <select id="sizeSelect" aria-label="평형" autocomplete="off">
     <!-- 확인안됨: 평형을 아직 모를 때. 평형별 품목(몰딩/걸레받이/싱크대)이
          화면에서 빠져서, 모르는 채로 엉뚱한 평형 금액이 들어가는 걸 막는다. -->
@@ -39,15 +53,25 @@
     <option value="4">방 4개</option>
     <option value="5">방 5개</option>
   </select>
-  <!-- 자동저장이 되지만 눌러서 저장한 게 아니면 안심이 안 된다고 하셔서 둔 버튼.
-       저장함에 이름 붙여 담는다 - 자동저장은 한 건뿐이라 '새 견적' 에 덮인다. -->
-  <button id="saveBtn" type="button">저장</button>
-  <button id="boxBtn" type="button">저장함</button>
-  <button id="resetBtn" type="button">새 견적</button>
+  </div>
   <!-- 업체(거래처). '거래처별 현장관리' 앱에 적어둔 업체를 그대로 고른다 -
        업체마다 견적시 주의사항이 달라서, 그걸 보고 시작해야 제대로 된 견적이 나온다. -->
   <button id="vendorBtn" type="button">🏢 업체 선택</button>
-</header>
+  <button type="button" class="q-done" data-close>확인</button>
+</section>
+
+<div class="q-back" id="moreBack" hidden></div>
+<section class="q-sheet" id="moreSheet" role="dialog" aria-label="더 보기" hidden>
+  <h2>견적 시작하기</h2>
+    <button type="button" class="q-row" data-go="draftToggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H6v15h12V5h-2M9 3.5h6v3H9zM9 11h6M9 15h4"/></svg><span>요청 붙여넣기<small>카톡·문자로 받은 글</small></span></button>
+    <button type="button" class="q-row" data-go="pqToggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4zM12 16.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z"/></svg><span>사진으로 견적<small>업체가 보낸 사진</small></span></button>
+    <button type="button" class="q-row" data-go="plToggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16zM8 13v3h3"/></svg><span>도면 견적</span></button>
+  <h2>그 밖에</h2>
+    <button type="button" class="q-row" id="boxBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM3 4h18v3H3zM10 11h4"/></svg><span>저장함</span></button>
+    <button type="button" class="q-row" id="resetBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM12 10v7M8.5 13.5h7"/></svg><span>새 견적</span></button>
+    <button type="button" class="q-row" data-go="shapeSetBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg><span>난이도 설정</span></button>
+  <button type="button" class="q-done" data-close>닫기</button>
+</section>
 
 <!-- 견적요청으로 시작한 견적이면 입력 화면으로 돌아가는 띠 (quote_request.js) -->
 <section id="reqBar" hidden>
@@ -89,6 +113,8 @@
 
 <main id="zones"></main>
 
+<div class="q-back" id="finBack" hidden></div>
+<section class="q-sheet" id="finSheet" role="dialog" aria-label="금액 맞추기" hidden>
 <section id="adjWrap" hidden>
   <!-- 필름 자재비. 비싼 필름을 쓰는 현장이 가끔 있어 견적마다 바꿀 수 있게 한다.
        난이도계수나 전체조정%로는 못 맞춘다 - 그건 인건비까지 같이 올리는데,
@@ -122,9 +148,11 @@
   <textarea id="privText" autocomplete="off" rows="3"
     placeholder="예: 업자 소개 건이라 -10% / 방화문은 실측 후 다시 / 주차 어려움, 30분 일찍"></textarea>
 </section>
+<button type="button" class="q-done" data-close>확인</button>
+</section>
 
 <footer id="totalBar">
-  <div id="totalAmount">0원</div>
+  <button type="button" id="finBtn" aria-haspopup="dialog"><span id="totalAmount">0원</span><span id="finSub">자재비 · 부가 · 조정</span></button>
   <button id="publishBtn" type="button" disabled>견적서 발행</button>
 </footer>
 
@@ -543,13 +571,14 @@
 <script src="publish_memo.js?v=20261213a"></script>
 <!-- quote_pro.js 가 켜지자마자 쓰므로 그 앞에 -->
 <script src="plan_quote.js?v=20261223zc"></script>
-<script src="quote_pro.js?v=20261224b"></script>
+<script src="quote_pro.js?v=20261224f"></script>
+<script src="quote_simple.js?v=20261224f"></script>
 <script src="quote_request.js?v=20261224b"></script>
 <script src="request_draft.js?v=20261102c"></script>
-<script src="quote_draft_view.js?v=20261102c"></script>
+<script src="quote_draft_view.js?v=20261224f"></script>
 <!-- 📷 사진으로 견적 (2026-11-11): 업자가 보낸 사진 → 품목·필름·메모 (n8n 견적사진_읽기) -->
 <script src="photo_quote.js?v=20261111a"></script>
-<script src="quote_photo_view.js?v=20261111c"></script>
+<script src="quote_photo_view.js?v=20261224f"></script>
 <!-- 📐 도면 견적 (2026-11-30): 도면에서 누른 곳 → 구역 → 품목 → 길이·수량 → 방문견적 -->
 <script src="plan_quote_view.js?v=20261223zd"></script>
 <script src="/app-switcher.js?v=20261020a" data-app-id="quotepro"></script>

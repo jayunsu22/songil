@@ -49,7 +49,7 @@
   function 구역펼치기(ids) {
     const 구역들 = new Set();
     MASTER.zones.forEach((z) => z.items.forEach((it) => { if (ids.indexOf(it.체크_ID) >= 0) 구역들.add(z.구역); }));
-    document.querySelectorAll('#zones .zone').forEach((d) => { if (구역들.has(d._zone)) d.open = true; });
+    구역보기(구역들);
   }
 
   // 공통 정보는 새로 읽은 값이 있을 때만 덮는다 - 답장을 두 번째로 붙여넣으면 앞에서 알아낸 게 지워지면 안 된다

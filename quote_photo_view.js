@@ -221,7 +221,7 @@
     buildAll(); refresh(); persist();
     try { await 구역장수갱신(); } catch (e) { /* 사진 표시만 늦을 뿐 */ }
     const 구역들 = new Set(ids.map((id) => 찾기[id] && 찾기[id].구역));
-    document.querySelectorAll('#zones .zone').forEach((d) => { if (구역들.has(d._zone)) d.open = true; });
+    구역보기(구역들);
     읽는중 = false; 닫기();
     toast(ids.length + '개 품목' + (새것 < ids.length ? ' (새로 체크 ' + 새것 + ')' : '') + ' · 사진 ' + 사진수 + '장 넣었어요');
   }
