@@ -28,10 +28,11 @@
 .sst .sst-grip{flex:none;display:grid;place-items:center;width:44px;height:60px;border:0;background:none;touch-action:none;cursor:grab}
 .sst-grip i{width:20px;height:15px;background:linear-gradient(#8b93a0 3px,transparent 3px 6px,#8b93a0 6px 9px,transparent 9px 12px,#8b93a0 12px)}
 .sst-row svg,.sst-row img{flex:none}
-.sst-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:#e3e5e9;border-bottom:1px solid #e3e5e9}
-.sst-tabs button{min-height:50px;padding:2px;border:0;background:#fff;font-size:15px;line-height:1.2;color:#4a5260}
-.sst-tabs button:focus-visible{outline-offset:-3px}
-.sst-tabs button[aria-pressed=true]{background:#dfe9fd;color:#1d4ed8;font-weight:700;box-shadow:inset 0 -3px #2563eb}
+/* 12/25 사장님이 셋 중 고른 '가 · 진한 판': 아래 하얀 목록과 확실히 구분되게 남색 바탕, 고른 품목은 노란색 */
+.sst-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px 12px 12px;background:#1f2a44}
+.sst-tabs button{min-height:44px;padding:2px;border:0;border-radius:8px;background:#33415f;color:#fff;font-size:15px;font-weight:600;line-height:1.2}
+.sst .sst-tabs button:focus-visible{outline-color:#fff}
+.sst .sst-tabs button[aria-pressed=true]{background:#ffd84d;color:#1b2130;font-weight:800}
 .sst-mode{display:flex;margin:0 0 10px;padding:3px;border-radius:10px;background:#e4e8ef}
 .sst-mode button{flex:1;min-height:44px;border:0;border-radius:8px;background:none;font-size:15px;font-weight:700;color:#4a5260}
 .sst-mode button[aria-pressed=true]{background:#fff;color:#1d4ed8;box-shadow:0 1px 3px rgba(20,30,60,.2)}
