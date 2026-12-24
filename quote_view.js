@@ -220,9 +220,8 @@ const 그림칸 = { w: 360, h: 270 };   // 카드 3D 그림 크기
 function 옆면찍기(i) {
   const b = document.querySelector('.v-side3d[data-i="' + i + '"]');
   if (!b) return;
-  QuoteSide3D.표시사진(옆면장(i), 그림칸.w, 그림칸.h).then((r) => {
-    b.querySelector('img, span').outerHTML = '<img src="' + r.그림 + '" alt="' + esc(줄이름(DATA.라인들[i])) + ' 3D 그림">';
-    QuoteSide3D.화살표(b, r.자리);
+  QuoteSide3D.사진(옆면장(i), 그림칸.w, 그림칸.h).then((src) => {
+    b.querySelector('img, span').outerHTML = '<img src="' + src + '" alt="' + esc(줄이름(DATA.라인들[i])) + ' 3D 그림">';
   }).catch(() => { b.hidden = true; });   // 3D 를 못 여는 기기는 글만
 }
 function 옆면연결() {
@@ -255,12 +254,11 @@ function 모양3D찍기(i) {
   const 칸 = document.querySelector('.v-shapepic[data-3d="' + i + '"]');
   if (!칸) return;
   const 장 = 모양장(i), 키 = JSON.stringify(장);
-  if (!모양3D찍음.has(키)) 모양3D찍음.set(키, QuoteSide3D.표시사진(장, 그림칸.w, 그림칸.h));
-  모양3D찍음.get(키).then((r) => {
+  if (!모양3D찍음.has(키)) 모양3D찍음.set(키, QuoteSide3D.사진(장, 그림칸.w, 그림칸.h));
+  모양3D찍음.get(키).then((src) => {
     if (JSON.stringify(모양장(i)) !== 키) return;   // 그새 다른 모양을 눌렀다
     칸.classList.add('d3');
-    칸.innerHTML = '<img src="' + r.그림 + '" alt="' + esc(장.문짝) + ' 3D 그림"><b>돌려 보기</b>';
-    QuoteSide3D.화살표(칸, r.자리);
+    칸.innerHTML = '<img src="' + src + '" alt="' + esc(장.문짝) + ' 3D 그림"><b>돌려 보기</b>';
   }).catch(() => 모양3D찍음.delete(키));
 }
 /* 문짝 모양·옆면 모양은 카드에 버튼만 두고 창에서 고른다 (12/23 사장님: 한 화면에 다 펼치면 너무 길다).
