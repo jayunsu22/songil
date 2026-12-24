@@ -123,17 +123,28 @@ test('가구 문짝 × 손잡이, 샤시 그림 12가지 (12/22)', () => {
   assert.deepStrictEqual(선택.b, { 난이도: 1.43, 모양: '테두리 음각', 손잡이: '바 손잡이' });
 });
 
+test('화장대에는 방문처럼 생긴 문짝이 안 나오고 화장대 모양만 (12/25)', () => {
+  const 이름들 = S.모양들('화장대', '화장대').map((m) => m.이름);
+  assert.deepStrictEqual(이름들, ['민자'].concat(S.더모양.화장대.map((m) => m.이름)));
+  assert.deepStrictEqual(S.모양들('가구', '화장대').map((m) => m.이름), 이름들);   // 난이도 설정 화면
+  assert.ok(S.그림('화장대', '민자').includes('/shape_img/vanity0.webp') && !S.그림('가구', '민자').includes('vanity'));
+  assert.ok(S.모양들('가구', '붙박이장').some((m) => m.이름 === '루바') && !S.모양들('가구', '붙박이장').some((m) => m.이름 === '거울 옆 키큰장'));
+  // 전에 고른 줄은 배율·그림 그대로, 견적서에도 고른 것은 남는다
+  assert.strictEqual(S.배율('화장대', '루바'), 1.8);
+  assert.ok(S.견적모양들('화장대', '루바', '', '화장대').some((m) => m.이름 === '루바'));
+});
+
 test('더 넣은 모양 60가지: 그 품목에만, 그림 파일, 지우기 (12/23)', () => {
   const fs = require('fs'), path = require('path');
   const 새 = (분, 품목) => S.모양들(분, 품목).filter((m) => m.그림).length;
-  assert.deepStrictEqual([새('가구', '붙박이장'), 새('가구', '신발장'), 새('가구', '냉장고장'), 새('싱크대', '싱크대'), 새('화장대', '화장대')], [10, 10, 10, 21, 0]);
+  assert.deepStrictEqual([새('가구', '붙박이장'), 새('가구', '신발장'), 새('가구', '냉장고장'), 새('싱크대', '싱크대'), 새('화장대', '화장대')], [10, 10, 10, 21, 10]);
   assert.deepStrictEqual([새('문', '중문'), 새('문', '현관문'), 새('문', '방1문'), 새('문', '욕실문')], [10, 9, 0, 0]);
   // 상부장만 하는 품목에 '하부장' 모양이 나오지 않는다
   assert.ok(!S.모양들('가구', '싱크대 상부장').some((m) => m.이름 === '서랍 많은 하부장'));
   assert.ok(!S.모양들('가구', '싱크대 하부장').some((m) => m.이름 === '가로로 긴 상부장 2단'));
   const 모두 = Object.values(S.더모양).flat(), 이름들 = 모두.map((m) => m.이름);
-  assert.strictEqual(모두.length, 60);
-  assert.strictEqual(new Set(이름들).size, 60);
+  assert.strictEqual(모두.length, 70);
+  assert.strictEqual(new Set(이름들).size, 70);
   모두.forEach((m) => assert.ok(fs.existsSync(path.join(__dirname, '..', 'shape_img', m.그림 + '.webp')), m.이름 + ' 그림 파일'));
   assert.ok(S.그림('문', '간살문', { w: 40, h: 72 }).startsWith('<img src="/shape_img/mid7.webp'));
   // 중문에 고른 모양이 방문·현관문에 깔리지 않는다

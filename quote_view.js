@@ -240,11 +240,11 @@ function 옆면크게(i) { QuoteSide3D.크게(줄이름(DATA.라인들[i]), 옆�
    납작한 그림을 먼저 보여 주고 화면에 들어오면 3D 로 바꾼다 (같은 모양은 한 번만 찍는다). 못 찍는 기기는 납작한 그림 그대로 */
 const 모양3D찍음 = new Map();
 function 모양그림탭(l) { const 분 = l.모양분류 || '문'; return 분 === '문' || QuoteShapes.손잡이있음(분); }
-function 모양3D인가(l) { return !!l.모양 && !옆면칸있음(l) && ['문', '가구', '싱크대'].indexOf(l.모양분류 || '문') >= 0; }
+function 모양3D인가(l) { return !!l.모양 && !옆면칸있음(l) && ['문', '가구', '싱크대', '화장대'].indexOf(l.모양분류 || '문') >= 0; }
 function 모양장(i) {
   const l = DATA.라인들[i], 장 = 옆면장(i), 분 = l.모양분류 || '문', n = Number(l.수량) || 1;
   장.문짝 = QuoteShapes.지금이름(분, 장.문짝);
-  if (분 === '문') return { 종류: '문', 문짝: 장.문짝, 문짝설계: 장.문짝설계, 강조: 장.강조 };
+  if (분 === '문' || 분 === '화장대') return { 종류: 분, 문짝: 장.문짝, 문짝설계: 장.문짝설계, 강조: 장.강조 };
   장.종류 = QuoteSide.종류(l.품목명, l.단위) || (분 === '싱크대' ? '하부장' : '장');
   // 문짝만 하는 품목(3개 …)은 그 수만큼 문짝이 달린 장으로
   if (l.단위 !== 'm') { 장.문수 = Math.max(1, Math.min(10, Math.round(n))); 장.폭 = Math.max(1, 장.문수 * 0.5); }
@@ -263,7 +263,12 @@ function 모양3D찍기(i) {
 }
 /* 문짝 모양·옆면 모양은 카드에 버튼만 두고 창에서 고른다 (12/23 사장님: 한 화면에 다 펼치면 너무 길다).
    창 = 3D 그림 + 그림·금액 단추 + 이 품목 금액. 누르면 바로 바뀌고 [이대로 보기] 는 창만 닫는다 */
-function 모양탭있음(l) { return !!l.모양 && Array.isArray(l.모양들) && l.모양들.length > 1; }
+// 전에 낸 화장대 견적서에는 방문처럼 생긴 문짝이 실려 있다 - 고른 것과 기준만 남기고 안 보인다 (12/25 사장님)
+function 고를모양들(l) {
+  const 표 = QuoteShapes.모양표.화장대;
+  return l.모양분류 !== '화장대' ? l.모양들 : l.모양들.filter((m) => m.이름 === l.모양 || m.설계 || QuoteShapes.품목에맞나(표.find((x) => x.이름 === m.이름), '화장대'));
+}
+function 모양탭있음(l) { return !!l.모양 && Array.isArray(l.모양들) && 고를모양들(l).length > 1; }
 function 모양단추(i, m) {
   const l = DATA.라인들[i], 켬 = m.이름 === (모양선택[i] || l.모양), 분 = l.모양분류 || '문', 그림 = 모양그림탭(l);
   return '<button type="button" class="v-shapeb' + (켬 ? ' on' : '') + '" aria-pressed="' + 켬 + '" data-i="' + i + '" data-m="' + esc(m.이름) + '">' +
@@ -276,7 +281,7 @@ function 모양고름(i, m) {
   금액다시쓰기();
   renderSum();
 }
-function 모양버튼이름(l) { return (l.모양분류 || '문') === '문' ? '문 모양' : '문짝 모양'; }
+function 모양버튼이름(l) { const 분 = l.모양분류 || '문'; return 분 === '문' ? '문 모양' : 분 === '화장대' ? '화장대 모양' : '문짝 모양'; }
 function 고른글(i, 무엇) {
   if (무엇 === '모양') return 모양선택[i] || DATA.라인들[i].모양;
   const g = 지금옆면(i), 왼 = g.왼 !== '없음', 오른 = g.오른 !== '없음';
@@ -289,12 +294,12 @@ function 고르기버튼칸(i) {
 }
 function 고르기창(i, 무엇) {
   const l = DATA.라인들[i], 삼디 = 옆면칸있음(l) || 모양3D인가(l), 장 = () => (옆면칸있음(l) ? 옆면장(i) : 모양장(i));
-  const 제목 = 줄이름(l) + ' ' + (무엇 !== '모양' ? '옆면 모양' : (l.모양분류 || '문') === '문' ? '모양' : '문짝 모양');
+  const 제목 = 줄이름(l) + ' ' + (무엇 !== '모양' ? '옆면 모양' : ['문', '화장대'].indexOf(l.모양분류 || '문') >= 0 ? '모양' : '문짝 모양');
   const 창 = document.createElement('div');
   창.className = 'v-sheet';
   창.innerHTML = '<div class="v-sheetin" role="dialog" aria-modal="true" aria-label="' + esc(제목) + ' 고르기"><div class="v-sheeth"><b>' + esc(제목) + '</b><button type="button" class="x" aria-label="닫기">✕</button></div>' +
     '<div class="v-sheetb">' + (삼디 ? '<div class="v-sheet3d">3D 그림을 불러오고 있어요…</div>' : '') +
-    (무엇 === '모양' ? '<div class="v-shapegrid">' + l.모양들.map((m) => 모양단추(i, m)).join('') + '</div>' : 옆면고르기칸(i)) + '</div>' +
+    (무엇 === '모양' ? '<div class="v-shapegrid">' + 고를모양들(l).map((m) => 모양단추(i, m)).join('') + '</div>' : 옆면고르기칸(i)) + '</div>' +
     '<div class="v-sheetf"><span>이 품목 금액<b></b></span><button type="button" class="ok">이대로 보기</button></div></div>';
   document.body.appendChild(창);
   const 연곳 = document.activeElement, 금액 = () => { 창.querySelector('.v-sheetf b').textContent = won(줄금액(실제줄(i))); };

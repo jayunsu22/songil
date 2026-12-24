@@ -53,7 +53,7 @@
     const m = root.QuoteShapes.모양들(g.분, '').find((x) => x.이름 === it.shape.이름);
     return !m || root.QuoteShapes.품목에맞나(m, g.품목);
   }
-  const 버튼글 = (g) => (g.분 === '기타' ? '난이도' : g.분 === '문' ? '문 모양' : g.분 === '샤시' ? '샤시 모양' : g.분 === '가구' || g.분 === '싱크대' || g.분 === '화장대' ? '문짝 모양' : '모양') + ' 바꾸기';
+  const 버튼글 = (g) => (g.분 === '기타' ? '난이도' : g.분 === '문' ? '문 모양' : g.분 === '샤시' ? '샤시 모양' : g.분 === '가구' || g.분 === '싱크대' ? '문짝 모양' : '모양') + ' 바꾸기';
   const 고르기단추 = (g) => '<button type="button" class="qk-shape" data-act="shape">' + 버튼글(g) + '<small>지금 ' + esc(g.지금) + '</small></button>';
   function 칸(it, 작게) {
     const g = 정보(it);

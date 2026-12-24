@@ -131,7 +131,7 @@
   // 고르기 버튼 안 글: 분류 '문'·'샤시'·가구(가구·싱크대·화장대)
   function 버튼글(분류, 모양, mdf, 손잡이) {
     스타일();
-    if (!모양) return (분류 === '샤시' ? '🪟' : 분류 === '문' ? '🚪' : '🗄') + ' 모양 고르기';
+    if (!모양) return (분류 === '샤시' ? '🪟' : 분류 === '문' ? '🚪' : 분류 === '화장대' ? '🪞' : '🗄') + ' 모양 고르기';
     const 이름 = Q.지금이름(분류, 모양);
     const 판 = 분류 === '문' && !!mdf && Q.MDF가능('문', 이름);
     const 손 = Q.손잡이있음(분류) ? 손잡이 : '';
@@ -178,14 +178,14 @@
     const 샤시 = 분류 === '샤시';
     let 모양 = Q.지금이름(분류, o.모양 || '');
     let mdf = !!o.mdf;
-    const 제목 = 분류 === '문' ? '문 모양 고르기' : 샤시 ? '샤시 모양 고르기' : '문짝 모양 고르기';
+    const 제목 = 분류 === '문' ? '문 모양 고르기' : 샤시 ? '샤시 모양 고르기' : 분류 === '화장대' ? '화장대 모양 고르기' : '문짝 모양 고르기';
     const dim = document.createElement('div');
     dim.className = 'spk-dim';
     dim.innerHTML = '<div class="spk-sheet" role="dialog" aria-label="' + esc(제목) + '">' +
       '<div class="spk-top"><b>' + esc(제목) + '</b>' + (window.ShapeSet ? '<button type="button" class="spk-set">순서 · 배율</button>' : '') + '<button type="button" class="spk-edit">모양 지우기</button><button type="button" class="spk-x" aria-label="닫기">×</button></div><p class="spk-help" hidden></p>' +
       묶음들(분류, o.품목명, 모양).map((g) => (g.이름 ? '<div class="spk-group">' + esc(g.이름) + '</div>' : '') +
         '<div class="spk-grid' + (샤시 ? ' two' : '') + '">' + g.모양.map((m) => 칸글(분류, m)).join('') + '</div>').join('') +
-      (가구 ? 새링크('가구', '여기 없는 문짝 새로 넣기 (사진으로)', o.품목명 || 분류) : '') +
+      (가구 ? 새링크('가구', (분류 === '화장대' ? '여기 없는 모양 새로 넣기 (사진으로)' : '여기 없는 문짝 새로 넣기 (사진으로)'), o.품목명 || 분류) : '') +
       (가구 ? '<div class="spk-mdf spk-sum" hidden></div>' : '') +
       (샤시 ? '<div class="spk-mdf spk-rail" hidden><b style="font-size:13px">가운데 레일까지 시공</b>' + Q.레일그림(300, 120) +
         '<p>바깥창과 안쪽창 사이 가운데 레일까지 필름을 붙여요. \'일반 2중창\'은 레일은 빼고 창만 해요.</p></div>' : '') +
@@ -252,7 +252,7 @@
       if (합칸) {
         합칸.hidden = !모양;
         if (모양) {
-          합칸.innerHTML = '<b style="font-size:13px">고른 모양 (2짝 장으로 보기)</b><div style="display:flex;justify-content:center">' +
+          합칸.innerHTML = '<b style="font-size:13px">' + (분류 === '화장대' ? '고른 화장대' : '고른 모양 (2짝 장으로 보기)') + '</b><div style="display:flex;justify-content:center">' +
             Q.그림(분류, 모양, { two: true, w: 150, h: 113 }) + '</div><p style="text-align:center">' + esc(모양) + ' <b>×' + Q.배율글(Q.배율(분류, 모양)) + '</b></p>';
         }
       }

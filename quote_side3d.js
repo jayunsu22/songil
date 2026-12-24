@@ -139,6 +139,7 @@
     };
     const wall = std({ color: '#cbbfae', roughness: 0.95 }), floor = std({ map: 무늬('마루', 1.9, 마루), roughness: 0.42 }), skirt = std({ color: '#efe8dc', roughness: 0.6 }),
       sky = std({ color: '#a9c6d8', roughness: 1, envMapIntensity: 0.9 }), ceil = std({ color: '#d9d0c2', roughness: 0.95, emissive: '#4a4239' }), glassy = std({ color: '#c3d2d6', roughness: 0.12, metalness: 0.25 });
+    const 전구 = std({ color: '#fff3d6', roughness: 1, emissive: '#ffe9b8' });   // 켜진 등·전구
     let G = null, 크기 = null;
 
     // 손이 많이 가는 곳은 주황색으로 (12/25 사장님 '가 · 면 전체를 색칠'). hot = 고른 모양에서, hotSide = 옆면 선반·아일랜드에서
@@ -154,7 +155,7 @@
       sun.target.position.set(0, 0.9, -0.3);
       // 샤시·화장대·벽·몰딩·아치 (quote_shape3d_items.js, 12/24)
       if (root.Shape3DItems && root.Shape3DItems.있나(o.종류)) {
-        const r = root.Shape3DItems.그리기(장, o, M, { wall: wall, floor: floor, skirt: skirt, sky: sky, ceil: ceil, glassy: glassy });
+        const r = root.Shape3DItems.그리기(장, o, M, { wall: wall, floor: floor, skirt: skirt, sky: sky, ceil: ceil, glassy: glassy, lamp: 전구 });
         G.add(r.group);
         sc.add(G);
         크기 = r.크기;

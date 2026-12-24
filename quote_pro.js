@@ -739,19 +739,19 @@ function buildItem(item, 구역) {
     옆면버튼.addEventListener('click', () => 옆면고르기(item, 구역, row, 평형별));
     box.classList.add('by3d');
   }
-  // 🧊 문은 고른 모양을 3D 로 돌려 본다 (12/23 사장님)
+  // 🧊 문·화장대는 고른 모양을 3D 로 돌려 본다 (12/23 사장님, 화장대는 12/25)
   let 문3D = null;
-  if (모양분류 === '문' && window.QuoteSide3D) {
+  if ((모양분류 === '문' || 모양분류 === '화장대') && window.QuoteSide3D) {
     문3D = document.createElement('button');
     문3D.type = 'button';
     문3D.className = 'desc-btn';
     문3D.textContent = '🧊 3D 보기';
     문3D.addEventListener('click', () => {
       const s = state.선택[item.체크_ID];
-      const 모양 = PlanQuote.기본모양(s, '문');
+      const 모양 = PlanQuote.기본모양(s, 모양분류);
       if (!모양) return;
-      const 이름 = QuoteShapes.지금이름('문', 모양);
-      QuoteSide3D.크게(item.표시_품목명 + ' · ' + 이름, QuoteSide.강조장({ 종류: '문', 문짝: 이름, 문짝설계: QuoteShapes.새모양설계('문', 이름) }, QuoteShapes.배율('문', 이름)));
+      const 이름 = QuoteShapes.지금이름(모양분류, 모양);
+      QuoteSide3D.크게(item.표시_품목명 + ' · ' + 이름, QuoteSide.강조장({ 종류: 모양분류, 문짝: 이름, 문짝설계: QuoteShapes.새모양설계(모양분류, 이름) }, QuoteShapes.배율(모양분류, 이름)));
     });
     body.appendChild(문3D);
   }
