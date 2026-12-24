@@ -143,7 +143,10 @@
     const 폭목록 = (장인가 ? S.폭들 : Array.from({ length: 19 }, (_, i) => 1 + i / 2)).filter((v) => v <= (o.최대폭 || 5));
     if (폭목록.indexOf(st.폭) < 0) 폭목록.push(st.폭);
     폭목록.sort((a, b) => a - b);
-    const 지금 = () => S.정리(st, st.폭, 종류);
+    // 아일랜드는 싱크대 모양에서 고른다 (12/25 사장님). '아일랜드 · 식탁' 칸은 전에 그 칸으로 넣은 줄에만 남는다 - 금액이 말없이 바뀌지 않게
+    const 섬 = () => Q.섬모양(st.문짝), 옛식탁 = st.식탁 !== '없음';
+    const 지금 = () => S.정리(Object.assign({}, st, { 배치: 섬() || st.배치 !== '일자' ? st.배치 : '' }), st.폭, 종류);
+    const 보이는 = () => S.섬그림(st.문짝, 지금(), st.폭, 종류) || {};
     const 문수 = () => (지금() || {}).문수 || Math.min(S.최대문수(st.폭, st), S.기본문수(st.폭, 종류));
     const 장 = () => ({ 종류: 종류, 폭: st.폭, 문짝: st.문짝, 문짝설계: Q.새모양설계(o.분류, st.문짝), 옆면: 지금() || { 문수: 문수() } });
 
@@ -153,7 +156,7 @@
       '<div class="qsd-top"><b>' + esc(o.품목명) + ' ' + 낱말 + ' 고르기</b><button type="button" class="qsd-set">순서 · 배율 · 지우기</button><button type="button" class="qsd-x" aria-label="닫기">✕</button></div>' +
       '<div class="qsd-scroll"><div class="qsd-view"><p>3D 그림을 불러오고 있어요…</p></div>' +
       '<div class="qsd-at"></div><div class="qsd-body"></div></div>' +
-      '<div class="qsd-foot"><div class="qsd-sum"></div><div class="qsd-go"><button type="button" class="off">' + (장인가 ? '옆면' : 종류 === '상부장' ? '배치' : '배치 · 식탁') + ' 빼기</button><button type="button" class="ok">이대로 넣기</button></div></div></div>';
+      '<div class="qsd-foot"><div class="qsd-sum"></div><div class="qsd-go"><button type="button" class="off">' + (장인가 ? '옆면' : 종류 === '상부장' ? '배치' : 옛식탁 ? '배치 · 식탁' : '배치') + ' 빼기</button><button type="button" class="ok">이대로 넣기</button></div></div></div>';
     document.body.appendChild(dim);
     const $ = (q) => dim.querySelector(q);
     let 화면 = null, 닫힘 = false;
@@ -164,19 +167,20 @@
     // 문짝 모양. 숨긴 모양은 빼되 지금 고른 것은 보인다. 전에 손잡이까지 고른 줄은 바꾸기 전까지 그 배율
     function 문짝칸() {
       const 표 = Q.모양들(o.분류).filter((m) => m.이름 === st.문짝 || (Q.품목에맞나(m, o.품목명) && !Q.숨겼나(o.분류, m.이름)));
-      return '<div class="qsd-h">문짝 모양<small>' + esc(st.문짝) + ' ×' + Q.배율글(Q.배율(o.분류, st.문짝, 문바뀜 ? '' : o.손잡이)) + '</small></div>' +
+      return '<div class="qsd-h">' + (종류 === '싱크대' || 종류 === '하부장' ? '싱크대 · 아일랜드 모양' : '문짝 모양') + '<small>' + esc(st.문짝) + ' ×' + Q.배율글(Q.배율(o.분류, st.문짝, 문바뀜 ? '' : o.손잡이)) + '</small></div>' +
         '<div class="qsd-strip" role="group" data-rail="문짝" aria-label="문짝 모양">' + 표.map((m) => '<button type="button" data-k="문짝" data-v="' + esc(m.이름) + '" aria-pressed="' + (st.문짝 === m.이름) + '">' +
           Q.그림(o.분류, m.이름, { w: 44, h: 66 }) + '<span>' + esc(m.이름) + '</span><small>×' + Q.배율글(m.배율) + '</small></button>').join('') +
         '<a href="shape_new.html?kind=' + encodeURIComponent('가구') + '&item=' + encodeURIComponent(o.품목명) + '" target="_blank" rel="noopener">＋ 새 문짝<br>사진으로</a></div>';
     }
     // 싱크대에 이어진 아일랜드 생김새 10가지 (12/23 사장님). 고르면 붙은 식탁이 되고 배치도 그 모양으로
     function 이음칸() {
-      const 고른 = st.식탁 === '붙은' ? st.이음 : '', 표 = Q.모양들('아일랜드').filter((m) => m.이름 === 고른 || !Q.숨겼나('아일랜드', m.이름));
+      const 고른 = st.식탁 === '붙은' ? st.이음 : '', 표 = Q.더모양.아일랜드.filter((m) => !m.섬 && (m.이름 === 고른 || !Q.숨겼나('가구', m.이름)));
       return !표.length ? '' : '<div class="qsd-h">싱크대에 이어진 아일랜드' + (고른 ? '<small>' + esc(고른) + '</small>' : '') + '</div><div class="qsd-strip" role="group" data-rail="이음" aria-label="싱크대에 이어진 아일랜드">' +
         표.map((m) => '<button type="button" data-k="이음" data-v="' + esc(m.이름) + '" aria-pressed="' + (고른 === m.이름) + '">' + Q.그림('아일랜드', m.이름, { w: 72, h: 72 }) + '<span>' + esc(m.이름) + '</span></button>').join('') + '</div>';
     }
     // 정해진 생김새라 문짝 수·거울 칸을 안 고르는 모양
     const 정한모양 = () => { const m = Q.모양들(o.분류).find((x) => x.이름 === st.문짝); return m && m.품목들 && m.그림 ? m.품목들[0] : ''; };
+    const 배치맞춤 = (배치) => { if ((배치 === '일자') !== (st.배치 === '일자')) { st.배치 = 배치; st.꺾1 = 0; st.꺾2 = 0; st.문수 = 0; } };
     // 싱크대: 배치 → 길이 → 식탁 → 큰 장. 길이를 나눠도 앞면 길이(금액)는 그대로다
     function 싱크칸() {
       const 옆 = 지금() || {}, 꺾수 = 옆.배치 === 'ㄷ자' ? 2 : 옆.배치 === 'ㄱ자' ? 1 : 0;
@@ -188,17 +192,18 @@
       if (꺾수 && !o.폭고정) for (let i = 1; i <= 꺾수; i++) H += 길이눈금('꺾' + i, 꺾수 === 2 ? 좌우[i - 1] + ' 꺾인 쪽' : '꺾인 쪽', 목록(i), 옆['꺾' + i]);
       if (꺾수) H += '<p class="qsd-note">가운데 벽 ' + (st.폭 - 옆.꺾1 - (옆.꺾2 || 0)) + 'm + 꺾인 쪽 ' + 옆.꺾1 + 'm' + (옆.꺾2 ? ' + ' + 옆.꺾2 + 'm' : '') + ' = 앞면 ' + st.폭 + 'm. 나누기만 해서 금액은 그대로예요.</p>';
       if (종류 !== '상부장') {
-        H += 고르기('식탁', '아일랜드 · 식탁', S.식탁표) + 이음칸();
+        if (섬()) H += '<p class="qsd-note">아일랜드 몫은 모양 배율에 들어 있어요. 앞면 길이에는 벽 쪽 싱크대만 넣어 주세요.</p>';
+        else if (옛식탁) H += 고르기('식탁', '아일랜드 · 식탁', S.식탁표) + 이음칸();
         if (st.식탁 !== '없음') H += 길이눈금('식탁폭', '식탁 길이', S.식탁폭들, st.식탁폭);
         if (st.식탁 === '붙은' || st.식탁 === '섬') H += '<p class="qsd-note">식탁은 주방 쪽 앞면, 뒷판, 보이는 옆판을 따로 더해요. 문짝 모양 배율은 주방 쪽 문짝에만 곱해요. 앞면 길이에는 넣지 마세요.</p>';
         H += '<div class="qsd-h">큰 장</div><div class="qsd-g">' + S.큰장표.map((t) => 단추(t.이름, st[t.이름] ? '0' : '1', t.이름 + (st[t.이름] ? ' 있음' : ' 없음'), st[t.이름])).join('') + '</div>';
         if (st.냉장고장 || st.키큰장) H += '<p class="qsd-note">' + S.큰장표.filter((t) => st[t.이름]).map((t) => t.이름 + '은 ' + (t.이름 === t.품목 ? '냉장고장' : '주방 수납장') + ' 품목').join(', ') + '으로 따로 계산해요. 넣으면 그 품목도 같이 체크돼요.</p>';
       }
-      if (S.모양있음(옆)) H += '<div class="qsd-h">방향</div><div class="qsd-g">' + 단추('뒤집기', '0', '이대로', !st.뒤집기) + 단추('뒤집기', '1', '좌우 뒤집기', st.뒤집기) + '</div>';
+      if (섬() || S.모양있음(옆)) H += '<div class="qsd-h">방향</div><div class="qsd-g">' + 단추('뒤집기', '0', '이대로', !st.뒤집기) + 단추('뒤집기', '1', '좌우 뒤집기', st.뒤집기) + '</div>';
       return H;
     }
     function 그리기() {
-      const 가림 = 장인가 ? {} : S.끝가림(지금() || {});
+      const 가림 = 장인가 ? {} : S.끝가림(보이는());
       const 양쪽 = st.왼 !== '없음' && st.오른 !== '없음';
       const 옆 = 지금() || {}, n = 문수(), 자리 = Math.min(st.거울자리, n - 1), 최대 = S.최대문수(st.폭 - (옆.꺾1 || 0) - (옆.꺾2 || 0), st);
       const 문수들 = Array.from({ length: Math.max(12, n) }, (_, i) => i + 1);   // 12짝까지 (12/23 사장님). 한 짝이 20cm 가 안 되면 못 누른다
@@ -216,7 +221,7 @@
         (st.거울칸 === '없음' || 정한모양() === '냉장고장' ? '' : '<div class="qsd-h">거울을 넣을 칸 (왼쪽부터)</div><div class="qsd-g four">' +
           Array.from({ length: n }, (_, i) => 단추('거울자리', i, (i + 1) + '번째', 자리 === i)).join('') + '</div>') +
         '<p class="qsd-note">' + (장인가 ? '높이 2.3m, 옆면 폭 65cm, 칸 깊이 30cm로 계산해요. 거울 칸은 그림에만 나오고 금액은 바뀌지 않아요.'
-          : '보통 싱크대 크기로 계산해요. ' + (종류 === '하부장' ? '' : '상부장 높이 70cm · 깊이 32cm. ') + (종류 === '상부장' ? '' : '하부장 높이 82cm · 깊이 58cm.') + (st.식탁 === '섬' ? ' 아일랜드 깊이 80cm.' : st.식탁 === '붙은' ? ' 식탁 깊이 60cm.' : '')) + '</p>';
+          : '보통 싱크대 크기로 계산해요. ' + (종류 === '하부장' ? '' : '상부장 높이 70cm · 깊이 32cm. ') + (종류 === '상부장' ? '' : '하부장 높이 82cm · 깊이 58cm.') + (섬() ? '' : st.식탁 === '섬' ? ' 아일랜드 깊이 80cm.' : st.식탁 === '붙은' ? ' 식탁 깊이 60cm.' : '')) + '</p>';
       $('.qsd-at').innerHTML = (양쪽 ? ['왼쪽', '앞', '오른쪽'] : ['비스듬히', '앞', '옆']).concat('가까이').map((v) => '<button type="button" data-at="' + v + '">' + v + (v === '비스듬히' || v === '가까이' ? '' : '에서') + '</button>').join('');
       const 돈 = o.금액(st.폭, 지금(), 고른문());
       $('.qsd-sum').innerHTML = '<span>앞면 ' + won(돈.앞면) + (돈.옆면 ? '<br>' + (장인가 ? '옆면' : '옆판 · 식탁') + ' +' + won(돈.옆면) : '') + '</span><b>' + won(돈.앞면 + 돈.옆면) + '</b>';
@@ -283,11 +288,10 @@
       dim.querySelectorAll('[data-rail]').forEach((r) => { 앞눈금[r.dataset.rail] = r.scrollLeft; });
       const 켜기 = k === '뒤집기' || k === '냉장고장' || k === '키큰장';
       st[k] = 켜기 ? v === '1' : ['폭', '거울자리', '문수', '꺾1', '꺾2', '식탁폭'].indexOf(k) >= 0 ? Number(v) : v;
-      if (k === '문짝') { 문바뀜 = true; if (정한모양() === '냉장고장') st.거울칸 = '없음'; }
+      if (k === '문짝') { 문바뀜 = true; if (정한모양() === '냉장고장') st.거울칸 = '없음'; if (섬()) { st.식탁 = '없음'; st.이음 = ''; 배치맞춤(섬().배치); } }
       if (k === '이음') {
         if (st.식탁 !== '붙은') { st.식탁 = '붙은'; st.식탁폭 = Math.max(2, st.식탁폭); }
-        const 배치 = Q.모양들('아일랜드').find((m) => m.이름 === v).배치;
-        if ((배치 === '일자') !== (st.배치 === '일자')) { st.배치 = 배치; st.꺾1 = 0; st.꺾2 = 0; st.문수 = 0; }
+        배치맞춤(Q.섬모양(v).배치);
       }
       if (k === '배치') { st.꺾1 = 0; st.꺾2 = 0; st.문수 = 0; }   // 길이에 맞춰 다시 나눈다
       if (k === '폭' || k === '꺾1' || k === '꺾2') st.문수 = 0;   // 폭을 바꾸면 문짝 수는 폭에 맞춰 다시

@@ -25,7 +25,8 @@
 .sst-row{position:relative;border:1px solid #dfe2e7;border-radius:12px;background:#fff}
 .sst-row.drag{z-index:3;border-color:#2563eb;box-shadow:0 8px 24px rgba(0,0,0,.22)}
 .sst-row>div:first-child{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 0}
-.sst .sst-grip{flex:none;display:grid;place-items:center;width:44px;height:60px;border:0;background:none;touch-action:none;cursor:grab}
+.sst .sst-row.off .sst-grip{visibility:hidden}
+.sst-grip{flex:none;display:grid;place-items:center;width:44px;height:60px;border:0;background:none;touch-action:none;cursor:grab}
 .sst-grip i{width:20px;height:15px;background:linear-gradient(#8b93a0 3px,transparent 3px 6px,#8b93a0 6px 9px,transparent 9px 12px,#8b93a0 12px)}
 .sst-row svg,.sst-row img{flex:none}
 /* 12/25 사장님이 셋 중 고른 '가 · 진한 판': 아래 하얀 목록과 확실히 구분되게 남색 바탕, 고른 품목은 노란색 */
@@ -44,7 +45,6 @@
 .sst-note{display:flex;align-items:center;gap:4px;min-height:46px;margin:0;padding:0 6px 0 14px;border-top:1px solid #e3e6ec;font-size:14px;line-height:1.35;color:#4b5563}
 .sst-note span{flex:1}
 .sst-note button{flex:none;min-height:44px;padding:0 8px;border:0;background:none;color:#1d4ed8;font-size:14px;font-weight:700}
-.sst-shapes h3{margin:20px 0 8px;font-size:16px}
 .sst-desc textarea{display:block;box-sizing:border-box;width:100%;margin:0;padding:12px 14px;border:0;background:#fff;color:inherit;font:inherit;font-size:16px;line-height:1.55;resize:none;overflow:hidden}
 .sst-desc textarea:focus{outline:2px solid #2563eb;outline-offset:-2px;border-radius:0 0 12px 12px}
 .sst [hidden]{display:none!important}
@@ -132,27 +132,26 @@
       칸.forEach((k) => { if (!k.묶였나 && 칸.some((x) => x.묶였나 && x.이름 === k.이름)) k.이름 += ' (' + (k.줄들[0].단위 || '') + ' 단위)'; });
       return 칸;
     }
-    const 칸들 = ['가구', '문', '아일랜드', '샤시', '몰딩', '벽', '기타'];
+    const 칸들 = ['가구', '문', '샤시', '몰딩', '벽', '기타'];
     let 열린 = '', 고침 = false, 모양고침 = false, 닫을까 = false, 저장함 = false, 잡 = null, 일 = false;
     const 목록 = {};   // 저장 전에 고치는 사본 [{ 이름, 배율, 처음, 숨김 }]
     const 사본 = () => 칸들.forEach((k) => {
       목록[k] = Q.모양들(k).map((m) => ({ 이름: m.이름, 배율: m.배율, 처음: Q.처음배율(k, m.이름), 숨김: Q.숨겼나(k, m.이름), 원래: m, 모두: k === '가구' && !m.품목들 }));
     });
     사본();
-    // 싱크대 단추에는 아일랜드 모양도 같이 나온다 (12/25 사장님: 견적이 같이 들어간다). 이름은 두 칸에 겹치지 않는다
-    const 보일칸 = () => (번 === 1 ? ['가구', '아일랜드'] : [탭]);
-    const 보일 = (k) => 목록[k].filter((m) => Q.품목에맞나(m.원래, k === '아일랜드' ? '' : 탭들[번][2]));
-    const 모양찾기 = (n) => 보일칸().map((k) => 보일(k).find((m) => m.이름 === n)).find(Boolean);
+    // 지운 모양은 저절로 맨 아래로 (12/25 사장님). [다시 넣기] 하면 원래 자리로 돌아온다
+    const 보일 = () => 목록[탭].filter((m) => Q.품목에맞나(m.원래, 탭들[번][2])).sort((a, b) => a.숨김 - b.숨김);
+    const 모양찾기 = (n) => 목록[탭].find((m) => m.이름 === n);
 
     const dim = document.createElement('div');
     dim.className = 'sst';
     dim.innerHTML = '<div class="sst-in" role="dialog" aria-label="난이도 설정"><div class="sst-top"><b>난이도 설정</b><button type="button" class="sst-x" aria-label="닫기">✕</button></div>' +
       '<div class="sst-tabs" role="group" aria-label="품목">' + 탭들.map((t, i) => '<button type="button" data-t="' + i + '">' + t[0].replace(/^(\S{2,}|벽) (?=\S)/, '$1<br>') + '</button>').join('') + '</div>' +
       '<div class="sst-body"><div class="sst-mode" role="group" aria-label="무엇을 고칠까요"><button type="button" data-m="0">모양 · 배율</button><button type="button" data-m="1">견적서 설명</button></div>' +
-      '<p class="sst-help"></p><div class="sst-shapes"></div><div class="sst-descs"></div></div>' +
+      '<p class="sst-help"></p><div class="sst-rows"></div><div class="sst-descs"></div></div>' +
       '<div class="sst-foot"><p class="sst-msg" role="status"></p><div><button type="button" class="undo">처음 값으로</button><button type="button" class="ok">저장</button></div></div></div>';
     document.body.appendChild(dim);
-    const $ = (q) => dim.querySelector(q), 몸 = $('.sst-body'), 줄칸 = $('.sst-shapes'), 설명칸 = $('.sst-descs');
+    const $ = (q) => dim.querySelector(q), 몸 = $('.sst-body'), 줄칸 = $('.sst-rows'), 설명칸 = $('.sst-descs');
     const 말 = (t) => { $('.sst-msg').textContent = t || ''; };
     const 줄 = (n) => [...줄칸.querySelectorAll('.sst-row')].find((r) => r.dataset.n === n);
 
@@ -164,15 +163,12 @@
         : '왼쪽 줄 세 개를 끌면 순서, 파란 숫자를 누르면 배율이 바뀌어요. 이미 보낸 견적서는 그대로예요.';
       $('.undo').hidden = 설명쪽;   // 설명은 품목마다 [원래 글로]
       if (설명쪽) { 설명그리기(); return; }
-      줄칸.innerHTML = 보일칸().map((k, i) => (i ? '<h3>아일랜드 모양</h3>' : '') + '<div class="sst-rows" data-k="' + k + '">' + 줄들글(k) + '</div>').join('');
-    }
-    function 줄들글(k) {
-      const 글로 = !Q.그림분류(k) && k !== '아일랜드';   // 그림이 없는 품목은 설명으로 알아본다
-      return 보일(k).map((m) => {
-        const n = esc(m.이름), 기준 = Q.기준인가(k, m.이름), 폄 = !기준 && 열린 === m.이름;
+      const 글로 = !Q.그림분류(탭);   // 그림이 없는 품목은 설명으로 알아본다
+      줄칸.innerHTML = 보일().map((m) => {
+        const n = esc(m.이름), 기준 = Q.기준인가(탭, m.이름), 폄 = !기준 && 열린 === m.이름;
         return '<div class="sst-row' + (m.숨김 ? ' off' : '') + '" data-n="' + n + '"><div><button type="button" class="sst-grip" aria-label="' + n + ' 순서 옮기기 (위아래 화살표)"><i></i></button>' +
-          Q.그림(k, m.이름, k === '샤시' ? { w: 56, h: 40 } : { w: 32, h: 48 }) + '<b>' + n + (m.숨김 ? '<small>지운 모양</small>' : m.모두 && !기준 ? '<small>가구 모두 같이 써요</small>' : 글로 ? '<small>' + esc(m.원래.설명) + '</small>' : '') + '</b>' +
-          (k === '아일랜드' ? '' : 기준 ? '<span class="sst-fix"><strong>×1.0</strong><br>기준</span>'
+          Q.그림(탭, m.이름, 탭 === '샤시' ? { w: 56, h: 40 } : { w: 32, h: 48 }) + '<b>' + n + (m.숨김 ? '<small>지운 모양</small>' : m.모두 && !기준 ? '<small>가구 모두 같이 써요</small>' : 글로 ? '<small>' + esc(m.원래.설명) + '</small>' : '') + '</b>' +
+          (기준 ? '<span class="sst-fix"><strong>×1.0</strong><br>기준</span>'
             : '<button type="button" class="sst-mul" aria-expanded="' + 폄 + '" aria-label="' + n + ' 배율 고치기">' + 배율글(m.배율) + '</button>') +
           (기준 ? '' : '<button type="button" class="sst-del" aria-label="' + n + (m.숨김 ? ' 다시 넣기' : ' 지우기') + '">' + (m.숨김 ? '다시 넣기' : '지우기') + '</button>') + '</div>' +
           (폄 ? '<div class="sst-adj"><button type="button" data-d="-1" aria-label="0.1 내리기">−</button><input type="range" min="1" max="3" step="0.1" value="' + m.배율 + '" aria-label="' + n + ' 배율"><button type="button" data-d="1" aria-label="0.1 올리기">＋</button></div>' : '') + '</div>';
@@ -206,12 +202,14 @@
       r.querySelector('input').value = m.배율;
       고쳤다();
     }
-    function 순서맞춤(판) {
+    const 새것아래 = () => { const 줄들 = [...줄칸.children], i = 줄들.findIndex((r) => r.classList.contains('off')); return i >= 0 && 줄들.slice(i).some((r) => !r.classList.contains('off')); };
+    function 순서맞춤() {
       // 보이는 줄끼리만 자리를 바꾼다 (다른 품목에만 나오는 모양은 제자리)
-      const k = 판.dataset.k, 이름들 = [...판.children].map((r) => r.dataset.n), 전것 = 보일(k), 전 = 전것.map((m) => m.이름).join('\n');
+      const 이름들 = [...줄칸.children].map((r) => r.dataset.n), 전것 = 보일(), 전 = 전것.map((m) => m.이름).join('\n');
       const 새것 = 이름들.map((n) => 전것.find((m) => m.이름 === n));
-      목록[k] = 목록[k].map((m) => (전것.includes(m) ? 새것.shift() : m));
+      목록[탭] = 목록[탭].map((m) => (전것.includes(m) ? 새것.shift() : m));
       if (전 !== 이름들.join('\n')) 고쳤다();
+      if (새것아래()) 그리기();   // 지운 모양 아래로 끌어 내렸으면 지운 것을 다시 맨 아래로
     }
 
     function 닫기() {
@@ -269,11 +267,9 @@
       }
       if (e.target.closest('.ok')) { 저장(); return; }
       if (e.target.closest('.undo')) {
-        보일칸().forEach((k) => {
-          목록[k].forEach((m) => { m.배율 = m.처음; });
-          const 처음순서 = Q.처음순서(k);
-          목록[k].sort((a, b) => 처음순서.indexOf(a.이름) - 처음순서.indexOf(b.이름));
-        });
+        목록[탭].forEach((m) => { m.배율 = m.처음; });
+        const 처음순서 = Q.처음순서(탭);
+        목록[탭].sort((a, b) => 처음순서.indexOf(a.이름) - 처음순서.indexOf(b.이름));
         열린 = ''; 그리기(); 고쳤다();
         말('순서와 배율을 처음 값으로 돌렸어요. 저장을 눌러야 바뀌어요.');
         return;
@@ -302,7 +298,7 @@
       const r = g.closest('.sst-row'), 옆 = k < 0 ? r.previousElementSibling : r.nextElementSibling;
       if (!옆) return;
       if (k < 0) r.after(옆); else r.before(옆);
-      순서맞춤(r.parentNode);
+      순서맞춤();
     });
 
     // 끌어서 순서 바꾸기. 끄는 줄은 그대로 두고 지나친 줄을 옮긴다 (손가락이 잡은 것을 놓치지 않게)
@@ -328,9 +324,8 @@
       if (!잡 || e.pointerId !== 잡.id) return;
       잡.r.classList.remove('drag');
       잡.r.style.transform = '';
-      const 판 = 잡.r.parentNode;
       잡 = null;
-      순서맞춤(판);
+      순서맞춤();
     }
     addEventListener('pointermove', 끌기);
     addEventListener('pointerup', 놓기);

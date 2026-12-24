@@ -757,7 +757,7 @@ function 요청줄카드(줄) {
       if (!ms.value) { 바꿈({ 모양: undefined, 손잡이: undefined, 난이도: 1 }); return; }
       const 배율 = QuoteShapes.배율(분, ms.value, 줄.손잡이);
       let n = 0;
-      if (분 !== '기타') {
+      if (분 !== '기타' && !QuoteShapes.섬모양(ms.value)) {
         요청줄들().forEach((x) => {
           if (x === 줄 || x.직접 || x.모양 || QuoteShapes.분류(x.품목명) !== 분) return;
           if (!QuoteShapes.모양들(분, x.품목명).some((m) => m.이름 === ms.value)) return;   // 그 품목에 안 쓰는 새 문짝
