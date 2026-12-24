@@ -204,14 +204,14 @@ function 설명입히기() {
   }));
   return 바뀜;
 }
-// 난이도 설정 화면에 보여 줄 품목들 [{ 품목명, 원래 }] (에어테이블 시공품목정보에 있는 것만, 한 번씩)
+// 난이도 설정 화면에 보여 줄 품목들 [{ 품목명, 단위, 원래 }] (에어테이블 시공품목정보에 있는 것만, 한 번씩)
 function 설명품목들() {
   const 표 = new Map();
   ((MASTER && MASTER.zones) || []).forEach((z) => z.items.forEach((it) => {
     if (it.파생 || it.도면추가) return;
-    (it.옵션들 || [it]).forEach((o) => { const 이름 = o.품목명 || it.표시_품목명; if (이름 !== '시스템 2중창' && !표.has(이름)) 표.set(이름, o.원래설명 || ''); });
+    (it.옵션들 || [it]).forEach((o) => { const 이름 = o.품목명 || it.표시_품목명; if (이름 !== '시스템 2중창' && !표.has(이름)) 표.set(이름, { 품목명: 이름, 단위: o.단위 || it.단위, 원래: o.원래설명 || '' }); });
   }));
-  return [...표].map(([품목명, 원래]) => ({ 품목명, 원래 }));
+  return [...표.values()];
 }
 document.addEventListener('shape-list', () => {
   if (MASTER && MASTER.zones && 설명입히기()) { 파생품목붙이기(); buildAll(); 구역장수갱신(); refresh(); }
