@@ -27,6 +27,8 @@
 .qsd-sheet button{font:inherit;color:inherit;cursor:pointer}
 .qsd-top{display:flex;justify-content:space-between;align-items:center;padding:4px 4px 4px 14px}
 .qsd-top b{font-size:16px}
+.qsd-hot{position:relative}
+.qsd-sheet .qsd-why{position:absolute;right:4px;top:0;min-height:44px;padding:0 10px;border:0;background:none;color:#1e40af;font-size:14px;font-weight:700}
 .qsd-sheet .qsd-set{margin-left:auto;min-height:44px;padding:0 8px;border:0;background:none;color:#1e40af;font-size:14px;font-weight:700}
 .qsd-x{min-width:44px;min-height:44px;border:0;background:none;font-size:22px}
 .qsd-scroll{flex:1;min-height:0;overflow:auto;overflow-x:hidden}
@@ -222,7 +224,8 @@
           Array.from({ length: n }, (_, i) => 단추('거울자리', i, (i + 1) + '번째', 자리 === i)).join('') + '</div>') +
         '<p class="qsd-note">' + (장인가 ? '높이 2.3m, 옆면 폭 65cm, 칸 깊이 30cm로 계산해요. 거울 칸은 그림에만 나오고 금액은 바뀌지 않아요.'
           : '보통 싱크대 크기로 계산해요. ' + (종류 === '하부장' ? '' : '상부장 높이 70cm · 깊이 32cm. ') + (종류 === '상부장' ? '' : '하부장 높이 82cm · 깊이 58cm.') + (섬() ? '' : st.식탁 === '섬' ? ' 아일랜드 깊이 80cm.' : st.식탁 === '붙은' ? ' 식탁 깊이 60cm.' : '')) + '</p>';
-      $('.qsd-hot').innerHTML = S.손곳칸(장());
+      const 손곳 = S.손곳칸(장());
+      $('.qsd-hot').innerHTML = 손곳 && 손곳 + '<button type="button" class="qsd-why">글 고치기</button>';
       $('.qsd-at').innerHTML = (양쪽 ? ['왼쪽', '앞', '오른쪽'] : ['비스듬히', '앞', '옆']).concat('가까이').map((v) => '<button type="button" data-at="' + v + '">' + v + (v === '비스듬히' || v === '가까이' ? '' : '에서') + '</button>').join('');
       const 돈 = o.금액(st.폭, 지금(), 고른문());
       $('.qsd-sum').innerHTML = '<span>앞면 ' + won(돈.앞면) + (돈.옆면 ? '<br>' + (장인가 ? '옆면' : '옆판 · 식탁') + ' +' + won(돈.옆면) : '') + '</span><b>' + won(돈.앞면 + 돈.옆면) + '</b>';
@@ -275,8 +278,9 @@
     dim.addEventListener('click', (e) => {
       if (움직임) { 움직임 = false; return; }
       if (e.target === dim || e.target.closest('.qsd-x')) { 닫기(); return; }
-      if (e.target.closest('.qsd-set')) {
-        window.ShapeSet.열기({ 품목명: o.품목명, 닫음: (바뀜) => { if (바뀜) 다시그리기(); } });
+      const 까닭 = e.target.closest('.qsd-why');
+      if (까닭 || e.target.closest('.qsd-set')) {
+        window.ShapeSet.열기({ 품목명: o.품목명, 까닭: 까닭 ? st.문짝 : '', 닫음: (바뀜) => { if (바뀜) 다시그리기(); } });
         return;
       }
       if (e.target.closest('.ok')) { const v = 지금(), 문 = 고른문(); 닫기(); o.고름(st.폭, v, 문); return; }

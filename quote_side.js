@@ -125,21 +125,21 @@
     if (!m || !뭐 || 뭐 === '장' || 뭐 === '상부장') return 옆;
     return 정리(Object.assign({}, s, { 배치: s.배치 || m.배치, 식탁: m.섬 ? '섬' : '붙은', 식탁폭: 2, 이음: m.이름 }), 폭, 뭐);
   }
-  /* 3D 에서 주황색으로 칠한 곳(장.강조)의 까닭 글들. 장 = quote_side3d.js 에 주는 것 그대로. 칠한 곳이 없으면 [] */
+  /* 3D 에서 주황색으로 칠한 곳(장.강조)의 까닭 글들. 장 = quote_side3d.js 에 주는 것 그대로. 칠한 곳이 없으면 [], 사장님이 글을 비워 둔 곳은 '' */
   function 손곳들(장) {
     const out = [], 옆 = 장.옆면 || {}, 섬 = QuoteShapes.섬모양(장.문짝);
-    if (장.강조) out.push(장.손글 || QuoteShapes.손곳(장.문짝));
+    if (장.강조) out.push(QuoteShapes.손곳(장.MDF ? 'MDF로 막고 시공' : 장.문짝, 장.종류 === '문'));
     if (장.강조 != null && !섬 && (옆.식탁 === '붙은' || 옆.식탁 === '섬')) out.push(QuoteShapes.손곳(QuoteShapes.더모양.아일랜드[0].이름));
-    if (장.강조 != null && ['왼', '오른'].some((k) => 옆[k] === '사진' || 옆[k] === '선반')) out.push('옆면 칸 안쪽 바닥·옆·뒤까지 모두 붙여요');
-    return out.filter(Boolean);
+    if (장.강조 != null && ['왼', '오른'].some((k) => 옆[k] === '사진' || 옆[k] === '선반')) out.push(QuoteShapes.손곳('옆면 선반'));
+    return out;
   }
   // 장에 강조를 넣는다: 배율이 1.0 보다 큰 모양이면 그 모양의 손 많이 가는 곳, 옆면 선반·아일랜드는 늘
-  function 강조장(장, 배율) { return Object.assign(장, { 강조: 배율 > 1 && !!QuoteShapes.손곳(장.문짝) }); }
+  function 강조장(장, 배율) { return Object.assign(장, { 강조: 배율 > 1 && !QuoteShapes.기준인가('', 장.문짝) }); }
   // 3D 그림 바로 밑에 적는 주황 네모 + 까닭 한 줄 (견적서·방문견적 창·크게 보기가 같이 쓴다)
   function 손곳칸(장) {
     const 글 = 손곳들(장);
     return !글.length ? '' : '<div style="display:flex;gap:10px;padding:10px 12px;background:#fff6f1;color:#4a3a33;font-size:14px;line-height:1.45;text-align:left"><i style="flex:none;width:18px;height:18px;margin-top:1px;border-radius:5px;background:#ff5a36"></i>' +
-      '<div><strong style="display:block;color:#b93410;font-size:15px">손이 많이 가는 곳</strong>' + 글.map((t) => '<span style="display:block">' + t + '</span>').join('') + '</div></div>';
+      '<div><strong style="display:block;color:#b93410;font-size:15px">손이 많이 가는 곳</strong>' + 글.filter(Boolean).map((t) => '<span style="display:block">' + t.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span>').join('') + '</div></div>';
   }
   function 식탁넓이(o) {
     const t = 찾기(식탁표, (o || {}).식탁);

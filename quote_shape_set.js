@@ -5,7 +5,8 @@
    [저장] 을 눌러야 바뀐다. 서버의 '고르기 숨김' 한 줄에 숨김과 같이 저장되고(ShapePick.설정저장), 이미 낸 견적서는 그대로다.
    저장되면 document 에 'shape-setting' 을 알린다 (detail.전 = 바꾸기 전 설정) - 방문견적이 고른 품목 난이도를 새 배율로 맞춘다.
    12/25 사장님: 품목 단추를 네 칸짜리 표로, [견적서 설명] 쪽에서 견적서에 나가는 품목설명도 고친다 (품목은 quote_pro.js 설명품목들, 저장은 ShapePick.설명저장).
-   ShapeSet.열기({ 품목명, 닫음: (바뀜) => {} }) */
+   12/25 사장님: [까닭 글] 쪽에서 견적서 3D 그림 밑 '손이 많이 가는 곳' 글도 모양마다 고친다 (저장은 견적서 설명과 같은 길, 이름은 Q.손곳키).
+   ShapeSet.열기({ 품목명, 까닭: 모양 이름(그 글이 보이게 바로 연다), 닫음: (바뀜) => {} }) */
 (function () {
   const Q = window.QuoteShapes;
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,7 +41,8 @@
 .sst-mode button[aria-pressed=true]{background:#fff;color:#1d4ed8;box-shadow:0 1px 3px rgba(20,30,60,.2)}
 .sst-desc{margin:0 0 12px;border:1px solid #d3d9e3;border-radius:12px;background:#fff;overflow:hidden}
 .sst-desc>div{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 6px 0 14px;background:#eef1f6}
-.sst-desc b{font-size:16px}
+.sst-desc b{flex:1;font-size:16px}
+.sst-desc>div>svg,.sst-desc>div>img{flex:none;margin:5px 10px 5px -4px}
 .sst-desc .sst-tag{flex:none;margin-right:6px;padding:4px 10px;border-radius:14px;background:#1f2a44;color:#fff;font-size:13px;font-weight:700}
 .sst-note{display:flex;align-items:center;gap:4px;min-height:46px;margin:0;padding:0 6px 0 14px;border-top:1px solid #e3e6ec;font-size:14px;line-height:1.35;color:#4b5563}
 .sst-note span{flex:1}
@@ -88,7 +90,7 @@
       const 분 = Q.분류(글);
       return i >= 0 ? i : 분 === '문' ? 6 : Math.max(0, 탭들.findIndex((x) => x[1] === 분));
     };
-    let 번 = 처음탭(o.품목명), 탭 = 탭들[번][1], 설명쪽 = false;
+    let 번 = 처음탭(o.품목명), 탭 = 탭들[번][1], 쪽 = o.까닭 ? 2 : 0;   // 쪽: 0 모양·배율, 1 견적서 설명, 2 까닭 글
     // 견적서에 나가는 품목설명 [{ 품목명, 번: 품목 단추 순번, 원래, 처음: 저장돼 있는 글, 글 }]
     const 설명탭 = (이름) => {
       const 종류 = Q.품목종류(이름), 칸 = { 붙박이장: 0, 신발장: 0, 수납장: 0, 싱크대: 1, 냉장고장: 2, 화장대: 3, 중문: 4, 현관문: 5 }[종류];
@@ -108,6 +110,21 @@
       });
     };
     설명사본();
+    // 까닭 글 { 저장 이름 → 설명들과 같은 꼴 }. 화면에 나올 때 만든다
+    let 까닭들 = new Map();
+    const 까닭줄 = (이름) => {
+      const 문 = 탭 === '문', 키 = Q.손곳키(이름, 문);
+      if (!까닭들.has(키)) { const 글 = Q.손곳(이름, 문); 까닭들.set(키, { 품목명: 키, 평: 0, 묶음: '', 원래: Q.손곳원래(이름), 처음: 글, 글: 글 }); }
+      return 까닭들.get(키);
+    };
+    // 색이 나오는 모양만: 배율이 1.0 보다 크고 지우지 않은 것
+    function 까닭칸들() {
+      if (['문', '가구'].indexOf(탭) < 0 || 탭들[번][2] === '화장대') return [];
+      const 칸 = 보일().filter((m) => !m.숨김 && m.배율 > 1 && !Q.기준인가(탭, m.이름)).map((m) => ({ 이름: m.이름, 그림: Q.그림(탭, m.이름, { w: 32, h: 48, 강조: true }), 줄들: [까닭줄(m.이름)] }));
+      if (칸.some((k) => Q.MDF가능(탭, k.이름))) 칸.push({ 이름: '판넬을 MDF로 막고 시공할 때', 줄들: [까닭줄('MDF로 막고 시공')] });
+      if (번 === 0) 칸.push({ 이름: '옆면 선반 · 칸', 줄들: [까닭줄('옆면 선반')] });
+      return 칸;
+    }
     /* 평수만 다른 품목은 한 칸으로 묶어 함께 고친다 (12/25 사장님 '가 · 한 칸으로 묶기'). 글 속의 '20평' 은 평수마다 맞춘다.
        싱크대 전체·상부장·하부장은 이름이 달라 저절로 따로 묶인다. [따로 고치기] 로 나눌 수 있고, 따로 고쳐 저장해 둔 것은 처음부터 나뉘어 나온다 */
     const 평맞춤 = (글, 에서, 으로) => 글.replace(new RegExp('(^|\\D)' + 에서 + '평', 'g'), '$1' + 으로 + '평');
@@ -147,7 +164,7 @@
     dim.className = 'sst';
     dim.innerHTML = '<div class="sst-in" role="dialog" aria-label="난이도 설정"><div class="sst-top"><b>난이도 설정</b><button type="button" class="sst-x" aria-label="닫기">✕</button></div>' +
       '<div class="sst-tabs" role="group" aria-label="품목">' + 탭들.map((t, i) => '<button type="button" data-t="' + i + '">' + t[0].replace(/^(\S{2,}|벽) (?=\S)/, '$1<br>') + '</button>').join('') + '</div>' +
-      '<div class="sst-body"><div class="sst-mode" role="group" aria-label="무엇을 고칠까요"><button type="button" data-m="0">모양 · 배율</button><button type="button" data-m="1">견적서 설명</button></div>' +
+      '<div class="sst-body"><div class="sst-mode" role="group" aria-label="무엇을 고칠까요"><button type="button" data-m="0">모양 · 배율</button><button type="button" data-m="1">견적서 설명</button><button type="button" data-m="2">까닭 글</button></div>' +
       '<p class="sst-help"></p><div class="sst-rows"></div><div class="sst-descs"></div></div>' +
       '<div class="sst-foot"><p class="sst-msg" role="status"></p><div><button type="button" class="undo">처음 값으로</button><button type="button" class="ok">저장</button></div></div></div>';
     document.body.appendChild(dim);
@@ -157,12 +174,12 @@
 
     function 그리기() {
       dim.querySelectorAll('[data-t]').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.t) === 번));
-      dim.querySelectorAll('[data-m]').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.m === '1') === 설명쪽));
-      줄칸.hidden = 설명쪽; 설명칸.hidden = !설명쪽;
-      $('.sst-help').textContent = 설명쪽 ? '견적서에 나가는 글이에요. 고치고 [저장]을 누르면 새로 내는 견적서부터 바뀌어요.'
+      dim.querySelectorAll('[data-m]').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.m) === 쪽));
+      줄칸.hidden = !!쪽; 설명칸.hidden = !쪽;
+      $('.sst-help').textContent = 쪽 === 2 ? '견적서 3D 그림 밑 "손이 많이 가는 곳" 글이에요. 배율이 1.0보다 큰 모양만 나와요. 저장하면 이미 보낸 견적서에도 바뀐 글이 보여요.' : 쪽 ? '견적서에 나가는 글이에요. 고치고 [저장]을 누르면 새로 내는 견적서부터 바뀌어요.'
         : '왼쪽 줄 세 개를 끌면 순서, 파란 숫자를 누르면 배율이 바뀌어요. 이미 보낸 견적서는 그대로예요.';
-      $('.undo').hidden = 설명쪽;   // 설명은 품목마다 [원래 글로]
-      if (설명쪽) { 설명그리기(); return; }
+      $('.undo').hidden = !!쪽;   // 설명은 품목마다 [원래 글로]
+      if (쪽) { 설명그리기(); return; }
       const 글로 = !Q.그림분류(탭);   // 그림이 없는 품목은 설명으로 알아본다
       줄칸.innerHTML = 보일().map((m) => {
         const n = esc(m.이름), 기준 = Q.기준인가(탭, m.이름), 폄 = !기준 && 열린 === m.이름;
@@ -179,13 +196,13 @@
     const 묶음글 = (줄들) => (글같나(줄들) ? '평수 숫자는 저절로 바뀌어요' : '지금은 평수마다 글이 조금 달라요. 고치면 모두 이 글이 돼요');
     let 보인칸 = [];
     function 설명그리기() {
-      보인칸 = 설명칸들();
-      설명칸.innerHTML = 보인칸.map((k, i) => '<div class="sst-desc" data-i="' + i + '"><div><b>' + esc(k.이름) + '</b>' +
+      보인칸 = 쪽 === 2 ? 까닭칸들() : 설명칸들();
+      설명칸.innerHTML = 보인칸.map((k, i) => '<div class="sst-desc" data-i="' + i + '"><div>' + (k.그림 || '') + '<b>' + esc(k.이름) + '</b>' +
         (k.묶였나 ? '<span class="sst-tag">' + k.줄들.map((d) => d.평).join('·') + '평 함께</span>' : '') + '</div>' +
-        '<textarea rows="2" maxlength="1200" aria-label="' + esc(k.이름) + ' 설명" placeholder="설명 없음"></textarea>' +
+        '<textarea rows="' + (쪽 === 2 ? 1 : 2) + '" maxlength="' + (쪽 === 2 ? 100 : 1200) + '" aria-label="' + esc(k.이름) + (쪽 === 2 ? ' 까닭 글' : ' 설명') + '" placeholder="' + (쪽 === 2 ? '비워 두면 글 없이 색만 나와요' : '설명 없음') + '"></textarea>' +
         '<p class="sst-note"><span>' + (k.묶였나 ? 묶음글(k.줄들) : '') + '</span><button type="button" class="sst-back">원래 글로</button>' +
         (k.묶였나 ? '<button type="button" class="sst-split">따로 고치기</button>' : k.합칠 ? '<button type="button" class="sst-join">함께 고치기</button>' : '') + '</p></div>').join('') ||
-        '<p>여기에는 설명이 있는 품목이 없어요.</p>';
+        (쪽 === 2 ? '<p>이 품목에는 까닭 글이 나오는 모양이 없어요.</p>' : '<p>여기에는 설명이 있는 품목이 없어요.</p>');
       보인칸.forEach((k, i) => { const t = 설명칸.children[i].querySelector('textarea'); t.value = k.줄들[0].글; 키맞춤(t); 설명줄맞춤(i); });
     }
     function 설명줄맞춤(i) {
@@ -194,7 +211,7 @@
       if (k.묶였나) c.querySelector('.sst-note span').textContent = 묶음글(k.줄들);
       c.querySelector('.sst-note').hidden = !k.묶였나 && !k.합칠 && 원래인가(k.줄들);
     }
-    const 고쳤다 = () => { 고침 = true; if (!설명쪽) 모양고침 = true; 닫을까 = false; 말(''); };
+    const 고쳤다 = () => { 고침 = true; if (!쪽) 모양고침 = true; 닫을까 = false; 말(''); };
     function 배율(n, v) {
       const m = 모양찾기(n), r = 줄(n);
       m.배율 = Math.round(Math.max(1, Math.min(3, v)) * 10) / 10;
@@ -228,7 +245,7 @@
     document.addEventListener('keydown', 키, true);
 
     async function 저장() {
-      const 바꿀설명 = 설명들.filter((d) => d.글.trim() !== d.처음).map((d) => ({ 품목명: d.품목명, 글: d.글.trim(), 원래: d.원래 }));
+      const 바꿀설명 = 설명들.concat([...까닭들.values()]).filter((d) => d.글.trim() !== d.처음).map((d) => ({ 품목명: d.품목명, 글: d.글.trim(), 원래: d.원래 }));
       const 전 = Q.숨김목록(), 새 = Q.숨김목록();
       칸들.forEach((k) => {
         새[k] = (새[k] || []).filter((n) => !목록[k].some((m) => m.이름 === n)).concat(목록[k].filter((m) => m.숨김).map((m) => m.이름));
@@ -241,13 +258,13 @@
       일 = 설명칸.inert = true; $('.ok').disabled = $('.undo').disabled = true; 말('저장하는 중이에요…');
       try {
         if (모양고침) { await ShapePick.설정저장(새); 모양고침 = false; 저장함 = true; }
-        if (바꿀설명.length) await ShapePick.설명저장(바꿀설명, (n) => { const d = 설명들.find((x) => x.품목명 === n); d.글 = d.처음 = d.글.trim(); });
+        if (바꿀설명.length) await ShapePick.설명저장(바꿀설명, (n) => { const d = 까닭들.get(n) || 설명들.find((x) => x.품목명 === n); d.글 = d.처음 = d.글.trim(); });
         고침 = false; 저장함 = true;
         document.dispatchEvent(new CustomEvent('shape-setting', { detail: { 전: 전 } }));
-        말('저장했어요. 새로 내는 견적서부터 쓰여요.');
+        말(쪽 === 2 ? '저장했어요. 견적서에 바로 나와요.' : '저장했어요. 새로 내는 견적서부터 쓰여요.');
       } catch (e) { 말(e.message); }
       일 = 설명칸.inert = false; $('.ok').disabled = $('.undo').disabled = false;
-      if (설명쪽) 설명그리기();
+      if (쪽) 설명그리기();
     }
 
     dim.addEventListener('click', (e) => {
@@ -255,8 +272,8 @@
       if (일) return;
       const r = e.target.closest('.sst-row'), 탭단추 = e.target.closest('[data-t]');
       if (탭단추) { 번 = Number(탭단추.dataset.t); 탭 = 탭들[번][1]; 열린 = ''; 몸.scrollTop = 0; 그리기(); return; }
-      const 쪽 = e.target.closest('[data-m]');
-      if (쪽) { 설명쪽 = 쪽.dataset.m === '1'; 그리기(); return; }
+      const 쪽단추 = e.target.closest('[data-m]');
+      if (쪽단추) { 쪽 = Number(쪽단추.dataset.m); 몸.scrollTop = 0; 그리기(); return; }
       const 설명줄 = e.target.closest('.sst-desc');
       if (설명줄) {
         const k = 보인칸[설명줄.dataset.i], 묶음 = k.줄들[0].묶음;
@@ -332,8 +349,10 @@
     addEventListener('pointercancel', 놓기);
 
     그리기();
+    const 까닭으로 = () => { const i = o.까닭 && 쪽 === 2 ? 보인칸.findIndex((k) => k.이름 === o.까닭) : -1; if (i > 0) 설명칸.children[i].scrollIntoView({ block: 'center' }); };
+    까닭으로();
     // 다른 기기에서 바꾼 것을 먼저 받는다. 그새 고치기 시작했으면 지금 것을 둔다
-    ShapePick.새모양받기().then(() => { if (dim.isConnected) ShapePick.설정잠금(true); if (!고침 && !잡 && dim.isConnected) { 사본(); 설명사본(); 그리기(); } });
+    ShapePick.새모양받기().then(() => { if (dim.isConnected) ShapePick.설정잠금(true); if (!고침 && !잡 && dim.isConnected) { 사본(); 설명사본(); 까닭들 = new Map(); 그리기(); 까닭으로(); } });
   }
 
   window.ShapeSet = { 열기: 열기 };
