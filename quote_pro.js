@@ -751,7 +751,7 @@ function buildItem(item, 구역) {
       const 모양 = PlanQuote.기본모양(s, '문');
       if (!모양) return;
       const 이름 = QuoteShapes.지금이름('문', 모양);
-      QuoteSide3D.크게(item.표시_품목명 + ' · ' + 이름, { 종류: '문', 문짝: 이름, 문짝설계: QuoteShapes.새모양설계('문', 이름) });
+      QuoteSide3D.크게(item.표시_품목명 + ' · ' + 이름, QuoteSide.강조장({ 종류: '문', 문짝: 이름, 문짝설계: QuoteShapes.새모양설계('문', 이름) }, QuoteShapes.배율('문', 이름)));
     });
     body.appendChild(문3D);
   }

@@ -167,7 +167,7 @@
       줄칸.innerHTML = 보일().map((m) => {
         const n = esc(m.이름), 기준 = Q.기준인가(탭, m.이름), 폄 = !기준 && 열린 === m.이름;
         return '<div class="sst-row' + (m.숨김 ? ' off' : '') + '" data-n="' + n + '"><div><button type="button" class="sst-grip" aria-label="' + n + ' 순서 옮기기 (위아래 화살표)"><i></i></button>' +
-          Q.그림(탭, m.이름, 탭 === '샤시' ? { w: 56, h: 40 } : { w: 32, h: 48 }) + '<b>' + n + (m.숨김 ? '<small>지운 모양</small>' : m.모두 && !기준 ? '<small>가구 모두 같이 써요</small>' : 글로 ? '<small>' + esc(m.원래.설명) + '</small>' : '') + '</b>' +
+          Q.그림(탭, m.이름, 탭 === '샤시' ? { w: 56, h: 40 } : { w: 32, h: 48, 강조: m.배율 > 1 }) + '<b>' + n + (m.숨김 ? '<small>지운 모양</small>' : m.모두 && !기준 ? '<small>가구 모두 같이 써요</small>' : 글로 ? '<small>' + esc(m.원래.설명) + '</small>' : '') + '</b>' +
           (기준 ? '<span class="sst-fix"><strong>×1.0</strong><br>기준</span>'
             : '<button type="button" class="sst-mul" aria-expanded="' + 폄 + '" aria-label="' + n + ' 배율 고치기">' + 배율글(m.배율) + '</button>') +
           (기준 ? '' : '<button type="button" class="sst-del" aria-label="' + n + (m.숨김 ? ' 다시 넣기' : ' 지우기') + '">' + (m.숨김 ? '다시 넣기' : '지우기') + '</button>') + '</div>' +

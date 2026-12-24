@@ -2,6 +2,7 @@
    three.js 는 무거워서 처음 볼 때만 받는다. 필름은 고객이 정하므로 흰색 한 가지.
    장 = { 종류: 장(기본)·싱크대·상부장·하부장 | 문, 폭(m), 문짝, 손잡이, 문짝설계, 손잡이설계, 옆면: QuoteSide.정리 값 | null }
      종류 '문' 은 문짝(모양 이름)과 문짝설계만 본다
+   장.강조 = 손 많이 가는 곳을 주황색으로 칠할까 (true = 모양·옆면, false = 옆면만, 없으면 안 칠함)
    QuoteSide3D.크게(제목, 장)                                                화면 가득 열어 돌려 보는 창
    QuoteSide3D.보기(칸, 장) → Promise<{ 그리기(장), 시점(이름), 끄기() }>   손가락으로 돌려 보는 화면
    QuoteSide3D.사진(장, 너비, 높이) → Promise<그림 주소>                    견적서에 넣는 멈춘 그림 */
@@ -126,7 +127,7 @@
     // three 0.147 은 색 글자(#…)를 화면 색이 아니라 빛 양으로 읽어 온통 뿌옇게 나온다 - 바꿔서 넣는다
     const std = (o) => { const m = new T.MeshStandardMaterial(Object.assign({ envMapIntensity: 0.55 }, o)); if (o.color) m.color.convertSRGBToLinear(); return m; };
     const 흰 = std({ color: '#ebe7df', roughness: 0.42 });
-    const M = {
+    const 재질 = {
       film: 흰, side: 흰, old: std({ color: '#a98557', roughness: 0.6 }),
       dark: std({ color: '#24211e', roughness: 1, envMapIntensity: 0.3 }), groove: std({ color: '#37322c', roughness: 1, envMapIntensity: 0.5 }),
       shade: std({ color: '#a59d91', roughness: 1, envMapIntensity: 0.3 }),
@@ -140,7 +141,10 @@
       sky = std({ color: '#a9c6d8', roughness: 1, envMapIntensity: 0.9 }), ceil = std({ color: '#d9d0c2', roughness: 0.95, emissive: '#4a4239' }), glassy = std({ color: '#c3d2d6', roughness: 0.12, metalness: 0.25 });
     let G = null, 크기 = null;
 
+    // 손이 많이 가는 곳은 주황색으로 (12/25 사장님 '가 · 면 전체를 색칠'). hot = 고른 모양에서, hotSide = 옆면 선반·아일랜드에서
+    const 주황 = std({ color: '#ff5a36', roughness: 0.5, envMapIntensity: 0.4 });
     function 그리기(장) {
+      const M = 장.강조 == null ? 재질 : Object.assign({}, 재질, 장.강조 ? { hot: 주황 } : {}, 장.강조 || !root.QuoteShapes.섬모양(장.문짝) ? { hotSide: 주황 } : {});
       if (G) { sc.remove(G); G.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
       const o = 치수(장), B = root.Shape3D.box, W = o.폭, D = o.종류 === '장' ? o.깊이 : o.싱크.하부.깊이, H = o.높이;
       const 왼 = o.왼옆면 !== '없음', 오른 = o.옆면 !== '없음', 양쪽 = 왼 && 오른, 막힘 = !왼 && !오른, 쪽 = 왼 && !오른 ? -1 : 1;
@@ -345,7 +349,7 @@
     창.className = 'q3d-big';
     창.setAttribute('role', 'dialog');
     창.setAttribute('aria-label', 제목 + ' 3D 그림');
-    창.innerHTML = '<div class="q3d-bar"><b><span></span><small>손가락으로 돌려 보세요</small></b><button type="button" class="x">닫기</button></div><div class="q3d-view">3D 그림을 불러오고 있어요…</div>' +
+    창.innerHTML = '<div class="q3d-bar"><b><span></span><small>손가락으로 돌려 보세요</small></b><button type="button" class="x">닫기</button></div><div class="q3d-view">3D 그림을 불러오고 있어요…</div>' + root.QuoteSide.손곳칸(장) +
       '<div class="q3d-at">' + (양쪽 ? ['왼쪽', '앞', '오른쪽'] : 장.종류 === '문' || root.Shape3DItems && root.Shape3DItems.있나(장.종류) ? ['비스듬히', '앞'] : ['비스듬히', '앞', '옆']).map((v) => '<button type="button" data-at="' + v + '">' + v + (v === '비스듬히' ? '' : '에서') + '</button>').join('') + '</div>';
     창.querySelector('b span').textContent = 제목;
     document.body.appendChild(창);

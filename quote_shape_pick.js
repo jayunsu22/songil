@@ -163,7 +163,7 @@
   }
 
   function 칸글(분류, m) {
-    const 그림 = 분류 === '샤시' ? Q.그림('샤시', m.이름, { w: 120, h: 86 }) : Q.그림(분류, m.이름, { w: 44, h: 분류 === '문' ? 80 : 66 });
+    const 그림 = 분류 === '샤시' ? Q.그림('샤시', m.이름, { w: 120, h: 86 }) : Q.그림(분류, m.이름, { w: 44, h: 분류 === '문' ? 80 : 66, 강조: m.배율 > 1 });
     return '<button type="button" class="spk-it" style="position:relative" data-m="' + esc(m.이름) + '">' + (m.새 ? '<i class="spk-new">새</i>' : '') + 그림 +
       '<b>' + esc(m.이름) + '</b><span>' + esc(m.설명) + '</span><small>×' + Q.배율글(m.배율) + '</small><i class="spk-tag"></i></button>';
   }

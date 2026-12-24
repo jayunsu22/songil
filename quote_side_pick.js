@@ -116,7 +116,7 @@
       if (보임) 보임.observe(b);
     }
     b.lastChild.innerHTML = 버튼글(o, 이름);
-    const 키 = JSON.stringify({ 종류: o.종류, 폭: o.폭, 문짝: 이름 || '민자', 문짝설계: Q.새모양설계(o.분류, 이름 || '민자'), 옆면: o.옆면 || { 문수: S.기본문수(o.폭, o.종류) } });
+    const 키 = JSON.stringify(S.강조장({ 종류: o.종류, 폭: o.폭, 문짝: 이름 || '민자', 문짝설계: Q.새모양설계(o.분류, 이름 || '민자'), 옆면: o.옆면 || { 문수: S.기본문수(o.폭, o.종류) } }, Q.배율(o.분류, 이름 || '민자')));
     if (b._키 === 키) return;
     b._키 = 키;
     // 3D 그림이 이미 있으면 새 그림이 올 때까지 그대로 둔다 (깜빡이지 않게)
@@ -148,14 +148,14 @@
     const 지금 = () => S.정리(Object.assign({}, st, { 배치: 섬() || st.배치 !== '일자' ? st.배치 : '' }), st.폭, 종류);
     const 보이는 = () => S.섬그림(st.문짝, 지금(), st.폭, 종류) || {};
     const 문수 = () => (지금() || {}).문수 || Math.min(S.최대문수(st.폭, st), S.기본문수(st.폭, 종류));
-    const 장 = () => ({ 종류: 종류, 폭: st.폭, 문짝: st.문짝, 문짝설계: Q.새모양설계(o.분류, st.문짝), 옆면: 지금() || { 문수: 문수() } });
+    const 장 = () => S.강조장({ 종류: 종류, 폭: st.폭, 문짝: st.문짝, 문짝설계: Q.새모양설계(o.분류, st.문짝), 옆면: 지금() || { 문수: 문수() } }, Q.배율(o.분류, st.문짝));
 
     const dim = document.createElement('div');
     dim.className = 'qsd-dim';
     dim.innerHTML = '<div class="qsd-sheet" role="dialog" aria-label="' + 낱말 + ' 고르기">' +
       '<div class="qsd-top"><b>' + esc(o.품목명) + ' ' + 낱말 + ' 고르기</b><button type="button" class="qsd-set">순서 · 배율 · 지우기</button><button type="button" class="qsd-x" aria-label="닫기">✕</button></div>' +
       '<div class="qsd-scroll"><div class="qsd-view"><p>3D 그림을 불러오고 있어요…</p></div>' +
-      '<div class="qsd-at"></div><div class="qsd-body"></div></div>' +
+      '<div class="qsd-hot"></div><div class="qsd-at"></div><div class="qsd-body"></div></div>' +
       '<div class="qsd-foot"><div class="qsd-sum"></div><div class="qsd-go"><button type="button" class="off">' + (장인가 ? '옆면' : 종류 === '상부장' ? '배치' : 옛식탁 ? '배치 · 식탁' : '배치') + ' 빼기</button><button type="button" class="ok">이대로 넣기</button></div></div></div>';
     document.body.appendChild(dim);
     const $ = (q) => dim.querySelector(q);
@@ -169,14 +169,14 @@
       const 표 = Q.모양들(o.분류).filter((m) => m.이름 === st.문짝 || (Q.품목에맞나(m, o.품목명) && !Q.숨겼나(o.분류, m.이름)));
       return '<div class="qsd-h">' + (종류 === '싱크대' || 종류 === '하부장' ? '싱크대 · 아일랜드 모양' : '문짝 모양') + '<small>' + esc(st.문짝) + ' ×' + Q.배율글(Q.배율(o.분류, st.문짝, 문바뀜 ? '' : o.손잡이)) + '</small></div>' +
         '<div class="qsd-strip" role="group" data-rail="문짝" aria-label="문짝 모양">' + 표.map((m) => '<button type="button" data-k="문짝" data-v="' + esc(m.이름) + '" aria-pressed="' + (st.문짝 === m.이름) + '">' +
-          Q.그림(o.분류, m.이름, { w: 44, h: 66 }) + '<span>' + esc(m.이름) + '</span><small>×' + Q.배율글(m.배율) + '</small></button>').join('') +
+          Q.그림(o.분류, m.이름, { w: 44, h: 66, 강조: m.배율 > 1 }) + '<span>' + esc(m.이름) + '</span><small>×' + Q.배율글(m.배율) + '</small></button>').join('') +
         '<a href="shape_new.html?kind=' + encodeURIComponent('가구') + '&item=' + encodeURIComponent(o.품목명) + '" target="_blank" rel="noopener">＋ 새 문짝<br>사진으로</a></div>';
     }
     // 싱크대에 이어진 아일랜드 생김새 10가지 (12/23 사장님). 고르면 붙은 식탁이 되고 배치도 그 모양으로
     function 이음칸() {
       const 고른 = st.식탁 === '붙은' ? st.이음 : '', 표 = Q.더모양.아일랜드.filter((m) => !m.섬 && (m.이름 === 고른 || !Q.숨겼나('가구', m.이름)));
       return !표.length ? '' : '<div class="qsd-h">싱크대에 이어진 아일랜드' + (고른 ? '<small>' + esc(고른) + '</small>' : '') + '</div><div class="qsd-strip" role="group" data-rail="이음" aria-label="싱크대에 이어진 아일랜드">' +
-        표.map((m) => '<button type="button" data-k="이음" data-v="' + esc(m.이름) + '" aria-pressed="' + (고른 === m.이름) + '">' + Q.그림('아일랜드', m.이름, { w: 72, h: 72 }) + '<span>' + esc(m.이름) + '</span></button>').join('') + '</div>';
+        표.map((m) => '<button type="button" data-k="이음" data-v="' + esc(m.이름) + '" aria-pressed="' + (고른 === m.이름) + '">' + Q.그림('아일랜드', m.이름, { w: 72, h: 72, 강조: true }) + '<span>' + esc(m.이름) + '</span></button>').join('') + '</div>';
     }
     // 정해진 생김새라 문짝 수·거울 칸을 안 고르는 모양
     const 정한모양 = () => { const m = Q.모양들(o.분류).find((x) => x.이름 === st.문짝); return m && m.품목들 && m.그림 ? m.품목들[0] : ''; };
@@ -222,6 +222,7 @@
           Array.from({ length: n }, (_, i) => 단추('거울자리', i, (i + 1) + '번째', 자리 === i)).join('') + '</div>') +
         '<p class="qsd-note">' + (장인가 ? '높이 2.3m, 옆면 폭 65cm, 칸 깊이 30cm로 계산해요. 거울 칸은 그림에만 나오고 금액은 바뀌지 않아요.'
           : '보통 싱크대 크기로 계산해요. ' + (종류 === '하부장' ? '' : '상부장 높이 70cm · 깊이 32cm. ') + (종류 === '상부장' ? '' : '하부장 높이 82cm · 깊이 58cm.') + (섬() ? '' : st.식탁 === '섬' ? ' 아일랜드 깊이 80cm.' : st.식탁 === '붙은' ? ' 식탁 깊이 60cm.' : '')) + '</p>';
+      $('.qsd-hot').innerHTML = S.손곳칸(장());
       $('.qsd-at').innerHTML = (양쪽 ? ['왼쪽', '앞', '오른쪽'] : ['비스듬히', '앞', '옆']).concat('가까이').map((v) => '<button type="button" data-at="' + v + '">' + v + (v === '비스듬히' || v === '가까이' ? '' : '에서') + '</button>').join('');
       const 돈 = o.금액(st.폭, 지금(), 고른문());
       $('.qsd-sum').innerHTML = '<span>앞면 ' + won(돈.앞면) + (돈.옆면 ? '<br>' + (장인가 ? '옆면' : '옆판 · 식탁') + ' +' + won(돈.옆면) : '') + '</span><b>' + won(돈.앞면 + 돈.옆면) + '</b>';
