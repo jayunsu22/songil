@@ -302,12 +302,13 @@
     try {
       const r = await fetch(W + 'shape-list');
       const j = await r.json();
-      목록 = (j && j.모양들) || [];
+      const 받은것 = (j && j.모양들) || [];
+      목록 = 받은것.filter((m) => !Q.설명줄인가(m));   // 품목설명 고친 줄은 모양이 아니다
       if (j && j.숨김) { Q.숨김넣기(j.숨김); 설정id = j.설정id || ''; }
-      try { localStorage.setItem('quote_shapes_custom_v1', JSON.stringify(목록)); } catch (e) { /* 가득 참 */ }
+      try { localStorage.setItem('quote_shapes_custom_v1', JSON.stringify(받은것)); } catch (e) { /* 가득 참 */ }
       Q.새모양넣기(목록);
     } catch (e) {
-      try { 목록 = JSON.parse(localStorage.getItem('quote_shapes_custom_v1') || '[]'); } catch (e2) { 목록 = []; }
+      try { 목록 = JSON.parse(localStorage.getItem('quote_shapes_custom_v1') || '[]').filter((m) => !Q.설명줄인가(m)); } catch (e2) { 목록 = []; }
     }
     목록그리기();
   }

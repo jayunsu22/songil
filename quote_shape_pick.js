@@ -13,7 +13,7 @@
   /* 새 모양 목록: 폰에 저장해 둔 것을 먼저 넣고(바로 그림이 보이게), 서버 것으로 새로 고친다 */
   const 새모양키 = 'quote_shapes_custom_v1';
   const 목록주소 = 'https://primary-production-a6fa.up.railway.app/webhook/shape-list';
-  try { Q.새모양넣기(JSON.parse(localStorage.getItem(새모양키) || '[]')); } catch (e) { /* 처음 */ }
+  try { const 전것 = JSON.parse(localStorage.getItem(새모양키) || '[]'); Q.새모양넣기(전것); Q.품목설명넣기(전것); } catch (e) { /* 처음 */ }
   const 숨김키 = 'quote_shapes_hidden_v1';
   const 저장주소 = 목록주소.replace('shape-list', 'shape-save');
   let 설정id = '';
@@ -37,6 +37,25 @@
     Q.숨김넣기(새);
     return 숨김저장().catch((e) => { 숨김적기(전); throw e instanceof TypeError ? new Error('인터넷이 안 돼서 저장을 못 했어요. 다시 눌러 주세요') : e; });
   }
+  /* 견적서에 나가는 품목설명 저장 (12/25, quote_shape_set.js). 바꿀것 = [{ 품목명, 글, 원래 }], 글이 원래와 같으면 고친 줄을 지운다.
+     한 품목씩 저장하고, 중간에 끊겨도 앞에서 저장한 것은 남는다. 됐음(품목명) = 하나 저장할 때마다 */
+  async function 설명저장(바꿀것, 됐음) {
+    try {
+      for (const b of 바꿀것) {
+        const 전 = Q.고친설명(b.품목명), id = (전 && 전.id) || undefined, 되돌림 = b.글 === String(b.원래 || '').trim();
+        if (!되돌림 || id) {
+          const r = await fetch(저장주소, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(되돌림 ? { id: id, 숨김: true }
+              : { id: id, 이름: ('설명 ' + b.품목명).slice(0, 20), 분류: '손잡이', 설계: { 품목: '품목설명', 대상: b.품목명, 글: b.글, 원래: b.원래 } }) });
+          if (r.status === 401 || r.status === 403) throw new Error('사장님 열쇠가 있는 기기에서만 저장돼요');
+          if (!r.ok) throw new Error('설명을 다 저장하지 못했어요. 다시 눌러 주세요');
+        }
+        됐음(b.품목명);
+      }
+    } catch (e) {
+      throw e instanceof TypeError ? new Error('인터넷이 안 돼서 저장을 못 했어요. 다시 눌러 주세요') : e;
+    } finally { await 새모양받기(); }
+  }
   function 새모양받기() {
     if (typeof fetch !== 'function') return Promise.resolve(0);
     return fetch(목록주소).then((r) => (r.ok ? r.json() : null)).then((j) => {
@@ -44,6 +63,7 @@
       try { localStorage.setItem(새모양키, JSON.stringify(j.모양들)); } catch (e) { /* 가득 참 */ }
       if (j.숨김 && !정리중) { 설정id = j.설정id || ''; 숨김적기(j.숨김); }
       const n = Q.새모양넣기(j.모양들);
+      Q.품목설명넣기(j.모양들);
       document.dispatchEvent(new Event('shape-list'));   // 글로 고르는 칸(몰딩·벽·기타)도 새로 채우게
       return n;
     }).catch(() => 0);
@@ -250,5 +270,5 @@
     그리기();
   }
 
-  window.ShapePick = { 버튼글: 버튼글, 열기: 열기, 단계글: 단계글, 새모양받기: 새모양받기, 설정저장: 설정저장, 설정잠금: (v) => { 정리중 = v; } };
+  window.ShapePick = { 버튼글: 버튼글, 열기: 열기, 단계글: 단계글, 새모양받기: 새모양받기, 설정저장: 설정저장, 설명저장: 설명저장, 설정잠금: (v) => { 정리중 = v; } };
 })();

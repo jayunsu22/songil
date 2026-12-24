@@ -188,8 +188,37 @@ function setStatus(msg, isErr) {
    방 개수를 바꿨을 때 옛 길이가 남는다. */
 const { 샤시품목인가 } = QuoteZones;
 function 방개수() { return QuoteZones.방개수(state.방수); }
+/* 난이도 설정 화면에서 고친 품목설명을 품목에 입힌다 (12/25 사장님, 저장은 quote_shapes.js 품목설명).
+   여기서 만든 품목(구역별 몰딩·시스템 2중창)은 원래 품목 글로 다시 만들어지므로 건드리지 않는다. 바뀐 것이 있으면 true */
+function 설명입히기() {
+  let 바뀜 = false;
+  MASTER.zones.forEach((z) => z.items.forEach((it) => {
+    if (it.파생 || it.도면추가) return;
+    (it.옵션들 || [it]).forEach((o) => {
+      if (o.품목명 === '시스템 2중창') return;
+      if (o.원래설명 == null) o.원래설명 = o.품목설명 || '';
+      const 글 = QuoteShapes.품목설명(o.품목명 || it.표시_품목명, o.원래설명);
+      if (글 !== (o.품목설명 || '')) { o.품목설명 = 글; 바뀜 = true; }
+    });
+    if (바뀜 && it.옵션들) it.옵션들 = it.옵션들.filter((o) => o.품목명 !== '시스템 2중창');
+  }));
+  return 바뀜;
+}
+// 난이도 설정 화면에 보여 줄 품목들 [{ 품목명, 원래 }] (에어테이블 시공품목정보에 있는 것만, 한 번씩)
+function 설명품목들() {
+  const 표 = new Map();
+  ((MASTER && MASTER.zones) || []).forEach((z) => z.items.forEach((it) => {
+    if (it.파생 || it.도면추가) return;
+    (it.옵션들 || [it]).forEach((o) => { const 이름 = o.품목명 || it.표시_품목명; if (이름 !== '시스템 2중창' && !표.has(이름)) 표.set(이름, o.원래설명 || ''); });
+  }));
+  return [...표].map(([품목명, 원래]) => ({ 품목명, 원래 }));
+}
+document.addEventListener('shape-list', () => {
+  if (MASTER && MASTER.zones && 설명입히기()) { 파생품목붙이기(); buildAll(); 구역장수갱신(); refresh(); }
+});
 function 파생품목붙이기() {
   if (!MASTER || !MASTER.zones) return;
+  설명입히기();
   QuoteZones.파생품목붙이기(MASTER.zones, state.방수, state.도면품목, state.선택);
   // 🏢 상가 구역 (2026-12-15): 현장사진 앱에서 만든 구역 이름 그대로 견적서 구역으로 (quote_scope.js)
   QuoteScope.상가구역붙이기(MASTER.zones, state.상가구역);
