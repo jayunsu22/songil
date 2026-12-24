@@ -849,7 +849,7 @@ function buildItem(item, 구역) {
       고정풀기(s);
       if (모양칸.value) {
         s.모양 = 모양칸.value;
-        s.난이도 = QuoteShapes.배율(모양분류, s.모양, s.손잡이);
+        s.난이도 = 모양난이도(item, s);
       } else {
         delete s.모양;
         delete s.손잡이;
@@ -941,7 +941,7 @@ document.addEventListener('shape-list', 모양칸새로);
    난이도를 손으로 고쳤거나 금액을 고정한 줄은 그대로 둔다 (12/23 사장님) */
 document.addEventListener('shape-setting', (e) => {
   const 새 = QuoteShapes.숨김목록(), 맞출 = [];
-  const 셈 = (id) => { const s = state.선택[id]; return QuoteShapes.배율(QuoteShapes.분류(ROWS.get(id).item.표시_품목명), s.모양, s.손잡이); };
+  const 셈 = (id) => { const s = state.선택[id]; return 모양난이도(ROWS.get(id).item, s); };
   QuoteShapes.숨김넣기(e.detail.전);
   Object.keys(state.선택).forEach((id) => { const s = state.선택[id]; if (s.모양 && !s.고정 && ROWS.get(id) && 셈(id) === s.난이도) 맞출.push(id); });
   QuoteShapes.숨김넣기(새);
@@ -951,19 +951,25 @@ document.addEventListener('shape-setting', (e) => {
   if (맞출.length || Object.keys(state.선택).some((id) => state.선택[id].옆면)) { refresh(); persist(); }
 });
 
+// 고른 모양의 난이도. 붙박이장·신발장·수납장은 앞면 + 옆면 세트의 난이도 하나 (12/25 사장님, quote_side.js)
+function 모양난이도(item, s) {
+  const 분 = QuoteShapes.분류(item.표시_품목명);
+  return s.옆면 && s.옆면.한배율 ? QuoteSide.세트배율(분, s.모양, s.옆면, s.손잡이) : QuoteShapes.배율(분, s.모양, s.손잡이);
+}
+
 /* 🧊 옆면 고르기 (12/23). 금액 규칙은 quote_side.js, 3D 창은 quote_side_pick.js */
 function 옆면고르기(item, 구역, row, 평형별) {
   const s = state.선택[item.체크_ID];
   if (!s) return;
   const 분 = QuoteShapes.분류(item.표시_품목명);
   // 창에서 문짝을 바꿨으면 그 배율로 (안 바꿨으면 손으로 고친 난이도 그대로)
-  const 문칸 = (문) => (문 ? { 모양: 문.모양, 손잡이: undefined, 난이도: QuoteShapes.배율(분, 문.모양) } : {});
+  const 문칸 = (문, 옆면) => (문 ? { 모양: 문.모양, 손잡이: undefined, 난이도: 모양난이도(item, { 모양: 문.모양, 옆면: 옆면 }) } : {});
   QuoteSidePick.열기({
     품목명: item.표시_품목명, 종류: QuoteSide.종류(item.표시_품목명, item.단위), 폭: s.수량, 최대폭: item.최대수량, 폭고정: 평형별, 옆면: s.옆면,
     분류: 분, 모양: s.모양, 손잡이: s.손잡이,
     // 고치면 고정 금액은 풀리므로 단가로 계산한 금액을 보여 준다
     금액: (폭, 옆면, 문) => {
-      const 줄 = 품목줄(item, 구역, Object.assign({}, s, { 수량: 폭, 옆면: 옆면, 고정: null }, 문칸(문)));
+      const 줄 = 품목줄(item, 구역, Object.assign({}, s, { 수량: 폭, 옆면: 옆면, 고정: null }, 문칸(문, 옆면)));
       const 몫 = QuoteCalc.옆면몫(줄);
       const 합 = QuoteCalc.lineAmount(줄);
       return { 앞면: 합 - (몫 ? 몫.금액 : 0), 옆면: 몫 ? 몫.금액 : 0 };
@@ -1328,12 +1334,13 @@ function 품목줄(item, 구역, s) {
     견적기준: o.견적기준,
     공통설명: o.공통설명,
   }, 모양줄(item, s), QuoteSide.가능(item.표시_품목명, o.단위) ? QuoteSide.줄칸(s.옆면, s.수량, QuoteSide.종류(item.표시_품목명, o.단위),
-    QuoteSide.식탁문배율(s.모양, QuoteShapes.배율(QuoteShapes.분류(item.표시_품목명), s.모양, s.손잡이))) : {}, 옆면배율줄(item, o.단위), 범위줄(item, s), 고정 ? { 직접금액: 고정.금액, 인건비: 고정.인건비, 자재비: 고정.자재비 } : {}));
+    s.옆면 && s.옆면.한배율 ? s.난이도 || 1 : QuoteSide.식탁문배율(s.모양, QuoteShapes.배율(QuoteShapes.분류(item.표시_품목명), s.모양, s.손잡이))) : {}, 옆면배율줄(item, o.단위), 범위줄(item, s), 고정 ? { 직접금액: 고정.금액, 인건비: 고정.인건비, 자재비: 고정.자재비 } : {}));
 }
 
 // 견적서에서 업체가 옆면을 바꿔 볼 때 쓸 배율 (난이도 설정에서 고친 것만, 12/25). 견적서는 설정을 안 받으니 줄에 싣는다
 function 옆면배율줄(item, 단위) {
-  const 정한 = QuoteShapes.옆면설정();
+  const 정한 = {};
+  Object.entries(QuoteShapes.옆면설정()).forEach(([k, v]) => { if (QuoteSide.옆면표.some((t) => t.이름 === k)) 정한[k] = v; });   // 세트 난이도는 모양들에 싣는다
   return QuoteSide.종류(item.표시_품목명, 단위) === '장' && Object.keys(정한).length ? { 옆면배율: 정한 } : {};
 }
 
@@ -1438,9 +1445,15 @@ function 모양줄(item, s) {
   // 가구는 손잡이 배율까지 곱한 배율로 싣는다 (견적서 모양 탭은 문짝만 바꾸고 손잡이는 그대로)
   const 손 = QuoteShapes.손잡이있음(분) && s.손잡이 ? s.손잡이 : '';
   return Object.assign({ 모양: QuoteShapes.지금이름(분, 모양), 모양분류: 분,
-    모양들: QuoteShapes.견적모양들(분, 모양, 손, item.표시_품목명) },
+    모양들: 세트싣기(item, s, 분, 손, QuoteShapes.견적모양들(분, 모양, 손, item.표시_품목명)) },
     손 ? { 손잡이: 손 } : {},
     s.MDF && QuoteShapes.MDF가능(분, QuoteShapes.지금이름(분, 모양)) ? { MDF: true } : {});
+}
+
+// 견적서에서 업체가 앞면·옆면을 바꿔 볼 난이도 (12/25). 옆면을 옛 계산으로 넣어 둔 줄은 옛 계산 그대로 보낸다
+function 세트싣기(item, s, 분, 손, 모양들) {
+  if (!QuoteSide.세트품목(item.표시_품목명, 고른옵션(item, s).단위) || (QuoteSide.옆보임(s.옆면) && !s.옆면.한배율)) return 모양들;
+  return 모양들.map((m) => Object.assign({}, m, { 옆배율: QuoteSide.세트표(분, m.이름, 손) }));
 }
 
 // 견적요청에서 직접 품목으로 들어온 줄의 모양 (견적요청 화면에서 고른 것)

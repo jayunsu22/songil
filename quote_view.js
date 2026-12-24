@@ -121,6 +121,7 @@ const 옆면선택 = {};
 const 바꾼수세기 = () => [종류선택, 모양선택, 옆면선택].reduce((s, x) => s + Object.keys(x).length, 0);
 function 옆면곱(l, i, 고른) {
   const g = 고른 || 옆면선택[i];
+  if (g && QuoteSide.세트줄인가(l)) return Object.assign({}, l, { 옆면: Object.assign({}, l.옆면, g) });   // 금액은 모양곱에서 한 번에
   return g ? QuoteSide.옆면바꾼줄(l, g) : l;
 }
 function 원래옆면(i) { const 옆 = DATA.라인들[i].옆면 || {}; return { 왼: 옆.왼 || '없음', 오른: 옆.오른 || '없음' }; }
@@ -139,6 +140,7 @@ function 옆면더(i, 쪽, 이름) {
 function 모양곱(l, i, 모양) {
   const m = 모양 !== undefined ? 모양 : 모양선택[i];
   const 원 = DATA.라인들[i];
+  if (QuoteSide.세트줄인가(원)) return QuoteSide.세트바꾼줄(원, m, l.옆면);   // 앞면 + 옆면에 난이도 하나 (12/25)
   if (!m || m === 원.모양) return l;
   const 새 = (원.모양들 || []).find((x) => x.이름 === m);
   return QuoteShapes.비곱한줄(새 ? QuoteSide.문배율바꾼줄(l, QuoteSide.식탁문배율(m, 새.배율)) : l, QuoteShapes.금액비(원, m));
@@ -162,6 +164,10 @@ function 모양근거(i) {
   const l = DATA.라인들[i];
   const m = 모양선택[i] || l.모양;
   const 새 = (l.모양들 || []).find((x) => x.이름 === m);
+  if (QuoteSide.세트줄인가(l)) {
+    const 새줄 = 실제줄(i), 옆 = 새줄.옆면 || {}, 글 = QuoteSide.옆면표.filter((t) => t.넓이 && (옆.왼 === t.이름 || 옆.오른 === t.이름)).map((t) => t.글);
+    return QuoteShapes.근거글([m].concat(글.length ? '옆면 ' + 글.join(' · ') : []).join(' + '), 새줄.난이도, l.모양분류);
+  }
   // 모양분류가 없는 줄은 12/13 처음 낸 문 견적서다
   return QuoteShapes.근거글(m, 모양선택[i] && 새 ? 새.배율 : l.난이도, l.모양분류 || '문', (l.모양들 || []).some((x) => x.이름 === '민자') ? '민자' : ((l.모양들 || [])[0] || {}).이름,
     l.MDF && !모양선택[i]);   // 손잡이는 견적서에 안 보인다 (12/23 사장님). 전에 낸 견적서 금액은 그대로
@@ -183,10 +189,11 @@ function 모양설계(l, 이름) { return ((l.모양들 || []).find((m) => m.이
 // 지금 보이는 모양의 배율 (낸 모양은 그 줄의 난이도)
 function 보이는배율(i) {
   const l = DATA.라인들[i], 이름 = 모양선택[i] || l.모양, m = (l.모양들 || []).find((x) => x.이름 === 이름);
+  if (QuoteSide.세트줄인가(l) && (옆면선택[i] || QuoteSide.옆보임(l.옆면))) return (m && m.배율) || 1;   // 옆면 때문에 오른 난이도로 앞면까지 주황색이 되지 않게 (12/25)
   return (!모양선택[i] && l.난이도) || (m && m.배율) || 1;
 }
 function 옆면장(i) {
-  const l = DATA.라인들[i], 바꿈 = 모양선택[i], 옆 = 옆면곱(l, i).옆면;
+  const l = DATA.라인들[i], 바꿈 = 모양선택[i], 옆 = 실제줄(i).옆면;
   const 장 = QuoteSide.강조장({ 종류: (l.옆면 && l.옆면.종류) || QuoteSide.종류(l.품목명, l.단위) || '장', 폭: l.수량, 문짝: 바꿈 || l.모양 || '민자', 문짝설계: 바꿈 ? 모양설계(l, 바꿈) : l.모양설계, 옆면: 옆 }, 보이는배율(i));
   return 장;
 }
@@ -204,9 +211,10 @@ function 옆면칸(i) {
 function 옆면글(l) { return QuoteSide.글들(l.옆면).map((t) => '<li>' + esc(t) + '</li>').join(''); }
 // 왼쪽·오른쪽 옆면을 고르는 단추 (고르기 창 안)
 function 옆면고르기칸(i) {
-  const 지금 = 지금옆면(i);
+  const 지금 = 지금옆면(i), 표 = ((DATA.라인들[i].모양들 || []).find((m) => m.이름 === (모양선택[i] || DATA.라인들[i].모양)) || {}).옆배율;
+  const 되나 = (쪽, v) => !표 || v === 지금[쪽] || v === 원래옆면(i)[쪽] || QuoteSide.되는세트(표, Object.assign({}, 지금, { [쪽]: v }));   // 지운 모양은 안 보인다
   return QuoteSide.고를옆면(DATA.라인들[i]).map((k) => '<div class="v-sidepick" role="group" aria-label="' + k.글 + ' 고르기"><h4>' + k.글 + '</h4><div>' +
-    k.표.map((t) => '<button type="button" class="v-sideb' + (지금[k.쪽] === t.이름 ? ' on' : '') + '" aria-pressed="' + (지금[k.쪽] === t.이름) + '" data-i="' + i + '" data-s="' + k.쪽 + '" data-v="' + t.이름 + '">' +
+    k.표.filter((t) => 되나(k.쪽, t.이름)).map((t) => '<button type="button" class="v-sideb' + (지금[k.쪽] === t.이름 ? ' on' : '') + '" aria-pressed="' + (지금[k.쪽] === t.이름) + '" data-i="' + i + '" data-s="' + k.쪽 + '" data-v="' + t.이름 + '">' +
       esc(t.글) + (원래옆면(i)[k.쪽] === t.이름 ? '<em>처음 견적</em>' : '') + '<small>' + 옆면더(i, k.쪽, t.이름) + '</small></button>').join('') + '</div></div>').join('');
 }
 function 옆면고름(i, 쪽, 이름) {
@@ -299,7 +307,7 @@ function 고르기창(i, 무엇) {
   창.className = 'v-sheet';
   창.innerHTML = '<div class="v-sheetin" role="dialog" aria-modal="true" aria-label="' + esc(제목) + ' 고르기"><div class="v-sheeth"><b>' + esc(제목) + '</b><button type="button" class="x" aria-label="닫기">✕</button></div>' +
     '<div class="v-sheetb">' + (삼디 ? '<div class="v-sheet3d">3D 그림을 불러오고 있어요…</div>' : '') +
-    (무엇 === '모양' ? '<div class="v-shapegrid">' + 고를모양들(l).map((m) => 모양단추(i, m)).join('') + '</div>' : 옆면고르기칸(i)) + '</div>' +
+    (무엇 === '모양' ? '<div class="v-shapegrid">' + 고를모양들(l).filter((m) => m.이름 === l.모양 || m.이름 === 모양선택[i] || !m.옆배율 || QuoteSide.되는세트(m.옆배율, 지금옆면(i))).map((m) => 모양단추(i, m)).join('') + '</div>' : 옆면고르기칸(i)) + '</div>' +
     '<div class="v-sheetf"><span>이 품목 금액<b></b></span><button type="button" class="ok">이대로 보기</button></div></div>';
   document.body.appendChild(창);
   const 연곳 = document.activeElement, 금액 = () => { 창.querySelector('.v-sheetf b').textContent = won(줄금액(실제줄(i))); };

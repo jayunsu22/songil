@@ -1,7 +1,8 @@
 /* ⚙ 모양 순서 · 배율 · 지우기 (2026-12-23 사장님). 품목 단추를 누르면 그 품목에 나오는 모양이 보이고,
    순서를 끌어서 바꾸고 배율을 1.0~3.0 으로 고치고 안 쓰는 모양을 지운다(숨김 - 다시 넣을 수 있다).
    지우기는 품목 단추마다 따로 (12/25 사장님), 배율·순서는 같은 모양이면 같이 쓴다. 화장대는 화장대 모양만 (12/25).
-   붙박이장·냉장고장에는 맨 위에 옆면 배율도 (12/25 사장님, 금액은 quote_side.js).
+   붙박이장·신발장은 앞면 + 옆면을 붙인 모양(세트)이 한 줄이고 난이도도 하나, 지우기도 세트마다 (12/25 사장님 '나 · 한 줄에 하나씩').
+   냉장고장에는 맨 위에 옆면 배율이 따로 있다 (금액은 둘 다 quote_side.js).
    방문견적 첫 화면 [⚙ 난이도 설정]·3D 고르기 창(quote_side_pick.js)·모양 고르기 창(quote_shape_pick.js)의 [순서 · 배율] 에서 연다.
    [저장] 을 눌러야 바뀐다. 서버의 '고르기 숨김' 한 줄에 숨김과 같이 저장되고(ShapePick.설정저장), 이미 낸 견적서는 그대로다.
    저장되면 document 에 'shape-setting' 을 알린다 (detail.전 = 바꾸기 전 설정) - 방문견적이 고른 품목 난이도를 새 배율로 맞춘다.
@@ -30,6 +31,17 @@
 .sst-grip{flex:none;display:grid;place-items:center;width:44px;height:60px;border:0;background:none;touch-action:none;cursor:grab}
 .sst-grip i{width:20px;height:15px;background:linear-gradient(#8b93a0 3px,transparent 3px 6px,#8b93a0 6px 9px,transparent 9px 12px,#8b93a0 12px)}
 .sst-row svg,.sst-row img{flex:none}
+.sst-row.set>div:first-child{gap:4px}
+.sst .set .sst-grip{width:36px;height:120px}
+.sst-pic{flex:none;display:block;width:105px;height:120px;border-radius:8px;overflow:hidden;background:#e9e4da}
+.sst-pic img{display:block;width:105px;height:120px;object-fit:cover;object-position:right}
+.sst-pic svg{display:block;margin:20px auto}
+.sst-set{flex:1;min-width:0;padding-left:8px}
+.sst .sst-set b{display:block}
+.sst-set em{display:block;margin:2px 0 8px;font-size:15px;font-style:normal;font-weight:700;line-height:1.3;color:#1d4ed8}
+.sst-row.off .sst-set em{color:#6b7280}
+.sst-set>div{display:flex;align-items:center;gap:8px}
+.sst-set small{display:block;margin-top:4px;font-size:13px;color:#6b7280}
 .sst-side h3{margin:4px 0 8px;font-size:16px}
 .sst-side .sst-rows+h3{margin-top:20px}
 .sst-side h3 small{margin-left:6px;font-size:13px;font-weight:500;color:#6b7280}
@@ -141,18 +153,28 @@
     let 열린 = '', 고침 = false, 모양고침 = false, 닫을까 = false, 저장함 = false, 잡 = null, 일 = false;
     const 목록 = {};   // 저장 전에 고치는 사본 [{ 이름, 배율, 처음, 숨김 }]
     let 옆줄 = [];   // 옆면 배율 (12/25 사장님)
+    let 세트들 = [], 세트순서고침 = false;   // 앞면 + 옆면 세트 (12/25 사장님). '벽에 붙음' 의 난이도는 앞면 모양의 난이도 그 자체다
+    const 세트사본 = () => {
+      const 지운 = Q.옆면숨김(), 정한 = Q.옆면설정(), 순서 = Q.옆면순서(), 자리 = (x) => { const i = 순서.indexOf(x.키); return i < 0 ? 순서.length : i; };
+      세트순서고침 = 순서.length > 0;
+      세트들 = 목록.가구.filter((m) => Q.품목에맞나(m.원래, '붙박이장')).flatMap((m) => QuoteSide.옆면표.map((t, i) => {
+        const 키 = Q.세트키(m.이름, i), x = { 이름: '세트:' + 키, 키: 키, 앞: m, 옆: t, 번: i, 글: m.이름 + ' + ' + t.글, 기준: Q.기준인가('옆면', 키),
+          지움: !Q.기준인가('가구', m.이름) && m.지운.includes('붙박이장') || 지운.includes(키), 제값: 정한[키] || QuoteSide.세트처음(m.배율, t.이름) };
+        return Object.defineProperty(x, '배율', { get: () => (i ? x.제값 : m.배율), set: (v) => { if (i) x.제값 = v; else m.배율 = v; } });
+      })).sort((a, b) => 자리(a) - 자리(b));
+    };
     const 사본 = () => 칸들.forEach((k) => {
       목록[k] = Q.모양들(k).map((m) => ({ 이름: m.이름, 배율: m.배율, 처음: Q.처음배율(k, m.이름), 지운: Q.지운칸들(k, m), 나옴: Q.나오는칸들(k, m), 원래: m }));
     });
     const 옆사본 = () => { 옆줄 = QuoteSide.옆면표.filter((t) => t.넓이).map((t) => ({ 이름: '옆면:' + t.이름, 키: t.이름, 글: t.글, 기준: !t.칸, 배율: t.칸 ? Q.옆면설정()[t.이름] || QuoteSide.선반배율 : 1, 처음: t.칸 ? QuoteSide.선반배율 : 1 })); };
-    사본(); 옆사본();
-    const 옆있나 = () => ['붙박이장', '냉장고장'].includes(탭들[번][2]);
+    사본(); 옆사본(); 세트사본();
+    const 옆있나 = () => 탭들[번][2] === '냉장고장', 세트탭 = () => 탭들[번][2] === '붙박이장';
     // 지금 품목 단추에서 지웠나. 한 품목에만 나오는 모양은 그 하나
     const 여기 = (m) => (m.나옴.length < 2 ? m.나옴[0] : 탭들[번][2]);
-    const 숨김 = (m) => m.지운.includes(여기(m));
+    const 숨김 = (m) => (m.옆 ? m.지움 : m.지운.includes(여기(m)));
     // 지운 모양은 저절로 맨 아래로 (12/25 사장님). [다시 넣기] 하면 원래 자리로 돌아온다
-    const 보일 = () => 목록[탭].filter((m) => Q.품목에맞나(m.원래, 탭들[번][2])).sort((a, b) => 숨김(a) - 숨김(b));
-    const 모양찾기 = (n) => 목록[탭].concat(옆줄).find((m) => m.이름 === n);
+    const 보일 = () => (세트탭() ? 세트들.slice() : 목록[탭].filter((m) => Q.품목에맞나(m.원래, 탭들[번][2]))).sort((a, b) => 숨김(a) - 숨김(b));
+    const 모양찾기 = (n) => 목록[탭].concat(옆줄, 세트들).find((m) => m.이름 === n);
 
     const dim = document.createElement('div');
     dim.className = 'sst';
@@ -178,7 +200,7 @@
       const 조절 = (m, n) => '<div class="sst-adj"><button type="button" data-d="-1" aria-label="0.1 내리기">−</button><input type="range" min="1" max="3" step="0.1" value="' + m.배율 + '" aria-label="' + n + ' 배율"><button type="button" data-d="1" aria-label="0.1 올리기">＋</button></div>';
       const 배율칸 = (m, n, 기준, 폄) => (기준 ? '<span class="sst-fix"><strong>×1.0</strong><br>기준</span>'
         : '<button type="button" class="sst-mul" aria-expanded="' + 폄 + '" aria-label="' + n + ' 배율 고치기">' + 배율글(m.배율) + '</button>');
-      if (옆있나()) 옆칸.innerHTML = '<h3>옆면 모양 <small>신발장·수납장·냉장고장도 같은 배율</small></h3><div class="sst-rows">' + 옆줄.map((m) => {
+      if (옆있나()) 옆칸.innerHTML = '<h3>옆면 모양</h3><div class="sst-rows">' + 옆줄.map((m) => {
         const n = esc(m.글), 폄 = !m.기준 && 열린 === m.이름;
         return '<div class="sst-row" data-n="' + m.이름 + '"><div><img src="/shape_img/side_' + ({ 평평: 'flat', 사진: 'mix', 선반: 'open' })[m.키] + '.webp?v=1" width="64" height="64" style="object-fit:cover;border-radius:6px;margin-left:10px" alt=""><b>' + n + '</b>' +
           배율칸(m, n, m.기준, 폄) + '</div>' + (폄 ? 조절(m, n) : '') + '</div>';
@@ -186,6 +208,17 @@
       const 글로 = !Q.그림분류(탭);   // 그림이 없는 품목은 설명으로 알아본다
       const 지운수 = 보일().filter(숨김).length;
       모두단추.hidden = 지운수 < 2; 모두단추.textContent = '지운 모양 ' + 지운수 + '개 모두 다시 넣기';
+      if (세트탭()) {
+        줄칸.innerHTML = 보일().map((m) => {
+          const n = esc(m.글), 폄 = !m.기준 && 열린 === m.이름, 다른 = m.번 || m.앞.나옴.length < 2 ? [] : m.앞.나옴.filter((t) => t !== '붙박이장');
+          return '<div class="sst-row set' + (m.지움 ? ' off' : '') + '" data-n="' + esc(m.이름) + '"><div><button type="button" class="sst-grip" aria-label="' + n + ' 순서 옮기기 (위아래 화살표)"><i></i></button>' +
+            '<span class="sst-pic">' + 세트그림(m) + '</span><div class="sst-set"><b>' + esc(m.앞.이름) + '</b><em>+ ' + esc(m.옆.글) + '</em><div>' + 배율칸(m, n, m.기준, 폄) +
+            (m.기준 ? '' : '<button type="button" class="sst-del" aria-label="' + n + (m.지움 ? ' 다시 넣기' : ' 지우기') + '">' + (m.지움 ? '다시 넣기' : '지우기') + '</button>') + '</div>' +
+            (다른.length && !m.기준 ? '<small>배율은 ' + 다른.join('·') + '도 같이</small>' : '') + '</div></div>' + (폄 ? 조절(m, n) : '') + '</div>';
+        }).join('');
+        새모양찍기();
+        return;
+      }
       줄칸.innerHTML = 보일().map((m) => {
         const n = esc(m.이름), 기준 = Q.기준인가(탭, m.이름), 폄 = !기준 && 열린 === m.이름;
         return '<div class="sst-row' + (숨김(m) ? ' off' : '') + '" data-n="' + n + '"><div><button type="button" class="sst-grip" aria-label="' + n + ' 순서 옮기기 (위아래 화살표)"><i></i></button>' +
@@ -194,6 +227,25 @@
           (기준 ? '' : '<button type="button" class="sst-del" aria-label="' + n + (숨김(m) ? ' 다시 넣기' : ' 지우기') + '">' + (숨김(m) ? '다시 넣기' : '지우기') + '</button>') + '</div>' +
           (폄 ? 조절(m, n) : '') + '</div>';
       }).join('');
+    }
+    // 앞면과 옆면이 붙은 3D 그림. 새로 넣은 문짝은 그림 파일이 없어 그 자리에서 찍는다
+    const 찍은 = new Map();
+    function 세트그림(m) {
+      const 글 = Q.세트그림(m.앞.이름), 색 = m.앞.배율 > 1 && 글 !== 'g0';
+      if (글) return '<img src="/shape_img/set_' + 글 + '_' + m.번 + (색 ? 'h' : '') + '.webp?v=1" width="105" height="120" alt="" loading="lazy">';
+      return 찍은.get(m.키) ? '<img src="' + 찍은.get(m.키) + '" alt="">' : Q.그림('가구', m.앞.이름, { two: true, w: 100, h: 80, 강조: 색 });
+    }
+    async function 새모양찍기() {
+      if (!window.QuoteSide3D) return;
+      for (const m of 세트들.filter((x) => !Q.세트그림(x.앞.이름) && !찍은.has(x.키))) {
+        찍은.set(m.키, '');
+        try {
+          const src = await window.QuoteSide3D.사진(QuoteSide.강조장({ 종류: '장', 폭: 1.5, 문짝: m.앞.이름, 문짝설계: Q.새모양설계('가구', m.앞.이름), 옆면: { 왼: '없음', 오른: m.옆.이름, 거울칸: '없음', 문수: 3 } }, m.앞.배율), 240, 240);
+          찍은.set(m.키, src);
+          const r = 줄(m.이름);
+          if (r) r.querySelector('.sst-pic').innerHTML = 세트그림(m);
+        } catch (e) { 찍은.delete(m.키); return; }   // 3D 를 못 여는 기기는 납작한 그림 그대로
+      }
     }
     const 키맞춤 = (t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
     const 원래인가 = (줄들) => 줄들.every((d) => d.글.trim() === d.원래.trim());
@@ -228,8 +280,17 @@
       // 보이는 줄끼리만 자리를 바꾼다 (다른 품목에만 나오는 모양은 제자리)
       const 이름들 = [...줄칸.children].map((r) => r.dataset.n), 전것 = 보일(), 전 = 전것.map((m) => m.이름).join('\n');
       const 새것 = 이름들.map((n) => 전것.find((m) => m.이름 === n));
-      목록[탭] = 목록[탭].map((m) => (전것.includes(m) ? 새것.shift() : m));
-      if (전 !== 이름들.join('\n')) 고쳤다();
+      if (세트탭()) 세트들 = 새것;
+      else 목록[탭] = 목록[탭].map((m) => (전것.includes(m) ? 새것.shift() : m));
+      if (전 !== 이름들.join('\n')) {
+        고쳤다();
+        if (세트탭()) {   // 3D 고르기 창의 문짝 순서도 위에서부터 처음 나온 앞면 순서로
+          세트순서고침 = true;
+          const 앞들 = [...new Set(보일().map((x) => x.앞))];
+          목록.가구 = 목록.가구.map((m) => (앞들.includes(m) ? 앞들.find((x) => !x.놓음 && (x.놓음 = true)) : m));
+          목록.가구.forEach((m) => { delete m.놓음; });
+        }
+      }
       if (새것아래()) 그리기();   // 지운 모양 아래로 끌어 내렸으면 지운 것을 다시 맨 아래로
     }
 
@@ -250,7 +311,10 @@
 
     async function 저장() {
       const 바꿀설명 = 설명들.filter((d) => d.글.trim() !== d.처음).map((d) => ({ 품목명: d.품목명, 글: d.글.trim(), 원래: d.원래 }));
-      const 전 = Q.숨김목록(), 새 = Q.숨김목록();
+      const 전 = Q.숨김목록(), 새 = Q.숨김목록(), 앞들 = [...new Set(세트들.map((x) => x.앞))];
+      // 옆면 네 가지를 다 지운 앞면은 앞면째 지운 것으로 (방문견적·견적서의 문짝 목록에서도 빠진다)
+      const 다지움 = (m) => 세트들.filter((x) => x.앞 === m).every((x) => x.지움);
+      앞들.forEach((m) => { m.지운 = m.지운.filter((t) => t !== '붙박이장').concat(다지움(m) ? '붙박이장' : []); });
       칸들.forEach((k) => {
         새[k] = (새[k] || []).filter((n) => !목록[k].some((m) => Q.지움글인가(n, m.이름))).concat(...목록[k].map((m) => Q.지움글(k, m.원래, m.지운)));
         // 순서는 바꿨을 때만 싣는다 (서버가 4000자까지만 받는다)
@@ -261,6 +325,9 @@
       });
       새.배율.옆면 = {};
       옆줄.forEach((m) => { if (m.배율 !== m.처음) 새.배율.옆면[m.키] = m.배율; });
+      세트들.forEach((x) => { if (x.번 && x.제값 !== QuoteSide.세트처음(x.앞.배율, x.옆.이름)) 새.배율.옆면[x.키] = x.제값; });
+      새.옆면 = 세트들.filter((x) => x.지움 && !다지움(x.앞)).map((x) => x.키);
+      새.순서.옆면 = 세트순서고침 ? 세트들.map((x) => x.키) : [];
       일 = 설명칸.inert = true; $('.ok').disabled = $('.undo').disabled = true; 말('저장하는 중이에요…');
       try {
         if (모양고침) { await ShapePick.설정저장(새); 모양고침 = false; 저장함 = true; }
@@ -293,16 +360,20 @@
         목록[탭].concat(옆있나() ? 옆줄 : []).forEach((m) => { m.배율 = m.처음; });
         const 처음순서 = Q.처음순서(탭);
         목록[탭].sort((a, b) => 처음순서.indexOf(a.이름) - 처음순서.indexOf(b.이름));
+        if (세트탭()) {
+          세트들.sort((a, b) => 처음순서.indexOf(a.앞.이름) - 처음순서.indexOf(b.앞.이름) || a.번 - b.번).forEach((x) => { x.제값 = QuoteSide.세트처음(x.앞.처음, x.옆.이름); });
+          세트순서고침 = false;
+        }
         열린 = ''; 그리기(); 고쳤다();
         말('순서와 배율을 처음 값으로 돌렸어요. 저장을 눌러야 바뀌어요.');
         return;
       }
-      if (e.target.closest('.sst-all')) { 보일().forEach((m) => { m.지운 = m.지운.filter((t) => t !== 여기(m)); }); 그리기(); 고쳤다(); 말('모두 다시 넣었어요. 저장을 눌러야 바뀌어요.'); return; }
+      if (e.target.closest('.sst-all')) { 보일().forEach((m) => { if (m.옆) m.지움 = false; else m.지운 = m.지운.filter((t) => t !== 여기(m)); }); 그리기(); 고쳤다(); 말('모두 다시 넣었어요. 저장을 눌러야 바뀌어요.'); return; }
       if (!r) return;
       const n = r.dataset.n, d = e.target.closest('[data-d]');
       if (e.target.closest('.sst-del')) {
         const m = 모양찾기(n);
-        m.지운 = 숨김(m) ? m.지운.filter((t) => t !== 여기(m)) : m.지운.concat(여기(m)); 그리기(); 고쳤다(); 줄(n).querySelector('.sst-del').focus({ preventScroll: true });
+        if (m.옆) m.지움 = !m.지움; else m.지운 = 숨김(m) ? m.지운.filter((t) => t !== 여기(m)) : m.지운.concat(여기(m)); 그리기(); 고쳤다(); 줄(n).querySelector('.sst-del').focus({ preventScroll: true });
       } else if (d) 배율(n, 모양찾기(n).배율 + d.dataset.d / 10);
       else if (e.target.closest('.sst-mul')) { 열린 = 열린 === n ? '' : n; 그리기(); 줄(n).querySelector('.sst-mul').focus({ preventScroll: true }); }
     });
@@ -357,7 +428,7 @@
 
     그리기();
     // 다른 기기에서 바꾼 것을 먼저 받는다. 그새 고치기 시작했으면 지금 것을 둔다
-    ShapePick.새모양받기().then(() => { if (dim.isConnected) ShapePick.설정잠금(true); if (!고침 && !잡 && dim.isConnected) { 사본(); 옆사본(); 설명사본(); 그리기(); } });
+    ShapePick.새모양받기().then(() => { if (dim.isConnected) ShapePick.설정잠금(true); if (!고침 && !잡 && dim.isConnected) { 사본(); 옆사본(); 세트사본(); 설명사본(); 그리기(); } });
   }
 
   window.ShapeSet = { 열기: 열기 };
