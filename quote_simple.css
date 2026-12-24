@@ -124,4 +124,4 @@ header button:focus-visible, .q-sheet button:focus-visible, .fold-btn:focus-visi
 body:has(.q-sheet:not([hidden]), #boxSheet:not([hidden]), #pubSheet:not([hidden]), #vendorSheet:not([hidden]), #siteSheet:not([hidden]), #customSheet:not([hidden]), #descSheet:not([hidden]), #amtSheet:not([hidden]), #traySheet:not([hidden]), #tagSheet:not([hidden]), #markSheet:not([hidden])) .aswBtn { display: none !important; }
 
 /* 앱 바로가기 동그란 버튼: 가운데 있으면 [+] 를 가려서 아래 금액 줄 바로 위에서 시작 (끌어 옮긴 자리는 그대로 따름) */
-body .aswBtn { top: calc(100% - 100px); }
+body .aswBtn[style*="top: 50%"] { top: calc(100% - 100px) !important; }
