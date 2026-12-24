@@ -196,7 +196,7 @@ const 수집 = {
 // 한솔은 이름으로, 나머지는 코드로 맞춘다.
 const 이름으로맞출곳 = { 한솔: 1 };
 
-(async () => {
+async function 주된() {
   const 고른것 = process.argv.slice(2).filter((a) => 수집[a]);
   const 볼것 = 고른것.length ? 고른것 : Object.keys(수집);
 
@@ -260,4 +260,9 @@ const 이름으로맞출곳 = { 한솔: 1 };
   fs.mkdirSync(path.dirname(갈곳), { recursive: true });
   fs.writeFileSync(갈곳, JSON.stringify(결과, null, 2), 'utf8');
   console.log('\n저장: ' + 갈곳);
-})();
+}
+
+// 다른 스크립트도 같은 수집기를 쓴다(이름채우기.js). 긁는 규칙이 두 군데로 갈라지면
+// 한쪽만 고치게 되고, 그 한쪽이 조용히 틀린 채로 남는다.
+module.exports = { 수집, 받기, 쉬기, 코드키, 이름키 };
+if (require.main === module) 주된();
