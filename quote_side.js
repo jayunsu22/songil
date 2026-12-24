@@ -125,21 +125,15 @@
     if (!m || !뭐 || 뭐 === '장' || 뭐 === '상부장') return 옆;
     return 정리(Object.assign({}, s, { 배치: s.배치 || m.배치, 식탁: m.섬 ? '섬' : '붙은', 식탁폭: 2, 이음: m.이름 }), 폭, 뭐);
   }
-  /* 3D 에서 주황색으로 칠한 곳(장.강조)의 까닭 글들. 장 = quote_side3d.js 에 주는 것 그대로. 칠한 곳이 없으면 [], 사장님이 글을 비워 둔 곳은 '' */
-  function 손곳들(장) {
-    const out = [], 옆 = 장.옆면 || {}, 섬 = QuoteShapes.섬모양(장.문짝);
-    if (장.강조) out.push(QuoteShapes.손곳(장.MDF ? 'MDF로 막고 시공' : 장.문짝, 장.종류 === '문'));
-    if (장.강조 != null && !섬 && (옆.식탁 === '붙은' || 옆.식탁 === '섬')) out.push(QuoteShapes.손곳(QuoteShapes.더모양.아일랜드[0].이름));
-    if (장.강조 != null && ['왼', '오른'].some((k) => 옆[k] === '사진' || 옆[k] === '선반')) out.push(QuoteShapes.손곳('옆면 선반'));
-    return out;
-  }
-  // 장에 강조를 넣는다: 배율이 1.0 보다 큰 모양이면 그 모양의 손 많이 가는 곳, 옆면 선반·아일랜드는 늘
+  // 장에 강조를 넣는다: 배율이 1.0 보다 큰 모양이면 손 많이 가는 곳을 주황색으로 (옆면 선반·아일랜드는 늘)
   function 강조장(장, 배율) { return Object.assign(장, { 강조: 배율 > 1 && !QuoteShapes.기준인가('', 장.문짝) }); }
-  // 3D 그림 바로 밑에 적는 주황 네모 + 까닭 한 줄 (견적서·방문견적 창·크게 보기가 같이 쓴다)
+  /* 3D 그림 바로 밑의 '손이 많이 가는 곳' 표시 (견적서·방문견적 창·크게 보기가 같이 쓴다). 칠한 데가 없으면 ''.
+     까닭 글도 있었는데 뺐다 (12/25 사장님: 까닭 글 없애고 포인트로 이 말만) */
   function 손곳칸(장) {
-    const 글 = 손곳들(장);
-    return !글.length ? '' : '<div style="display:flex;gap:10px;padding:10px 12px;background:#fff6f1;color:#4a3a33;font-size:14px;line-height:1.45;text-align:left"><i style="flex:none;width:18px;height:18px;margin-top:1px;border-radius:5px;background:#ff5a36"></i>' +
-      '<div><strong style="display:block;color:#b93410;font-size:15px">손이 많이 가는 곳</strong>' + 글.filter(Boolean).map((t) => '<span style="display:block">' + t.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span>').join('') + '</div></div>';
+    const 옆 = 장.옆면 || {}, 섬 = QuoteShapes.섬모양(장.문짝);
+    const 칠함 = 장.강조 || (장.강조 != null && ((!섬 && (옆.식탁 === '붙은' || 옆.식탁 === '섬')) || ['왼', '오른'].some((k) => 옆[k] === '사진' || 옆[k] === '선반')));
+    return !칠함 ? '' : '<div style="padding:8px 12px;text-align:center"><strong style="display:inline-flex;align-items:center;gap:8px;padding:7px 16px 7px 12px;border-radius:20px;background:#c8380f;color:#fff;font-size:16px;line-height:1.3">' +
+      '<i style="flex:none;width:14px;height:14px;border:2px solid #fff;border-radius:4px;background:#ff5a36"></i>손이 많이 가는 곳</strong></div>';
   }
   function 식탁넓이(o) {
     const t = 찾기(식탁표, (o || {}).식탁);
@@ -246,6 +240,6 @@
       (옆.배율 > 1 ? ' · 선반과 칸은 속까지 붙여서 시공 시간 ' + 옆.배율.toFixed(1) + '배' : '');
   }
 
-  return { 배치표: 배치표, 식탁표: 식탁표, 식탁폭들: 식탁폭들, 큰장표: 큰장표, 모양있음: 모양있음, 섬그림: 섬그림, 손곳들: 손곳들, 강조장: 강조장, 손곳칸: 손곳칸, 끝가림: 끝가림, 기본꺾: 기본꺾, 고른값: 고른값, 크기: 크기, 폭들: 폭들, 선반배율: 선반배율, 싱크: 싱크, 규격: 규격, 옆면표: 옆면표, 거울표: 거울표, 종류: 종류, 가능: 가능, 최대문수: 최대문수, 기본문수: 기본문수,
+  return { 배치표: 배치표, 식탁표: 식탁표, 식탁폭들: 식탁폭들, 큰장표: 큰장표, 모양있음: 모양있음, 섬그림: 섬그림, 강조장: 강조장, 손곳칸: 손곳칸, 끝가림: 끝가림, 기본꺾: 기본꺾, 고른값: 고른값, 크기: 크기, 폭들: 폭들, 선반배율: 선반배율, 싱크: 싱크, 규격: 규격, 옆면표: 옆면표, 거울표: 거울표, 종류: 종류, 가능: 가능, 최대문수: 최대문수, 기본문수: 기본문수,
            정리: 정리, 계산: 계산, 줄칸: 줄칸, 식탁문배율: 식탁문배율, 문배율바꾼줄: 문배율바꾼줄, 고를수있나: 고를수있나, 옆면바꾼줄: 옆면바꾼줄, 고를옆면: 고를옆면, 글들: 글들, 근거글: 근거글 };
 });

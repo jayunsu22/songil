@@ -10,7 +10,6 @@ const VIEW = {
   inquiryUrl: 'https://primary-production-a6fa.up.railway.app/webhook/pro-inquiry',
   // [＋ 추가 견적 받기] (2026-10-21, n8n 현장견적_추가견적)
   addonUrl:   'https://primary-production-a6fa.up.railway.app/webhook/pro-addon',
-  shapeUrl:   'https://primary-production-a6fa.up.railway.app/webhook/shape-list',
   priceUrl:   'https://primary-production-a6fa.up.railway.app/webhook/pro-addon-price',
   // ⚠️ 포함 안 된 것 확인 (2026-12-15, n8n 현장견적_제외확인)
   scopeOkUrl: 'https://primary-production-a6fa.up.railway.app/webhook/pro-quote-scope-ok',
@@ -192,7 +191,6 @@ function 손곳칸(i) { return QuoteSide.손곳칸(옆면칸있음(DATA.라인�
 function 옆면장(i) {
   const l = DATA.라인들[i], 바꿈 = 모양선택[i], 옆 = 옆면곱(l, i).옆면;
   const 장 = QuoteSide.강조장({ 종류: (l.옆면 && l.옆면.종류) || QuoteSide.종류(l.품목명, l.단위) || '장', 폭: l.수량, 문짝: 바꿈 || l.모양 || '민자', 문짝설계: 바꿈 ? 모양설계(l, 바꿈) : l.모양설계, 옆면: 옆 }, 보이는배율(i));
-  if (l.MDF && !바꿈) 장.MDF = true;
   return 장;
 }
 function 옆면금액글(l) {
@@ -249,7 +247,7 @@ function 모양3D인가(l) { return !!l.모양 && !옆면칸있음(l) && ['문',
 function 모양장(i) {
   const l = DATA.라인들[i], 장 = 옆면장(i), 분 = l.모양분류 || '문', n = Number(l.수량) || 1;
   장.문짝 = QuoteShapes.지금이름(분, 장.문짝);
-  if (분 === '문') return Object.assign({ 종류: '문', 문짝: 장.문짝, 문짝설계: 장.문짝설계, 강조: 장.강조 }, 장.MDF && { MDF: true });
+  if (분 === '문') return { 종류: '문', 문짝: 장.문짝, 문짝설계: 장.문짝설계, 강조: 장.강조 };
   장.종류 = QuoteSide.종류(l.품목명, l.단위) || (분 === '싱크대' ? '하부장' : '장');
   // 문짝만 하는 품목(3개 …)은 그 수만큼 문짝이 달린 장으로
   if (l.단위 !== 'm') { 장.문수 = Math.max(1, Math.min(10, Math.round(n))); 장.폭 = Math.max(1, 장.문수 * 0.5); }
@@ -405,13 +403,6 @@ function 부품켬(i, p) {
   const k = 종류선택[i] != null ? 종류선택[i] : (DATA.라인들[i].종류 || 0);
   return k === 0 || (k === 1 && p === '문짝') || (k === 2 && p === '문틀');
 }
-
-// 사장님이 고친 까닭 글 (난이도 설정 › 까닭 글). 모양·배율 설정은 안 받는다 - 낸 견적서 금액·모양은 그대로
-fetch(VIEW.shapeUrl).then((r) => (r.ok ? r.json() : null)).then((j) => {
-  if (!j || !Array.isArray(j.모양들)) return;
-  QuoteShapes.품목설명넣기(j.모양들);
-  document.querySelectorAll('.v-hot').forEach((b) => { b.innerHTML = 손곳칸(+b.dataset.i); });
-}).catch(() => { /* 처음 글로 */ });
 
 // 견적서를 받아 DATA 에 둔다. 고객이 추가한 품목(고객추가)은 맨 위로 - 방금 넣은 게 바로 보이게
 async function 받기() {
