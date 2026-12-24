@@ -107,7 +107,7 @@
       화장대: 표('vanity', { 품목들: ['화장대'] }, [   // 12/25 사장님. 3D 는 quote_shape3d_items.js 가 이 순서로 그린다
         ['거울장 + 넓은 서랍 3단', 1.3, '위 거울장 · 아래 큰 서랍'], ['옆 선반 + 천장 조명', 1.5, '거울 옆 문 없는 선반칸'],
         ['거울 옆 키큰장', 1.2, '긴 장 · 서랍 · 의자 자리'], ['거울 옆 벽걸이장', 1.2, '벽에 걸린 장 · 아래 문 3짝'],
-        ['벽 속 액자 거울', 1.3, '넓은 테두리 · 서랍 · 아래 문'], ['거울 뒤 선반 + 뜬 서랍', 1.4, '거울 옆으로 선반이 보임'],
+        ['벽 속 액자 거울', 1.3, '넓은 테두리 · 서랍 · 아래 문'], ['왼쪽 벽 선반 + 뜬 서랍', 1.4, '앉은 쪽으로 열린 선반 5칸'],
         ['옷장 사이 뜬 서랍', 1.0, '양쪽 옷장 · 가운데 서랍 2개'], ['양쪽 서랍탑 + 전구 거울', 1.3, '작은 서랍 10개 · 의자 자리'],
         ['붙박이장 속 파우더장', 1.4, '거울 문 · 빈 칸 · 서랍 · 문'], ['둥근 거울 + 띄운 화장대', 1.0, '바닥에서 띄운 서랍 2개'],
       ]),
@@ -135,7 +135,7 @@
     const m = 모양 === 기본화장대 ? { 그림: 'vanity0' } : Object.keys(더모양).reduce(function (a, k) { return a || 더모양[k].find(function (x) { return x.이름 === 모양; }); }, null);
     if (!m) return '';
     const w = opts.two ? opts.w || 80 : Math.max(opts.w || 0, opts.h || 60), h = opts.two ? opts.h || 60 : w;   // 정사각 그림이라 좁고 긴 칸에서는 높이에 맞춘다
-    return '<img src="/shape_img/' + m.그림 + (opts.강조 ? 'h' : '') + '.webp?v=1" width="' + w + '" height="' + h + '" style="object-fit:cover;border-radius:6px" alt="' + 모양 + '" loading="lazy">';
+    return '<img src="/shape_img/' + m.그림 + (opts.강조 ? 'h' : '') + '.webp?v=2" width="' + w + '" height="' + h + '" style="object-fit:cover;border-radius:6px" alt="' + 모양 + '" loading="lazy">';
   }
 
   // 문짝이 달린 장(붙박이장·신발장·싱크대·화장대)은 모양이 같다.
