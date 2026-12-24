@@ -166,7 +166,7 @@
     const 길이눈금 = (k, 제목, 표, 값) => '<div class="qsd-h">' + 제목 + '<output>' + 값 + 'm</output></div><div class="qsd-rail" role="group" data-rail="' + k + '" aria-label="' + 제목 + '">' + 표.map((v) => 단추(k, v, v + 'm', 값 === v)).join('') + '</div>';
     // 문짝 모양. 숨긴 모양은 빼되 지금 고른 것은 보인다. 전에 손잡이까지 고른 줄은 바꾸기 전까지 그 배율
     function 문짝칸() {
-      const 표 = Q.모양들(o.분류).filter((m) => m.이름 === st.문짝 || (Q.품목에맞나(m, o.품목명) && !Q.숨겼나(o.분류, m.이름)));
+      const 표 = Q.모양들(o.분류).filter((m) => m.이름 === st.문짝 || (Q.품목에맞나(m, o.품목명) && !Q.숨겼나(o.분류, m.이름, o.품목명)));
       return '<div class="qsd-h">' + (종류 === '싱크대' || 종류 === '하부장' ? '싱크대 · 아일랜드 모양' : '문짝 모양') + '<small>' + esc(st.문짝) + ' ×' + Q.배율글(Q.배율(o.분류, st.문짝, 문바뀜 ? '' : o.손잡이)) + '</small></div>' +
         '<div class="qsd-strip" role="group" data-rail="문짝" aria-label="문짝 모양">' + 표.map((m) => '<button type="button" data-k="문짝" data-v="' + esc(m.이름) + '" aria-pressed="' + (st.문짝 === m.이름) + '">' +
           Q.그림(o.분류, m.이름, { w: 44, h: 66, 강조: m.배율 > 1 }) + '<span>' + esc(m.이름) + '</span><small>×' + Q.배율글(m.배율) + '</small></button>').join('') +
@@ -174,7 +174,7 @@
     }
     // 싱크대에 이어진 아일랜드 생김새 10가지 (12/23 사장님). 고르면 붙은 식탁이 되고 배치도 그 모양으로
     function 이음칸() {
-      const 고른 = st.식탁 === '붙은' ? st.이음 : '', 표 = Q.더모양.아일랜드.filter((m) => !m.섬 && (m.이름 === 고른 || !Q.숨겼나('가구', m.이름)));
+      const 고른 = st.식탁 === '붙은' ? st.이음 : '', 표 = Q.더모양.아일랜드.filter((m) => !m.섬 && (m.이름 === 고른 || !Q.숨겼나('가구', m.이름, '싱크대')));
       return !표.length ? '' : '<div class="qsd-h">싱크대에 이어진 아일랜드' + (고른 ? '<small>' + esc(고른) + '</small>' : '') + '</div><div class="qsd-strip" role="group" data-rail="이음" aria-label="싱크대에 이어진 아일랜드">' +
         표.map((m) => '<button type="button" data-k="이음" data-v="' + esc(m.이름) + '" aria-pressed="' + (고른 === m.이름) + '">' + Q.그림('아일랜드', m.이름, { w: 72, h: 72, 강조: true }) + '<span>' + esc(m.이름) + '</span></button>').join('') + '</div>';
     }

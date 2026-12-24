@@ -201,7 +201,7 @@
     let 정리 = false;
     const 칸이름 = (b) => [분류, b.dataset.m];
     const 숨김표시 = () => dim.querySelectorAll('.spk-it').forEach((b) => {
-      const k = 칸이름(b), 숨 = Q.숨겼나(k[0], k[1]), 고른 = k[1] === 모양;
+      const k = 칸이름(b), 숨 = Q.숨겼나(k[0], k[1], o.품목명), 고른 = k[1] === 모양;
       b.classList.toggle('hid', 숨 && (정리 || !고른));   // 지금 고른 것은 숨겼어도 보인다
       b.querySelector('.spk-tag').textContent = Q.기준인가(k[0], k[1]) ? '' : 숨 ? '다시 넣기' : '지우기';
       b.querySelector('.spk-tag').hidden = Q.기준인가(k[0], k[1]);
@@ -211,7 +211,9 @@
       const k = 칸이름(b), 칸 = Q.손잡이있음(k[0]) ? '가구' : k[0];
       if (Q.기준인가(k[0], k[1])) return 안내(k[1] + '은(는) 배율 기준이라 지울 수 없어요.');
       const 전 = Q.숨김목록(), 새 = Q.숨김목록();
-      새[칸] = Q.숨겼나(k[0], k[1]) ? 새[칸].filter((n) => n !== k[1]) : (새[칸] || []).concat(k[1]);
+      // 이 품목에서만 지운다 (12/25 사장님)
+      const m = Q.모양들(k[0]).find((x) => x.이름 === k[1]), 여기 = Q.나오는칸들(k[0], m).length < 2 ? Q.나오는칸들(k[0], m)[0] : Q.지움칸(k[0], o.품목명), 지운 = Q.지운칸들(k[0], m);
+      새[칸] = (새[칸] || []).filter((n) => !Q.지움글인가(n, k[1])).concat(Q.지움글(k[0], m, 지운.includes(여기) ? 지운.filter((t) => t !== 여기) : 지운.concat(여기)));
       Q.숨김넣기(새); 숨김표시();
       저장줄 = 저장줄.then(숨김저장).catch((e) => { 숨김적기(전); 숨김표시(); 안내(e.message); });
     };

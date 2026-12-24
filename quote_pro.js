@@ -947,7 +947,8 @@ document.addEventListener('shape-setting', (e) => {
   QuoteShapes.숨김넣기(새);
   모양칸새로();
   맞출.forEach((id) => { state.선택[id].난이도 = 셈(id); syncRow(ROWS.get(id)); });
-  if (맞출.length) { refresh(); persist(); }
+  // 옆면 배율은 고른 줄에 바로 쓰인다 (12/25)
+  if (맞출.length || Object.keys(state.선택).some((id) => state.선택[id].옆면)) { refresh(); persist(); }
 });
 
 /* 🧊 옆면 고르기 (12/23). 금액 규칙은 quote_side.js, 3D 창은 quote_side_pick.js */
@@ -1327,7 +1328,13 @@ function 품목줄(item, 구역, s) {
     견적기준: o.견적기준,
     공통설명: o.공통설명,
   }, 모양줄(item, s), QuoteSide.가능(item.표시_품목명, o.단위) ? QuoteSide.줄칸(s.옆면, s.수량, QuoteSide.종류(item.표시_품목명, o.단위),
-    QuoteSide.식탁문배율(s.모양, QuoteShapes.배율(QuoteShapes.분류(item.표시_품목명), s.모양, s.손잡이))) : {}, 범위줄(item, s), 고정 ? { 직접금액: 고정.금액, 인건비: 고정.인건비, 자재비: 고정.자재비 } : {}));
+    QuoteSide.식탁문배율(s.모양, QuoteShapes.배율(QuoteShapes.분류(item.표시_품목명), s.모양, s.손잡이))) : {}, 옆면배율줄(item, o.단위), 범위줄(item, s), 고정 ? { 직접금액: 고정.금액, 인건비: 고정.인건비, 자재비: 고정.자재비 } : {}));
+}
+
+// 견적서에서 업체가 옆면을 바꿔 볼 때 쓸 배율 (난이도 설정에서 고친 것만, 12/25). 견적서는 설정을 안 받으니 줄에 싣는다
+function 옆면배율줄(item, 단위) {
+  const 정한 = QuoteShapes.옆면설정();
+  return QuoteSide.종류(item.표시_품목명, 단위) === '장' && Object.keys(정한).length ? { 옆면배율: 정한 } : {};
 }
 
 /* ✅/❌ 시공 범위 (2026-12-15) — 견적서에 '시공함 / 시공 안 함' 두 칸, 맨 아래 '포함 안 된 것' 으로 나간다 */

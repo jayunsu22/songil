@@ -1,6 +1,7 @@
 /* ⚙ 모양 순서 · 배율 · 지우기 (2026-12-23 사장님). 품목 단추를 누르면 그 품목에 나오는 모양이 보이고,
    순서를 끌어서 바꾸고 배율을 1.0~3.0 으로 고치고 안 쓰는 모양을 지운다(숨김 - 다시 넣을 수 있다).
-   가구 문짝은 붙박이장·싱크대·냉장고장이 같은 목록이라 원래 있던 모양을 지우면 다 같이 빠진다. 화장대는 화장대 모양만 (12/25).
+   지우기는 품목 단추마다 따로 (12/25 사장님), 배율·순서는 같은 모양이면 같이 쓴다. 화장대는 화장대 모양만 (12/25).
+   붙박이장·냉장고장에는 맨 위에 옆면 배율도 (12/25 사장님, 금액은 quote_side.js).
    방문견적 첫 화면 [⚙ 난이도 설정]·3D 고르기 창(quote_side_pick.js)·모양 고르기 창(quote_shape_pick.js)의 [순서 · 배율] 에서 연다.
    [저장] 을 눌러야 바뀐다. 서버의 '고르기 숨김' 한 줄에 숨김과 같이 저장되고(ShapePick.설정저장), 이미 낸 견적서는 그대로다.
    저장되면 document 에 'shape-setting' 을 알린다 (detail.전 = 바꾸기 전 설정) - 방문견적이 고른 품목 난이도를 새 배율로 맞춘다.
@@ -29,6 +30,10 @@
 .sst-grip{flex:none;display:grid;place-items:center;width:44px;height:60px;border:0;background:none;touch-action:none;cursor:grab}
 .sst-grip i{width:20px;height:15px;background:linear-gradient(#8b93a0 3px,transparent 3px 6px,#8b93a0 6px 9px,transparent 9px 12px,#8b93a0 12px)}
 .sst-row svg,.sst-row img{flex:none}
+.sst-side h3{margin:4px 0 8px;font-size:16px}
+.sst-side .sst-rows+h3{margin-top:20px}
+.sst-side h3 small{margin-left:6px;font-size:13px;font-weight:500;color:#6b7280}
+.sst .sst-all{width:100%;min-height:48px;margin-top:10px;border:1px solid #c7d2fe;border-radius:12px;background:#fff;color:#1e40af;font-size:15px;font-weight:700}
 /* 12/25 사장님이 셋 중 고른 '가 · 진한 판': 아래 하얀 목록과 확실히 구분되게 남색 바탕, 고른 품목은 노란색 */
 .sst-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px 12px 12px;background:#1f2a44}
 .sst-tabs button{min-height:44px;padding:2px;border:0;border-radius:8px;background:#33415f;color:#fff;font-size:15px;font-weight:600;line-height:1.2}
@@ -135,25 +140,31 @@
     const 칸들 = ['가구', '문', '샤시', '몰딩', '벽', '기타'];
     let 열린 = '', 고침 = false, 모양고침 = false, 닫을까 = false, 저장함 = false, 잡 = null, 일 = false;
     const 목록 = {};   // 저장 전에 고치는 사본 [{ 이름, 배율, 처음, 숨김 }]
+    let 옆줄 = [];   // 옆면 배율 (12/25 사장님)
     const 사본 = () => 칸들.forEach((k) => {
-      목록[k] = Q.모양들(k).map((m) => ({ 이름: m.이름, 배율: m.배율, 처음: Q.처음배율(k, m.이름), 숨김: Q.숨겼나(k, m.이름), 원래: m, 모두: k === '가구' && !m.품목들 }));
+      목록[k] = Q.모양들(k).map((m) => ({ 이름: m.이름, 배율: m.배율, 처음: Q.처음배율(k, m.이름), 지운: Q.지운칸들(k, m), 나옴: Q.나오는칸들(k, m), 원래: m }));
     });
-    사본();
+    const 옆사본 = () => { 옆줄 = QuoteSide.옆면표.filter((t) => t.넓이).map((t) => ({ 이름: '옆면:' + t.이름, 키: t.이름, 글: t.글, 기준: !t.칸, 배율: t.칸 ? Q.옆면설정()[t.이름] || QuoteSide.선반배율 : 1, 처음: t.칸 ? QuoteSide.선반배율 : 1 })); };
+    사본(); 옆사본();
+    const 옆있나 = () => ['붙박이장', '냉장고장'].includes(탭들[번][2]);
+    // 지금 품목 단추에서 지웠나. 한 품목에만 나오는 모양은 그 하나
+    const 여기 = (m) => (m.나옴.length < 2 ? m.나옴[0] : 탭들[번][2]);
+    const 숨김 = (m) => m.지운.includes(여기(m));
     // 지운 모양은 저절로 맨 아래로 (12/25 사장님). [다시 넣기] 하면 원래 자리로 돌아온다
-    const 보일 = () => 목록[탭].filter((m) => Q.품목에맞나(m.원래, 탭들[번][2])).sort((a, b) => a.숨김 - b.숨김);
-    const 모양찾기 = (n) => 목록[탭].find((m) => m.이름 === n);
+    const 보일 = () => 목록[탭].filter((m) => Q.품목에맞나(m.원래, 탭들[번][2])).sort((a, b) => 숨김(a) - 숨김(b));
+    const 모양찾기 = (n) => 목록[탭].concat(옆줄).find((m) => m.이름 === n);
 
     const dim = document.createElement('div');
     dim.className = 'sst';
     dim.innerHTML = '<div class="sst-in" role="dialog" aria-label="난이도 설정"><div class="sst-top"><b>난이도 설정</b><button type="button" class="sst-x" aria-label="닫기">✕</button></div>' +
       '<div class="sst-tabs" role="group" aria-label="품목">' + 탭들.map((t, i) => '<button type="button" data-t="' + i + '">' + t[0].replace(/^(\S{2,}|벽) (?=\S)/, '$1<br>') + '</button>').join('') + '</div>' +
       '<div class="sst-body"><div class="sst-mode" role="group" aria-label="무엇을 고칠까요"><button type="button" data-m="0">모양 · 배율</button><button type="button" data-m="1">견적서 설명</button></div>' +
-      '<p class="sst-help"></p><div class="sst-rows"></div><div class="sst-descs"></div></div>' +
+      '<p class="sst-help"></p><div class="sst-side"></div><div class="sst-rows sst-main"></div><button type="button" class="sst-all"></button><div class="sst-descs"></div></div>' +
       '<div class="sst-foot"><p class="sst-msg" role="status"></p><div><button type="button" class="undo">처음 값으로</button><button type="button" class="ok">저장</button></div></div></div>';
     document.body.appendChild(dim);
-    const $ = (q) => dim.querySelector(q), 몸 = $('.sst-body'), 줄칸 = $('.sst-rows'), 설명칸 = $('.sst-descs');
+    const $ = (q) => dim.querySelector(q), 몸 = $('.sst-body'), 줄칸 = $('.sst-main'), 옆칸 = $('.sst-side'), 모두단추 = $('.sst-all'), 설명칸 = $('.sst-descs');
     const 말 = (t) => { $('.sst-msg').textContent = t || ''; };
-    const 줄 = (n) => [...줄칸.querySelectorAll('.sst-row')].find((r) => r.dataset.n === n);
+    const 줄 = (n) => [...몸.querySelectorAll('.sst-row')].find((r) => r.dataset.n === n);
 
     function 그리기() {
       dim.querySelectorAll('[data-t]').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.t) === 번));
@@ -162,16 +173,26 @@
       $('.sst-help').textContent = 설명쪽 ? '견적서에 나가는 글이에요. 고치고 [저장]을 누르면 새로 내는 견적서부터 바뀌어요.'
         : '왼쪽 줄 세 개를 끌면 순서, 파란 숫자를 누르면 배율이 바뀌어요. 이미 보낸 견적서는 그대로예요.';
       $('.undo').hidden = 설명쪽;   // 설명은 품목마다 [원래 글로]
+      옆칸.hidden = 설명쪽 || !옆있나(); 모두단추.hidden = true;
       if (설명쪽) { 설명그리기(); return; }
+      const 조절 = (m, n) => '<div class="sst-adj"><button type="button" data-d="-1" aria-label="0.1 내리기">−</button><input type="range" min="1" max="3" step="0.1" value="' + m.배율 + '" aria-label="' + n + ' 배율"><button type="button" data-d="1" aria-label="0.1 올리기">＋</button></div>';
+      const 배율칸 = (m, n, 기준, 폄) => (기준 ? '<span class="sst-fix"><strong>×1.0</strong><br>기준</span>'
+        : '<button type="button" class="sst-mul" aria-expanded="' + 폄 + '" aria-label="' + n + ' 배율 고치기">' + 배율글(m.배율) + '</button>');
+      if (옆있나()) 옆칸.innerHTML = '<h3>옆면 모양 <small>신발장·수납장·냉장고장도 같은 배율</small></h3><div class="sst-rows">' + 옆줄.map((m) => {
+        const n = esc(m.글), 폄 = !m.기준 && 열린 === m.이름;
+        return '<div class="sst-row" data-n="' + m.이름 + '"><div><img src="/shape_img/side_' + ({ 평평: 'flat', 사진: 'mix', 선반: 'open' })[m.키] + '.webp?v=1" width="64" height="64" style="object-fit:cover;border-radius:6px;margin-left:10px" alt=""><b>' + n + '</b>' +
+          배율칸(m, n, m.기준, 폄) + '</div>' + (폄 ? 조절(m, n) : '') + '</div>';
+      }).join('') + '</div><h3>앞면 문짝 모양</h3>';
       const 글로 = !Q.그림분류(탭);   // 그림이 없는 품목은 설명으로 알아본다
+      const 지운수 = 보일().filter(숨김).length;
+      모두단추.hidden = 지운수 < 2; 모두단추.textContent = '지운 모양 ' + 지운수 + '개 모두 다시 넣기';
       줄칸.innerHTML = 보일().map((m) => {
         const n = esc(m.이름), 기준 = Q.기준인가(탭, m.이름), 폄 = !기준 && 열린 === m.이름;
-        return '<div class="sst-row' + (m.숨김 ? ' off' : '') + '" data-n="' + n + '"><div><button type="button" class="sst-grip" aria-label="' + n + ' 순서 옮기기 (위아래 화살표)"><i></i></button>' +
-          Q.그림(탭들[번][2] === '화장대' ? '화장대' : 탭, m.이름, 탭 === '샤시' ? { w: 56, h: 40 } : { w: 32, h: 48, 강조: m.배율 > 1 }) + '<b>' + n + (m.숨김 ? '<small>지운 모양</small>' : m.모두 && !기준 ? '<small>가구 모두 같이 써요</small>' : 글로 ? '<small>' + esc(m.원래.설명) + '</small>' : '') + '</b>' +
-          (기준 ? '<span class="sst-fix"><strong>×1.0</strong><br>기준</span>'
-            : '<button type="button" class="sst-mul" aria-expanded="' + 폄 + '" aria-label="' + n + ' 배율 고치기">' + 배율글(m.배율) + '</button>') +
-          (기준 ? '' : '<button type="button" class="sst-del" aria-label="' + n + (m.숨김 ? ' 다시 넣기' : ' 지우기') + '">' + (m.숨김 ? '다시 넣기' : '지우기') + '</button>') + '</div>' +
-          (폄 ? '<div class="sst-adj"><button type="button" data-d="-1" aria-label="0.1 내리기">−</button><input type="range" min="1" max="3" step="0.1" value="' + m.배율 + '" aria-label="' + n + ' 배율"><button type="button" data-d="1" aria-label="0.1 올리기">＋</button></div>' : '') + '</div>';
+        return '<div class="sst-row' + (숨김(m) ? ' off' : '') + '" data-n="' + n + '"><div><button type="button" class="sst-grip" aria-label="' + n + ' 순서 옮기기 (위아래 화살표)"><i></i></button>' +
+          Q.그림(탭들[번][2] === '화장대' ? '화장대' : 탭, m.이름, 탭 === '샤시' ? { w: 56, h: 40 } : { w: 32, h: 48, 강조: m.배율 > 1 }) + '<b>' + n + (숨김(m) ? '<small>지운 모양</small>' : m.나옴.length > 1 && !기준 ? '<small>배율은 ' + m.나옴.filter((t) => t !== 여기(m)).join('·') + '도 같이</small>' : 글로 ? '<small>' + esc(m.원래.설명) + '</small>' : '') + '</b>' +
+          배율칸(m, n, 기준, 폄) +
+          (기준 ? '' : '<button type="button" class="sst-del" aria-label="' + n + (숨김(m) ? ' 다시 넣기' : ' 지우기') + '">' + (숨김(m) ? '다시 넣기' : '지우기') + '</button>') + '</div>' +
+          (폄 ? 조절(m, n) : '') + '</div>';
       }).join('');
     }
     const 키맞춤 = (t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
@@ -231,13 +252,15 @@
       const 바꿀설명 = 설명들.filter((d) => d.글.trim() !== d.처음).map((d) => ({ 품목명: d.품목명, 글: d.글.trim(), 원래: d.원래 }));
       const 전 = Q.숨김목록(), 새 = Q.숨김목록();
       칸들.forEach((k) => {
-        새[k] = (새[k] || []).filter((n) => !목록[k].some((m) => m.이름 === n)).concat(목록[k].filter((m) => m.숨김).map((m) => m.이름));
+        새[k] = (새[k] || []).filter((n) => !목록[k].some((m) => Q.지움글인가(n, m.이름))).concat(...목록[k].map((m) => Q.지움글(k, m.원래, m.지운)));
         // 순서는 바꿨을 때만 싣는다 (서버가 4000자까지만 받는다)
         const 순 = 목록[k].map((m) => m.이름);
         새.순서[k] = 순.join('\n') === Q.처음순서(k).join('\n') ? [] : 순;
         새.배율[k] = {};
         목록[k].forEach((m) => { if (m.배율 !== m.처음) 새.배율[k][m.이름] = m.배율; });
       });
+      새.배율.옆면 = {};
+      옆줄.forEach((m) => { if (m.배율 !== m.처음) 새.배율.옆면[m.키] = m.배율; });
       일 = 설명칸.inert = true; $('.ok').disabled = $('.undo').disabled = true; 말('저장하는 중이에요…');
       try {
         if (모양고침) { await ShapePick.설정저장(새); 모양고침 = false; 저장함 = true; }
@@ -267,18 +290,19 @@
       }
       if (e.target.closest('.ok')) { 저장(); return; }
       if (e.target.closest('.undo')) {
-        목록[탭].forEach((m) => { m.배율 = m.처음; });
+        목록[탭].concat(옆있나() ? 옆줄 : []).forEach((m) => { m.배율 = m.처음; });
         const 처음순서 = Q.처음순서(탭);
         목록[탭].sort((a, b) => 처음순서.indexOf(a.이름) - 처음순서.indexOf(b.이름));
         열린 = ''; 그리기(); 고쳤다();
         말('순서와 배율을 처음 값으로 돌렸어요. 저장을 눌러야 바뀌어요.');
         return;
       }
+      if (e.target.closest('.sst-all')) { 보일().forEach((m) => { m.지운 = m.지운.filter((t) => t !== 여기(m)); }); 그리기(); 고쳤다(); 말('모두 다시 넣었어요. 저장을 눌러야 바뀌어요.'); return; }
       if (!r) return;
       const n = r.dataset.n, d = e.target.closest('[data-d]');
       if (e.target.closest('.sst-del')) {
         const m = 모양찾기(n);
-        m.숨김 = !m.숨김; 그리기(); 고쳤다(); 줄(n).querySelector('.sst-del').focus({ preventScroll: true });
+        m.지운 = 숨김(m) ? m.지운.filter((t) => t !== 여기(m)) : m.지운.concat(여기(m)); 그리기(); 고쳤다(); 줄(n).querySelector('.sst-del').focus({ preventScroll: true });
       } else if (d) 배율(n, 모양찾기(n).배율 + d.dataset.d / 10);
       else if (e.target.closest('.sst-mul')) { 열린 = 열린 === n ? '' : n; 그리기(); 줄(n).querySelector('.sst-mul').focus({ preventScroll: true }); }
     });
@@ -333,7 +357,7 @@
 
     그리기();
     // 다른 기기에서 바꾼 것을 먼저 받는다. 그새 고치기 시작했으면 지금 것을 둔다
-    ShapePick.새모양받기().then(() => { if (dim.isConnected) ShapePick.설정잠금(true); if (!고침 && !잡 && dim.isConnected) { 사본(); 설명사본(); 그리기(); } });
+    ShapePick.새모양받기().then(() => { if (dim.isConnected) ShapePick.설정잠금(true); if (!고침 && !잡 && dim.isConnected) { 사본(); 옆사본(); 설명사본(); 그리기(); } });
   }
 
   window.ShapeSet = { 열기: 열기 };
