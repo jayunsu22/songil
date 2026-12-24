@@ -5,7 +5,9 @@
    장.강조 = 손 많이 가는 곳을 주황색으로 칠할까 (true = 모양·옆면, false = 옆면만, 없으면 안 칠함)
    QuoteSide3D.크게(제목, 장)                                                화면 가득 열어 돌려 보는 창
    QuoteSide3D.보기(칸, 장) → Promise<{ 그리기(장), 시점(이름), 끄기() }>   손가락으로 돌려 보는 화면
-   QuoteSide3D.사진(장, 너비, 높이) → Promise<그림 주소>                    견적서에 넣는 멈춘 그림 */
+   QuoteSide3D.사진(장, 너비, 높이) → Promise<그림 주소>                    견적서에 넣는 멈춘 그림
+   QuoteSide3D.표시사진(장, 너비, 높이) → Promise<{ 그림, 자리 }>            자리 = 손 많이 가는 곳 { x, y } (0~1, 없으면 null)
+   QuoteSide3D.화살표(칸, 자리)   그 자리를 가리키며 반짝이는 '손이 많이 가요' (12/25 사장님). 돌려 보는 화면은 저절로 붙는다 */
 (function (root) {
   const 틀 = 'https://cdn.jsdelivr.net/npm/three@0.147.0/';
   const 받을것 = [
@@ -254,7 +256,49 @@
       cam.aspect = w / h;
       cam.updateProjectionMatrix();
     }
-    return { cam: cam, 그리기: 그리기, 시점: 시점, 맞추기: 맞추기, 찍기: () => R.render(sc, cam), 끊김: () => R.getContext().isContextLost(), 주소: () => cv.toDataURL('image/jpeg', 0.88),
+    /* 지금 각도에서 보이는 주황색 가운데 한 점 (3D 자리, 안 보이면 null). 주황만 빨갛게 작은 화면에 한 번 더 그려서
+       가려진 데를 빼고 고른다 - 얇은 몰딩도 찾는다. 이름표가 위에 붙으므로 조금 위쪽을 가리킨다 */
+    const 빨강 = new T.MeshBasicMaterial({ color: '#ff0000', toneMapped: false, side: T.DoubleSide }), 검정 = new T.MeshBasicMaterial({ color: '#000000', toneMapped: false, side: T.DoubleSide });
+    function 손곳자리() {
+      const 전 = [], 주황들 = [];
+      sc.traverse((o) => {
+        if (!o.isMesh) return;
+        전.push([o, o.material, o.visible]);
+        if (o.material === 주황) 주황들.push(o);
+        if (o.material.transparent) o.visible = false;
+        o.material = o.material === 주황 ? 빨강 : 검정;
+      });
+      const h = 150, w = Math.max(1, Math.round(h * cam.aspect)), 점 = new Uint8Array(w * h * 4), 바탕 = sc.background;
+      if (주황들.length) {
+        const 판 = new T.WebGLRenderTarget(w, h);
+        sc.background = null;
+        R.setRenderTarget(판); R.clear(); R.render(sc, cam);
+        R.readRenderTargetPixels(판, 0, 0, w, h, 점);
+        R.setRenderTarget(null); 판.dispose();
+        sc.background = 바탕;
+      }
+      전.forEach((x) => { x[0].material = x[1]; x[0].visible = x[2]; });
+      const 들 = [];
+      for (let i = 0; i < w * h; i++) if (점[i * 4] > 128) 들.push([i % w, Math.floor(i / w)]);
+      if (!들.length) return null;
+      const cx = 들.reduce((s, p) => s + p[0], 0) / 들.length, cy = 들[Math.floor(들.length * 0.65)][1];   // 아래부터 센 순서라 0.65 = 위쪽 1/3
+      const 멀기 = (p) => Math.hypot(p[0] - cx, p[1] - cy), p = 들.reduce((a, b) => (멀기(b) < 멀기(a) ? b : a));
+      const 줄 = new T.Raycaster(), 입체 = (p) => {
+        const v = new T.Vector2((p[0] + 0.5) / w * 2 - 1, (p[1] + 0.5) / h * 2 - 1);
+        줄.setFromCamera(v, cam);
+        const 맞음 = 줄.intersectObjects(주황들, false)[0];
+        return 맞음 ? 맞음.point : new T.Vector3(v.x, v.y, 0.98).unproject(cam);
+      };
+      // 문처럼 위아래로 긴 것은 옆에서 가리키게 그 높이의 왼쪽·오른쪽 끝도 (이름표가 모양을 가리지 않게)
+      const 가로 = 들.filter((q) => q[1] === cy);
+      return { 점: 입체(p), 왼: 입체(가로[0]), 오른: 입체(가로[가로.length - 1]), 길쭉: 들[들.length - 1][1] - 들[0][1] > h * 0.5 };
+    }
+    // 3D 자리 → 화면 자리 (왼쪽 위가 0,0)
+    function 화면자리(곳) {
+      const 옮김 = (v) => { const p = v.clone().project(cam); return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; };
+      return Object.assign(옮김(곳.점), { 왼: 옮김(곳.왼), 오른: 옮김(곳.오른), 길쭉: 곳.길쭉 });
+    }
+    return { 손곳자리: 손곳자리, 화면자리: 화면자리, cam: cam, 그리기: 그리기, 시점: 시점, 맞추기: 맞추기, 찍기: () => R.render(sc, cam), 끊김: () => R.getContext().isContextLost(), 주소: () => cv.toDataURL('image/jpeg', 0.88),
              끄기: () => { R.dispose(); R.forceContextLoss(); } };
   }
 
@@ -269,14 +313,22 @@
       ctl.minDistance = 1;
       ctl.maxPolarAngle = Math.PI * 0.56;
       ctl.minPolarAngle = 0.5;
-      let 지금 = '비스듬히', 줄섬 = false, 꺼짐 = false;
+      let 지금 = '비스듬히', 줄섬 = false, 꺼짐 = false, 점 = null, 다시찾기 = true;
+      if (getComputedStyle(칸).position === 'static') 칸.style.position = 'relative';
       const 칠 = () => {
         if (줄섬) return;
         줄섬 = true;
-        requestAnimationFrame(() => { 줄섬 = false; if (!꺼짐) m.찍기(); });
+        requestAnimationFrame(() => { 
+          줄섬 = false;
+          if (꺼짐) return;
+          m.찍기();
+          // 돌리는 동안은 같은 곳을 따라가고, 멈추면 지금 보이는 곳으로 다시 고른다
+          if (다시찾기) { 다시찾기 = false; 점 = m.손곳자리(); }
+          화살표(칸, 점 && m.화면자리(점));
+        });
       };
       const 보내기 = (이름) => {
-        지금 = 이름;
+        지금 = 이름; 다시찾기 = true;
         const v = m.시점(이름);
         ctl.maxDistance = v.거리 + 2.5;
         ctl.target.copy(v.t);
@@ -285,11 +337,12 @@
       };
       ctl.addEventListener('change', 칠);
       ctl.addEventListener('start', () => { 지금 = ''; });   // 손으로 돌린 뒤에는 그 각도를 지킨다
+      ctl.addEventListener('end', () => { 다시찾기 = true; 칠(); });
       const 재기 = () => {
         const w = 칸.clientWidth, h = 칸.clientHeight;
         if (!w || !h) return;
         m.맞추기(w, h, Math.min(2, root.devicePixelRatio || 1));
-        if (지금) 보내기(지금); else 칠();
+        다시찾기 = true; if (지금) 보내기(지금); else 칠();
       };
       m.그리기(장);
       보내기(지금);
@@ -297,7 +350,7 @@
       const ro = new ResizeObserver(재기);
       ro.observe(칸);
       return {
-        그리기: (새) => { m.그리기(새); if (지금) 보내기(지금); else 칠(); },
+        그리기: (새) => { m.그리기(새); 다시찾기 = true; if (지금) 보내기(지금); else 칠(); },
         시점: 보내기,
         끄기: () => { 꺼짐 = true; ro.disconnect(); ctl.dispose(); m.끄기(); },
       };
@@ -308,7 +361,9 @@
   // 화면을 새로 여는 데가 가장 오래 걸려서, 이어서 찍는 동안은 열어 두고 4초 쉬면 끈다
   let 차례 = Promise.resolve(), 찍는무대 = null, 끌때 = 0;
   function 무대끄기() { clearTimeout(끌때); if (찍는무대) 찍는무대.끄기(); 찍는무대 = null; }
-  function 사진(장, 너비, 높이) {
+  function 사진(장, 너비, 높이) { return 찍어주기(장, 너비, 높이, false).then((r) => r.그림); }
+  function 표시사진(장, 너비, 높이) { return 찍어주기(장, 너비, 높이, true); }
+  function 찍어주기(장, 너비, 높이, 표시) {
     const 일 = 차례.then(준비).then(() => {
       clearTimeout(끌때);
       try {
@@ -320,7 +375,8 @@
         // 폰이 화면을 거둬 가면 까만 그림이 나온다 - 버리고 다음엔 새로 연다
         if (m.끊김()) throw new Error('3D 화면이 끊겼어요');
         끌때 = setTimeout(무대끄기, 4000);
-        return m.주소();
+        const 그림 = m.주소(), 점 = 표시 ? m.손곳자리() : null;
+        return { 그림: 그림, 자리: 점 && m.화면자리(점) };
       } catch (e) { 무대끄기(); throw e; }
     });
     차례 = 일.catch(() => {});
@@ -328,6 +384,26 @@
   }
 
   const css = `
+.q3d-hot{position:absolute;z-index:2;width:0;height:0;pointer-events:none;font-style:normal;line-height:1.3}
+.q3d-hot em{position:absolute;bottom:42px;padding:6px 13px;border:2px solid #fff;border-radius:18px;background:#c8380f;color:#fff;font-size:15px;font-weight:800;font-style:normal;letter-spacing:-.2px;white-space:nowrap;animation:q3dglow .9s ease-in-out infinite alternate}
+.q3d-hot br{display:none}
+.q3d-arrow{position:absolute;left:-15px;bottom:1px;transform:rotate(var(--q,0deg));animation:q3dpoint .45s ease-in-out infinite alternate}
+.q3d-hot.up{--q:180deg}
+.q3d-hot.up em{bottom:auto;top:42px}
+.q3d-hot.up .q3d-arrow{bottom:auto;top:1px}
+.q3d-hot.right{--q:90deg}
+.q3d-hot.left{--q:-90deg}
+.q3d-hot.right .q3d-arrow{left:0;bottom:-18px}
+.q3d-hot.left .q3d-arrow{left:-30px;bottom:-18px}
+.q3d-hot.right em,.q3d-hot.left em{bottom:-26px;padding:5px 10px;border-radius:14px;font-size:14px;line-height:1.25;text-align:center}
+.q3d-hot.right em{left:36px}
+.q3d-hot.left em{right:36px}
+.q3d-hot.right br,.q3d-hot.left br{display:inline}
+.q3d-star{position:absolute;animation:q3dstar .9s ease-in-out infinite alternate}
+@keyframes q3dglow{from{background:#c8380f;box-shadow:0 0 0 0 rgba(255,216,77,0)}to{background:#e0420f;box-shadow:0 0 14px 5px rgba(255,216,77,.95)}}
+@keyframes q3dpoint{from{transform:rotate(var(--q,0deg)) translateY(-5px)}to{transform:rotate(var(--q,0deg))}}
+@keyframes q3dstar{from{opacity:.1;transform:scale(.4)}to{opacity:1;transform:scale(1.15) rotate(20deg)}}
+@media (prefers-reduced-motion:reduce){.q3d-hot *{animation:none!important}}
 .q3d-big{position:fixed;inset:0;z-index:2147483600;display:flex;flex-direction:column;background:#211e1b;color:#fff}
 .q3d-bar,.q3d-at{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px}
 .q3d-at{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
@@ -337,19 +413,51 @@
 .q3d-bar small{display:block;font-weight:400;font-size:13px}
 `;
   let 붙임 = false;
-  function 크게(제목, 장) {
-    if (!붙임) {
-      붙임 = true;
-      const st = document.createElement('style');
-      st.textContent = css;
-      document.head.appendChild(st);
+  function 스타일() {
+    if (붙임) return;
+    붙임 = true;
+    const st = document.createElement('style');
+    st.textContent = css;
+    document.head.appendChild(st);
+  }
+  const 별 = (자리) => '<svg class="q3d-star" style="' + 자리 + '" width="16" height="16" viewBox="0 0 16 16"><path d="M8 0Q8.8 7.2 16 8Q8.8 8.8 8 16Q7.2 8.8 0 8Q7.2 7.2 8 0Z" fill="#fff3a6" stroke="#c8380f" stroke-width=".8"/></svg>';
+  function 화살표(칸, 자리) {
+    let i = 칸.querySelector('.q3d-hot');
+    if (!자리 || 자리.x < 0 || 자리.x > 1 || 자리.y < 0 || 자리.y > 1) { if (i) i.remove(); return; }
+    스타일();
+    if (!i) {
+      i = document.createElement('i');
+      i.className = 'q3d-hot';
+      i.innerHTML = '<svg class="q3d-arrow" width="30" height="36" viewBox="0 0 30 36"><path d="M10.5 2h9v17H28L15 34 2 19h8.5z" fill="#ff3d14" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>' +
+        '<em>손이 <br>많이 가요' + 별('left:-9px;top:-9px') + 별('right:-8px;bottom:-8px;animation-delay:.45s') + '</em>';
+      칸.appendChild(i);
     }
+    const W = 칸.clientWidth, H = 칸.clientHeight, 말 = i.querySelector('em');
+    let 곳 = 자리, 방향 = '';
+    if (자리.길쭉 || 자리.y * H < 90) {   // 옆 벽이 비었으면 옆에서, 아니면 (위에 자리가 없을 때) 아래에서
+      const 오른빔 = (1 - 자리.오른.x) * W, 왼빔 = 자리.왼.x * W;
+      if (Math.max(오른빔, 왼빔) > 95) { 방향 = 오른빔 >= 왼빔 - 25 ? 'right' : 'left'; 곳 = 방향 === 'right' ? 자리.오른 : 자리.왼; }
+      else if (자리.y * H < 90) 방향 = 'up';
+    }
+    // 옆에서 가리킬 때 이름표(약 120px)가 그림 밖으로 나가면 화살표째 안쪽으로 당긴다
+    const 옆폭 = 124, 배지 = !!칸.querySelector(':scope > b');
+    const x = 방향 === 'right' ? Math.min(곳.x * W, W - 옆폭) : 방향 === 'left' ? Math.max(곳.x * W, 옆폭) : 곳.x * W, y = 방향 === 'left' && 배지 ? Math.max(곳.y * H, 74) : 곳.y * H;
+    i.className = 'q3d-hot ' + 방향;
+    i.style.left = x + 'px';
+    i.style.top = y + 'px';
+    if (방향 === 'right' || 방향 === 'left') { 말.style.left = ''; return; }
+    // 이름표가 그림 밖으로 안 나가고 왼쪽 위 [돌려 보기] 와 안 겹치게 옆으로 민다
+    const w = 말.offsetWidth, 왼끝 = !방향 && y < 130 && 배지 ? 104 : 12;
+    말.style.left = Math.max(왼끝, Math.min(W - w - 12, x - w / 2)) - x + 'px';
+  }
+  function 크게(제목, 장) {
+    스타일();
     const s = 장.옆면 || {}, 양쪽 = (s.왼 || '없음') !== '없음' && (s.오른 || '없음') !== '없음';
     const 창 = document.createElement('div');
     창.className = 'q3d-big';
     창.setAttribute('role', 'dialog');
     창.setAttribute('aria-label', 제목 + ' 3D 그림');
-    창.innerHTML = '<div class="q3d-bar"><b><span></span><small>손가락으로 돌려 보세요</small></b><button type="button" class="x">닫기</button></div><div class="q3d-view">3D 그림을 불러오고 있어요…</div>' + root.QuoteSide.손곳칸(장) +
+    창.innerHTML = '<div class="q3d-bar"><b><span></span><small>손가락으로 돌려 보세요</small></b><button type="button" class="x">닫기</button></div><div class="q3d-view">3D 그림을 불러오고 있어요…</div>' +
       '<div class="q3d-at">' + (양쪽 ? ['왼쪽', '앞', '오른쪽'] : 장.종류 === '문' || root.Shape3DItems && root.Shape3DItems.있나(장.종류) ? ['비스듬히', '앞'] : ['비스듬히', '앞', '옆']).map((v) => '<button type="button" data-at="' + v + '">' + v + (v === '비스듬히' ? '' : '에서') + '</button>').join('') + '</div>';
     창.querySelector('b span').textContent = 제목;
     document.body.appendChild(창);
@@ -365,5 +473,5 @@
       .catch(() => { if (!닫힘) 창.querySelector('.q3d-view').textContent = '이 기기에서는 3D 그림을 열 수 없어요.'; });
   }
 
-  root.QuoteSide3D = { 보기: 보기, 사진: 사진, 크게: 크게 };
+  root.QuoteSide3D = { 보기: 보기, 사진: 사진, 표시사진: 표시사진, 화살표: 화살표, 크게: 크게 };
 })(self);

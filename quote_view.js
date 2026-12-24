@@ -68,7 +68,6 @@ function 줄다시그리기(i) {
   // 업체가 다른 모양 탭을 누르면 판넬 MDF 그림은 숨긴다
   const MDF칸 = document.querySelector('.v-mdf[data-i="' + i + '"]');
   if (MDF칸) MDF칸.hidden = !!모양선택[i];
-  document.querySelectorAll('.v-hot[data-i="' + i + '"]').forEach((b) => { b.innerHTML = 손곳칸(i); });
   const 옆면돈 = document.querySelector('.v-side[data-i="' + i + '"] .v-sideamt');
   document.querySelectorAll('.v-pickb[data-i="' + i + '"]').forEach((b) => { b.querySelector('small').textContent = 고른글(i, b.dataset.w); });
   const 옆면글칸 = document.querySelector('.v-side[data-i="' + i + '"] ul');
@@ -186,8 +185,6 @@ function 보이는배율(i) {
   const l = DATA.라인들[i], 이름 = 모양선택[i] || l.모양, m = (l.모양들 || []).find((x) => x.이름 === 이름);
   return (!모양선택[i] && l.난이도) || (m && m.배율) || 1;
 }
-// 🟧 3D 그림 밑 '손이 많이 가는 곳' (12/25 사장님 '가 · 면 전체를 색칠')
-function 손곳칸(i) { return QuoteSide.손곳칸(옆면칸있음(DATA.라인들[i]) ? 옆면장(i) : 모양장(i)); }
 function 옆면장(i) {
   const l = DATA.라인들[i], 바꿈 = 모양선택[i], 옆 = 옆면곱(l, i).옆면;
   const 장 = QuoteSide.강조장({ 종류: (l.옆면 && l.옆면.종류) || QuoteSide.종류(l.품목명, l.단위) || '장', 폭: l.수량, 문짝: 바꿈 || l.모양 || '민자', 문짝설계: 바꿈 ? 모양설계(l, 바꿈) : l.모양설계, 옆면: 옆 }, 보이는배율(i));
@@ -200,7 +197,7 @@ function 옆면금액글(l) {
 }
 function 옆면칸(i) {
   const l = 실제줄(i);
-  return '<div class="v-side" data-i="' + i + '"><div class="v-3d"><button type="button" class="v-side3d" data-i="' + i + '"><span>3D 그림을 불러오고 있어요…</span><b>돌려 보기</b></button><div class="v-hot" data-i="' + i + '">' + 손곳칸(i) + '</div>' + 고르기버튼칸(i) + '</div>' +
+  return '<div class="v-side" data-i="' + i + '"><div class="v-3d"><button type="button" class="v-side3d" data-i="' + i + '"><span>3D 그림을 불러오고 있어요…</span><b>돌려 보기</b></button>' + 고르기버튼칸(i) + '</div>' +
     '<ul>' + 옆면글(l) + '</ul>' +
     '<p>' + esc(QuoteSide.근거글(l.옆면)) + '</p><p class="v-sideamt">' + 옆면금액글(l) + '</p></div>';
 }
@@ -223,8 +220,9 @@ const 그림칸 = { w: 360, h: 270 };   // 카드 3D 그림 크기
 function 옆면찍기(i) {
   const b = document.querySelector('.v-side3d[data-i="' + i + '"]');
   if (!b) return;
-  QuoteSide3D.사진(옆면장(i), 그림칸.w, 그림칸.h).then((src) => {
-    b.querySelector('img, span').outerHTML = '<img src="' + src + '" alt="' + esc(줄이름(DATA.라인들[i])) + ' 3D 그림">';
+  QuoteSide3D.표시사진(옆면장(i), 그림칸.w, 그림칸.h).then((r) => {
+    b.querySelector('img, span').outerHTML = '<img src="' + r.그림 + '" alt="' + esc(줄이름(DATA.라인들[i])) + ' 3D 그림">';
+    QuoteSide3D.화살표(b, r.자리);
   }).catch(() => { b.hidden = true; });   // 3D 를 못 여는 기기는 글만
 }
 function 옆면연결() {
@@ -257,11 +255,12 @@ function 모양3D찍기(i) {
   const 칸 = document.querySelector('.v-shapepic[data-3d="' + i + '"]');
   if (!칸) return;
   const 장 = 모양장(i), 키 = JSON.stringify(장);
-  if (!모양3D찍음.has(키)) 모양3D찍음.set(키, QuoteSide3D.사진(장, 그림칸.w, 그림칸.h));
-  모양3D찍음.get(키).then((src) => {
+  if (!모양3D찍음.has(키)) 모양3D찍음.set(키, QuoteSide3D.표시사진(장, 그림칸.w, 그림칸.h));
+  모양3D찍음.get(키).then((r) => {
     if (JSON.stringify(모양장(i)) !== 키) return;   // 그새 다른 모양을 눌렀다
     칸.classList.add('d3');
-    칸.innerHTML = '<img src="' + src + '" alt="' + esc(장.문짝) + ' 3D 그림"><b>돌려 보기</b>';
+    칸.innerHTML = '<img src="' + r.그림 + '" alt="' + esc(장.문짝) + ' 3D 그림"><b>돌려 보기</b>';
+    QuoteSide3D.화살표(칸, r.자리);
   }).catch(() => 모양3D찍음.delete(키));
 }
 /* 문짝 모양·옆면 모양은 카드에 버튼만 두고 창에서 고른다 (12/23 사장님: 한 화면에 다 펼치면 너무 길다).
@@ -296,7 +295,7 @@ function 고르기창(i, 무엇) {
   const 창 = document.createElement('div');
   창.className = 'v-sheet';
   창.innerHTML = '<div class="v-sheetin" role="dialog" aria-modal="true" aria-label="' + esc(제목) + ' 고르기"><div class="v-sheeth"><b>' + esc(제목) + '</b><button type="button" class="x" aria-label="닫기">✕</button></div>' +
-    '<div class="v-sheetb">' + (삼디 ? '<div class="v-sheet3d">3D 그림을 불러오고 있어요…</div><div class="v-hot" data-i="' + i + '">' + 손곳칸(i) + '</div>' : '') +
+    '<div class="v-sheetb">' + (삼디 ? '<div class="v-sheet3d">3D 그림을 불러오고 있어요…</div>' : '') +
     (무엇 === '모양' ? '<div class="v-shapegrid">' + l.모양들.map((m) => 모양단추(i, m)).join('') + '</div>' : 옆면고르기칸(i)) + '</div>' +
     '<div class="v-sheetf"><span>이 품목 금액<b></b></span><button type="button" class="ok">이대로 보기</button></div></div>';
   document.body.appendChild(창);
@@ -694,7 +693,7 @@ function render() {
       const 근거줄 = !사진들.length && l.근거사진 ? d.라인들.find((x) => x.체크_ID === l.근거사진) : null;
       const 근거사진들 = 근거줄 ? 품목사진(근거줄.체크_ID).slice(0, 1) : [];
       const 그림 = 모양그림(i);
-      H.push('<div class="v-shapewhy' + (그림 ? 모양3D인가(l) ? ' wide' : ' pic' : '') + '" data-i="' + i + '">' + (!그림 ? '' : 모양3D인가(l) ? '<div class="v-3d"><button type="button" class="v-shapepic" data-3d="' + i + '" aria-label="3D로 돌려 보기">' + 그림 + '</button><div class="v-hot" data-i="' + i + '">' + 손곳칸(i) + '</div>' + 고르기버튼칸(i) + '</div>' : '<div class="v-shapepic">' + 그림 + '</div>') +
+      H.push('<div class="v-shapewhy' + (그림 ? 모양3D인가(l) ? ' wide' : ' pic' : '') + '" data-i="' + i + '">' + (!그림 ? '' : 모양3D인가(l) ? '<div class="v-3d"><button type="button" class="v-shapepic" data-3d="' + i + '" aria-label="3D로 돌려 보기">' + 그림 + '</button>' + 고르기버튼칸(i) + '</div>' : '<div class="v-shapepic">' + 그림 + '</div>') +
         '<div><b>견적기준</b><span>' + esc(모양근거(i)) + '</span>' +
         (근거사진들.length ? '<small>' + '같은 모양 사진 · ' + esc(줄이름(근거줄)) + '</small>' : '') + '</div></div>');
       // 🚪 판넬문: MDF 로 막고 시공하는 모습 (12/13 사장님 - 금액은 같고 마감이 깔끔). 고른 줄은 펼쳐서, 아니면 접어서

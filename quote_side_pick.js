@@ -155,7 +155,7 @@
     dim.innerHTML = '<div class="qsd-sheet" role="dialog" aria-label="' + 낱말 + ' 고르기">' +
       '<div class="qsd-top"><b>' + esc(o.품목명) + ' ' + 낱말 + ' 고르기</b><button type="button" class="qsd-set">순서 · 배율 · 지우기</button><button type="button" class="qsd-x" aria-label="닫기">✕</button></div>' +
       '<div class="qsd-scroll"><div class="qsd-view"><p>3D 그림을 불러오고 있어요…</p></div>' +
-      '<div class="qsd-hot"></div><div class="qsd-at"></div><div class="qsd-body"></div></div>' +
+      '<div class="qsd-at"></div><div class="qsd-body"></div></div>' +
       '<div class="qsd-foot"><div class="qsd-sum"></div><div class="qsd-go"><button type="button" class="off">' + (장인가 ? '옆면' : 종류 === '상부장' ? '배치' : 옛식탁 ? '배치 · 식탁' : '배치') + ' 빼기</button><button type="button" class="ok">이대로 넣기</button></div></div></div>';
     document.body.appendChild(dim);
     const $ = (q) => dim.querySelector(q);
@@ -222,7 +222,6 @@
           Array.from({ length: n }, (_, i) => 단추('거울자리', i, (i + 1) + '번째', 자리 === i)).join('') + '</div>') +
         '<p class="qsd-note">' + (장인가 ? '높이 2.3m, 옆면 폭 65cm, 칸 깊이 30cm로 계산해요. 거울 칸은 그림에만 나오고 금액은 바뀌지 않아요.'
           : '보통 싱크대 크기로 계산해요. ' + (종류 === '하부장' ? '' : '상부장 높이 70cm · 깊이 32cm. ') + (종류 === '상부장' ? '' : '하부장 높이 82cm · 깊이 58cm.') + (섬() ? '' : st.식탁 === '섬' ? ' 아일랜드 깊이 80cm.' : st.식탁 === '붙은' ? ' 식탁 깊이 60cm.' : '')) + '</p>';
-      $('.qsd-hot').innerHTML = S.손곳칸(장());
       $('.qsd-at').innerHTML = (양쪽 ? ['왼쪽', '앞', '오른쪽'] : ['비스듬히', '앞', '옆']).concat('가까이').map((v) => '<button type="button" data-at="' + v + '">' + v + (v === '비스듬히' || v === '가까이' ? '' : '에서') + '</button>').join('');
       const 돈 = o.금액(st.폭, 지금(), 고른문());
       $('.qsd-sum').innerHTML = '<span>앞면 ' + won(돈.앞면) + (돈.옆면 ? '<br>' + (장인가 ? '옆면' : '옆판 · 식탁') + ' +' + won(돈.옆면) : '') + '</span><b>' + won(돈.앞면 + 돈.옆면) + '</b>';

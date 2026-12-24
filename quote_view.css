@@ -588,8 +588,6 @@ button.v-shapepic.d3 img { display: block; }
 .v-sheetf .ok { min-height: 50px; padding: 0 26px; border: 0; border-radius: 12px; background: #7c400f; color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
 /* 가구·싱크대 3D 는 카드 폭만큼 크게 */
 .v-3d .v-pick { margin-top: 8px; }
-.v-3d .v-hot > div { margin-top: 8px; border-radius: 10px; }
-.v-sheetb > .v-hot { margin: 0 -14px 10px; }
 .v-3d .v-pickb { min-height: 50px; padding: 5px 4px; border-color: #dccdb4; font-size: 14.5px; }
 .v-3d .v-pickb small { margin-top: 1px; font-size: 13px; }
 .v-shapewhy.wide .v-3d { margin-bottom: 10px; }

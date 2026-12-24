@@ -325,7 +325,7 @@ const CONFIG = {
         }
         /* 3D 그림·모양 바꾸기 (2026-12-24 사장님: 현장방문견적처럼). 견적 카드가 뜰 때만 받는다 - 첫 화면은 그대로 가볍게.
            못 받으면 카드는 그림 없이 전처럼 나온다. 이 파일들을 고치면 아래 QK3D_V 를 올린다 */
-        const QK3D_V = '20261225h';
+        const QK3D_V = '20261225i';
         let quick3dPending = null;
         function loadQuick3d() {
             if (quick3dPending) return quick3dPending;
