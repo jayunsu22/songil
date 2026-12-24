@@ -1,6 +1,7 @@
 /* 📐 도면 견적 (plan_quote_view.js) */
 #draftBar .pq-row { flex-wrap: wrap; }
-#plToggle { flex: 1 1 100%; height: 42px; border-radius: 12px; font-size: 15px; font-weight: 800; border: 1px solid var(--accent); background: #fff; color: var(--accent); }
+#draftBar .pq-row > button, #draftBar .pq-row #draftToggle { flex: 1 1 calc(50% - 3px); min-width: 0; }   /* 두 개씩 두 줄 */
+#plToggle, #shapeSetBtn { height: 42px; border-radius: 12px; font-size: 15px; font-weight: 800; border: 1px solid var(--accent); background: #fff; color: var(--accent); }
 body.pl-open { overflow: hidden; }
 #plSheet { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--bg); }
 #plSheet[hidden] { display: none; }

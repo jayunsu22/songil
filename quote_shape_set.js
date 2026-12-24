@@ -1,7 +1,7 @@
 /* ⚙ 모양 순서 · 배율 · 지우기 (2026-12-23 사장님). 품목 단추를 누르면 그 품목에 나오는 모양이 보이고,
    순서를 끌어서 바꾸고 배율을 1.0~3.0 으로 고치고 안 쓰는 모양을 지운다(숨김 - 다시 넣을 수 있다).
    가구 문짝은 붙박이장·싱크대·화장대가 같은 목록이라 원래 있던 모양을 지우면 다 같이 빠진다.
-   3D 고르기 창(quote_side_pick.js)·모양 고르기 창(quote_shape_pick.js)의 [순서 · 배율] 에서 연다.
+   방문견적 첫 화면 [⚙ 난이도 설정]·3D 고르기 창(quote_side_pick.js)·모양 고르기 창(quote_shape_pick.js)의 [순서 · 배율] 에서 연다.
    [저장] 을 눌러야 바뀐다. 서버의 '고르기 숨김' 한 줄에 숨김과 같이 저장되고(ShapePick.설정저장), 이미 낸 견적서는 그대로다.
    저장되면 document 에 'shape-setting' 을 알린다 (detail.전 = 바꾸기 전 설정) - 방문견적이 고른 품목 난이도를 새 배율로 맞춘다.
    ShapeSet.열기({ 품목명, 닫음: (바뀜) => {} }) */
@@ -224,4 +224,14 @@
   }
 
   window.ShapeSet = { 열기: 열기 };
+
+  // 방문견적 첫 화면 [⚙ 난이도 설정] (12/24 사장님: 품목을 고르고 창을 여는 단계 없이 바로). [도면 견적] 옆 - 그 버튼이 생긴 뒤에 넣는다
+  document.addEventListener('DOMContentLoaded', () => {
+    const 바 = document.getElementById('draftBar');
+    if (!바) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'shapeSetBtn'; b.textContent = '⚙ 난이도 설정';
+    b.addEventListener('click', () => 열기({}));
+    (바.querySelector('.pq-row') || 바).appendChild(b);
+  });
 })();
