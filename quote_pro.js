@@ -764,7 +764,7 @@ function buildItem(item, 구역) {
   head.insertBefore(머리사진버튼, head.querySelector('.i-amt'));
 
   box.appendChild(body);
-  // 체크한 줄에는 수량만 두고 모양·난이도·설명·범위는 [모양 · 사진 · 설명] 을 눌러 편다 (12/24 '가 · 정리').
+  // 세부설정은 표처럼 한 줄씩: 처음엔 종류·높이·길이만, 나머지는 눌러 편다 (12/25 '가 · 표', quote_simple.js 표만들기).
   // 3D 요약 판이 있는 붙박이장·싱크대류와 상가 구역은 그대로 둔다
   if (!옆면버튼 && !상가인가()) body.classList.add('fold');
 
@@ -1348,6 +1348,19 @@ function 범위칸그리기(el, item, s) {
   const r = (s && s.범위) || {};
   const 부위 = r.부위 || {};
   const H = [];
+  // 세부설정 '가 · 표' (12/25): 다른 줄과 같은 모양으로 한 줄씩 (quote_simple.js 표만들기)
+  if (el.closest('.fold')) {
+    const 줄 = (이름, 칸) => '<div class="tr"><em>' + 이름 + '</em>' + 칸 + '</div>';
+    if (부위들.length) H.push(줄('어디까지', '<div class="tseg">' + 부위들.map((p) => {
+      const v = 부위[p] || '';
+      return '<button type="button" class="' + (v === '함' ? 'yes' : v === '안함' ? 'no' : '') + '" data-part="' + esc(p) + '">' + (v === '함' ? '✓ ' : v === '안함' ? '✕ ' : '') + esc(p.replace('(창짝)', '')) + '</button>';
+    }).join('') + '</div>'));
+    if (QuoteScope.실리콘필요(item.표시_품목명)) H.push(줄('실리콘', '<div class="tseg">' + QuoteScope.실리콘들.map((v) =>
+      '<button type="button" data-sil="' + esc(v) + '"' + (r.실리콘 === v ? ' class="on"' : '') + '>' + esc(v.replace('떼고 ', '')) + '</button>').join('') + '</div>'));
+    H.push(줄('안 함', '<input class="sc-etc" type="text" placeholder="그 밖에 안 하는 것" value="' + esc(r.기타 || '').replace(/"/g, '&quot;') + '">'));
+    el.innerHTML = H.join('');
+    return;
+  }
   if (부위들.length) {
     H.push('<div class="sc-row"><span class="sc-lb">' + (납작 ? '어디까지 시공하나요?' : '어디까지?') + '</span>' + 부위들.map((p) => {
       const v = 부위[p] || '';

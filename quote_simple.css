@@ -28,13 +28,11 @@ header { flex-wrap: nowrap; gap: 0; padding: 6px 4px 6px 14px; }
 .zone > summary { min-height: 48px; padding: 2px 8px 2px 16px; gap: 4px; }
 .one .zone { border: 0; }
 .one .zone > summary { cursor: default; background: var(--bg); border: 0; }
-.one .zone > summary::before, .one .z-name, .one .z-count { display: none; }
-.one .z-sum { order: -1; flex: 1 1 auto; font-size: 15px; font-weight: 700; color: var(--text); }
+.one .zone > summary::before, .one .z-name { display: none; }
 #zones:not(.one) .z-edit, #zones:not(.one) .z-cam { display: none; }
 #zones:not(.one) .zone > summary { padding-right: 16px; gap: 10px; }
 
 .zsel-h, .zsel-h.rest { padding: 12px 16px 6px; border: 0; background: var(--bg); color: #5f6774; font-size: 14px; font-weight: 700; }
-.one summary + .zsel-h { padding-top: 0; }
 .item, .item.on { background: var(--card); }
 .item-head { min-height: 56px; padding: 8px 16px; gap: 12px; }
 .item-head input[type=checkbox] { width: 24px; height: 24px; }
@@ -43,14 +41,48 @@ header { flex-wrap: nowrap; gap: 0; padding: 6px 4px 6px 14px; }
 .item .i-amt { font-size: 16px; color: var(--text); }
 .item.on.by3d { background: var(--accent-soft); }
 
-/* 체크한 줄: 종류·수량만, 나머지는 펼쳐서 */
-.item-body.fold { padding: 0 16px 12px 52px; }
-.fold:not(.open) > :not(.qty):not(.fixed-qty):not(.kind):not(.half-cb):not(.fold-btn):not(.photo-btn.on) { display: none; }
-.fold .qty { gap: 0; border: 1px solid var(--line); border-radius: 10px; }
-.fold .qty button { border: 0; background: none; }
-.fold .qty input { width: 40px; border: 0; padding: 0; background: none; }
-.fold .q-unit { margin-left: -4px; }
-.fold-btn { flex: 1 1 auto; min-height: 46px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 15px; font-weight: 700; text-align: right; }
+/* 세부설정 '가 · 표' (12/25): 왼쪽 이름, 오른쪽은 모두 같은 회색 바탕 버튼 */
+.item-body.fold { display: block; padding: 0 16px; }
+.item-body.fold[hidden] { display: none; }
+.fold > :not(.tr):not(.tend):not(.scope) { display: none; }
+.fold:not(.open) > .more, .item-body.fold:not(.open) .tend > .desc-btn, .item-body.fold:not(.open) .tend > .photo-btn:not(.on) { display: none; }
+.fold [hidden] { display: none !important; }
+.tr { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 58px; padding: 6px 0; border-top: 1px solid #eceef1; }
+.tr > em { font-style: normal; font-size: 15px; color: #5f6774; }
+.fold > .scope { display: block; margin: 0; padding: 0; border: 0; border-radius: 0; }
+.tseg, .tst, .fold .qty { display: flex; align-items: stretch; gap: 0; padding: 3px; border: 0; border-radius: 10px; background: #eceff4; }
+.tseg button { flex: 1 1 0; min-width: 0; min-height: 42px; padding: 0 2px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 15px; font-weight: 700; line-height: 1.15; color: #4a5260; word-break: keep-all; }
+.tseg .on, .tseg .yes, .tseg .no { background: #fff; box-shadow: 0 1px 3px rgba(20, 30, 60, .2); }
+.tseg .on { color: var(--accent); }
+.tseg .yes { color: #157a3c; }
+.tseg .no { color: #b42318; }
+.tst button, .fold .qty button { flex: none; width: 56px; height: 42px; padding: 0; border: 0; border-radius: 8px; background: #fff; color: var(--accent); font-size: 22px; line-height: 1; }
+.tst button:disabled { color: #b6bdc9; }
+.tst span { flex: 1; align-self: center; text-align: center; font-size: 17px; font-weight: 700; }
+.fold .qty input { flex: 1 1 0; width: 0; height: 42px; padding: 0 3px 0 0; border: 0; background: none; font-size: 17px; text-align: right; appearance: textfield; -moz-appearance: textfield; }
+.fold .qty input::-webkit-inner-spin-button { appearance: none; }
+.fold .q-unit { flex: 1 1 0; align-self: center; font-size: 17px; font-weight: 700; color: var(--text); }
+.tpic { display: flex; align-items: center; gap: 8px; }
+.item-body.fold .spk-btn { flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 0 12px 0 0; border: 0; background: none; font-size: 16px; font-weight: 700; color: var(--text); text-align: left; justify-content: flex-start; }
+.item-body.fold .spk-btn::after { content: "바꾸기"; margin-left: auto; padding-left: 8px; flex: none; font-size: 15px; color: var(--accent); }
+.item-body.fold .spk-btn.empty::after { content: "고르기"; }
+.item-body.fold .tpic .desc-btn { flex: none; height: 42px; padding: 0 14px; border: 0; border-radius: 10px; background: #eceff4; color: var(--accent); font-size: 15px; font-weight: 700; }
+.fold .shape, .fold .kind { width: 100%; height: 48px; border: 0; background-color: #eceff4; color: var(--text); font-size: 16px; }
+.fold .fixed-qty { font-size: 16px; color: var(--text); }
+.fold .sc-etc { height: 48px; padding: 0 12px; border: 0; border-radius: 10px; background: #eceff4; font-size: 16px; }
+.fold .sc-etc::placeholder { color: #6d7583; }
+.tend { display: flex; border-top: 1px solid #eceef1; }
+.item-body.fold .tend > button { flex: 1 1 0; height: 52px; margin: 0; padding: 0 6px; border: 0; border-radius: 0; background: none; color: #3b4350; font: inherit; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.item-body.fold .tend > button + button { border-left: 1px solid #eceef1; }
+.item-body.fold .tend > .fold-btn { color: var(--accent); }
+.item-body.fold:not(.open) .tend > .fold-btn { border-left: 0; }
+.fold:not(.open) .tend > .fold-btn { flex: 3 1 0; }
+.item-body.fold .tend > .on { color: #1f6b41; }
+
+/* 구역 이름 줄과 '고른 품목 N' 을 한 줄로 (합계는 아래 금액 줄과 [전체] 탭에 있다) */
+.one .z-sum, .one summary + .zsel-h { display: none; }
+.one .z-count { display: block; order: -1; flex: 1 1 auto; padding: 0; background: none; color: #5f6774; font-size: 14px; font-weight: 700; }
+.one .z-count::before { content: "고른 품목 "; }
 
 /* 아래 금액 줄 */
 #finBtn { flex: 1 1 auto; min-width: 0; min-height: 52px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; }
@@ -83,9 +115,13 @@ header { flex-wrap: nowrap; gap: 0; padding: 6px 4px 6px 14px; }
 header button:focus-visible, .q-sheet button:focus-visible, .fold-btn:focus-visible, #finBtn:focus-visible, .ztab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (min-width: 600px) { .q-sheet { max-width: 480px; margin: 0 auto; } }
 .add-custom { min-height: 52px; font-size: 16px; }
-.fold.open > .fold-btn { flex-basis: 40%; }
 .adj-won[hidden] { display: none; }   /* display:block 이 hidden 을 덮어 안 고른 줄에도 금액 칸이 보였다 */
 #finSheet .film-row > input { min-width: 0; flex: 1 1 0; }
+/* 품목 금액: 누르면 고치는 표시(점선)는 금액에만 */
+.item .i-amt { font-size: 18px; }
 #totalAmount small + small { display: none; }   /* 조정이 있으면 '조정 전' 만 (한 줄에 다 안 들어간다) */
 /* 창이 떠 있는 동안 앱 바로가기 단추가 창의 ✕·버튼을 가리지 않게 */
 body:has(.q-sheet:not([hidden]), #boxSheet:not([hidden]), #pubSheet:not([hidden]), #vendorSheet:not([hidden]), #siteSheet:not([hidden]), #customSheet:not([hidden]), #descSheet:not([hidden]), #amtSheet:not([hidden]), #traySheet:not([hidden]), #tagSheet:not([hidden]), #markSheet:not([hidden])) .aswBtn { display: none !important; }
+
+/* 앱 바로가기 동그란 버튼: 가운데 있으면 [+] 를 가려서 아래 금액 줄 바로 위에서 시작 (끌어 옮긴 자리는 그대로 따름) */
+body .aswBtn { top: calc(100% - 100px); }

@@ -79,31 +79,87 @@
     $('#finSub').classList.toggle('on', 손댄.length > 0);
   }
 
-  /* 품목 줄 접기: 펼친 줄은 다시 그려도 펼쳐져 있게 기억한다 */
+  /* 품목 세부설정 '가 · 표' (2026-12-25 사장님이 디자인 셋 중에 고름): 왼쪽 이름, 오른쪽 같은 모양 버튼 한 줄씩.
+     원래 칸(종류 select·반창 체크·난이도 select)은 숨겨 두고 버튼이 그 값을 바꾼 뒤 change 를 보낸다 — 계산·저장은 quote_pro.js 그대로.
+     처음엔 종류·높이·길이만, 나머지는 맨 아래 줄을 눌러 편다. 펼친 줄은 다시 그려도 펼쳐져 있게 기억한다 */
   const 펼친 = new Set();
+  const 요소 = (태그, 반, 글) => { const e = document.createElement(태그); if (태그 === 'button') e.type = 'button'; if (반) e.className = 반; if (글 != null) e.textContent = 글; return e; };
+  const 바꿈 = (el) => el.dispatchEvent(new Event('change'));
+  // '샤시(단창)' → '단창', '시스템샤시' → '시스템'
+  const 짧은 = (t) => t.replace(/^샤시\((.+)\)$/, '$1').replace(/^시스템샤시$/, '시스템');
+
+  function 표만들기(row) {
+    const body = row.body, 표 = { 새로: [] };
+    const 줄놓기 = (이름, 칸, 더) => {
+      const r = 요소('div', 'tr' + (더 ? ' more' : ''));
+      r.append(요소('em', '', 이름), 칸);
+      body.append(r);
+      return r;
+    };
+    const 버튼들 = (목록, 켜짐, 누름) => {
+      const seg = 요소('div', 'tseg');
+      목록.forEach(([값, 글]) => { const b = 요소('button', '', 글); b.addEventListener('click', () => 누름(값)); seg.append(b); });
+      표.새로.push(() => [...seg.children].forEach((b, i) => { const on = 켜짐(목록[i][0]); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }));
+      return seg;
+    };
+
+    if (row.kind) {
+      const 옵 = [...row.kind.options].map((o) => [o.value, 짧은(o.textContent)]);
+      if (옵.length <= 4) {
+        row.kind.hidden = true;
+        줄놓기('종류', 버튼들(옵, (v) => row.kind.value === v, (v) => { row.kind.value = v; 바꿈(row.kind); }));
+      } else 줄놓기('종류', row.kind);
+    }
+    if (row.half) {
+      row.half.parentNode.hidden = true;
+      줄놓기('높이', 버튼들([[false, '온창'], [true, '반창 (60%)']], (v) => row.half.checked === v, (v) => { if (row.half.checked !== v) { row.half.checked = v; 바꿈(row.half); } }));
+    }
+    const 수량 = body.querySelector(':scope > .qty, :scope > .fixed-qty');
+    줄놓기(row.item.단위 === 'm' ? '길이' : '수량', 수량);
+
+    if (row.shape) {
+      const 칸 = 요소('div', 'tpic');
+      칸.append(...[row.shapePic, row.shape, row.door3d].filter(Boolean));
+      if (row.door3d) row.door3d.textContent = '3D';
+      줄놓기('모양', 칸, true);
+    }
+    // 난이도: 목록에 있는 값을 한 칸씩 (모양 배율처럼 목록 밖 값이 들어 있어도 그 다음 값으로)
+    const 난 = 요소('div', 'tst'), 빼 = 요소('button', '', '−'), 값 = 요소('span'), 더 = 요소('button', '', '+');
+    빼.setAttribute('aria-label', '난이도 내리기'); 더.setAttribute('aria-label', '난이도 올리기');
+    const 지금 = () => parseFloat(row.diff.value) || 1;
+    const 다음 = (쪽) => [...row.diff.options].map((o) => parseFloat(o.value)).filter((v) => (쪽 > 0 ? v > 지금() : v < 지금())).sort((a, b) => 쪽 * (a - b))[0];
+    [[빼, -1], [더, 1]].forEach(([b, 쪽]) => b.addEventListener('click', () => { const v = 다음(쪽); if (v == null) return; row.diff.value = String(v); 바꿈(row.diff); 줄(row); }));
+    난.append(빼, 값, 더);
+    row.diff.hidden = true;
+    줄놓기('난이도', 난, true);
+    표.새로.push(() => { 값.textContent = Number.isInteger(지금()) ? 지금().toFixed(1) : String(지금()); 빼.disabled = 다음(-1) == null; 더.disabled = 다음(1) == null; });
+
+    row.scope.classList.add('more');
+    body.append(row.scope);
+    const 끝 = 요소('div', 'tend');
+    표.접기 = 요소('button', 'fold-btn');
+    표.접기.addEventListener('click', () => { const id = row.item.체크_ID; if (펼친.has(id)) 펼친.delete(id); else 펼친.add(id); 줄(row); });
+    끝.append(row.descBtn, body.querySelector(':scope > .photo-btn'), 표.접기);
+    body.append(끝);
+    return 표;
+  }
+
   function 줄(row) {
     const body = row.body, id = row.item.체크_ID, s = state.선택[id];
     if (!body.classList.contains('fold')) return;
     if (!s) { 펼친.delete(id); return; }
-    let b = body.querySelector(':scope > .fold-btn');
-    if (!b) {
-      b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'fold-btn';
-      b.addEventListener('click', () => { if (펼친.has(id)) 펼친.delete(id); else 펼친.add(id); 줄(row); });
-      const 수량 = body.querySelector(':scope > .qty, :scope > .fixed-qty');
-      body.prepend(...[row.kind, row.half && row.half.parentNode, 수량, b].filter(Boolean));
-    }
+    if (!row.표) row.표 = 표만들기(row);
+    row.표.새로.forEach((f) => f());
     const 폄 = 펼친.has(id);
     body.classList.toggle('open', 폄);
-    b.setAttribute('aria-expanded', String(폄));
-    const 난이도 = s.난이도 || 1;
+    row.표.접기.setAttribute('aria-expanded', String(폄));
+    const 난이도 = s.난이도 || 1, 범위 = s.범위 || {}, 안함 = Object.keys(범위.부위 || {}).filter((p) => 범위.부위[p] === '안함');
     const 글 = [
       s.모양 ? QuoteShapes.지금이름(QuoteShapes.분류(row.item.표시_품목명), s.모양) + (난이도 !== 1 ? ' ×' + 난이도 : '') : (난이도 !== 1 ? '난이도 ' + 난이도 : ''),
+      안함.length ? 안함.join('·') + ' 안 함' : (범위.기타 ? '안 하는 것 적음' : ''),
       state.설명 && state.설명[id] ? '설명 고침' : '',
-      row.scope && row.scope.querySelector('.sc-part.no') ? '안 하는 것' : '',
     ].filter(Boolean).join(' · ');
-    b.textContent = 폄 ? '접기' : (글 || '모양 · 사진 · 설명');
+    row.표.접기.textContent = 폄 ? '접기' : (글 || '모양 · 시공 범위 · 사진');
   }
 
   window.QuoteSimple = { 머리: 머리, 줄: 줄 };
