@@ -39,7 +39,18 @@ header { flex-wrap: nowrap; gap: 0; padding: 6px 4px 6px 14px; }
 .item .i-name { font-size: 16.5px; }
 .item.on .i-name { font-weight: 700; }
 .item .i-amt { font-size: 16px; color: var(--text); }
-.item.on.by3d { background: var(--accent-soft); }
+
+/* 품목 사이 구분 '나 · 이름띠' (12/25 사장님이 셋 중 고름): 고른 품목은 이름 줄에 하늘색 띠, 품목 사이는 벌린다 */
+.zone { background: var(--bg); }
+.item.on { margin-bottom: 14px; border-top: 0; border-bottom: 1px solid #d3d9e3; }
+.item:not(.on) + .item.on { margin-top: 14px; }
+.item.on > .item-head { background: #dfe9fd; border-top: 1px solid #b9cef8; }
+.item.on .i-name { font-size: 18px; }
+.item.on .i-split { color: #4a5260; }
+.item.custom > .custom-split { margin: 0; padding: 0 16px 8px; background: #dfe9fd; }
+#zones:not(.one) .zone > summary { background: var(--card); }
+.fold > .tr:first-of-type { border-top: 0; }
+.item.on.by3d .i-sheet { border: 0; box-shadow: none; }
 
 /* 세부설정 '가 · 표' (12/25): 왼쪽 이름, 오른쪽은 모두 같은 회색 바탕 버튼 */
 .item-body.fold { display: block; padding: 0 16px; }
