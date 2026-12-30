@@ -2025,12 +2025,14 @@ function openPublish() {
 function 발행기억보이기() {
   const 마지막 = state.마지막발행;
   $('#pubChanged').hidden = true;
+  $('#optFilm').checked = true;   // 앞 현장에서 끈 것이 다음 현장까지 남지 않게
   const q = window.__quote;
   if (!q || !q.items.length) return;
   // 앞에 낸 그대로 비교한다 - 종류·부가세 표기는 그때 고른 것으로 되돌려 놓는다
   if (마지막 && 마지막.내용) {
     if (마지막.내용.견적종류 === '실제견적' && 비교할가견적()) 견적종류 = '실제견적';
     $('#optVat').checked = !!마지막.내용.부가세_별도표기;
+    $('#optFilm').checked = !!마지막.내용.두필름;   // 12/30 전에 낸 견적서엔 없음 - 끈 채로 견주어 그대로면 그 링크를 보여준다
   }
   const 종류 = 견적종류;
   const 판 = PublishMemo.판단(마지막, state.현장코드, 발행내용(q, 종류, 종류 === '실제견적' ? 비교할가견적() : ''));
@@ -2042,6 +2044,7 @@ function 발행기억보이기() {
     $('#pubAfter').hidden = false;
     return;
   }
+  if (마지막 && 마지막.내용 && 마지막.내용.두필름 == null) $('#optFilm').checked = true;   // 옛 견적서를 고쳐 다시 내면 새 방식으로
   // 앞에 낸 견적서가 있으면 (이 화면에서 냈거나, 저장함·'이 견적 수정하기' 로 불러온 것) 고쳐 내는 것인지 묻는다
   if (state.현장코드) 앞견적안내(판.바뀐점);
 }
@@ -2164,6 +2167,12 @@ function buildText() {
     L.push('합계 ' + q.result.총액.toLocaleString('ko-KR') + '원' + (부가세 ? ' (부가세 별도)' : ''));
   }
 
+  // 엠보·무광 두 금액 (12/30): 위 금액은 무광 민자, 엠보 합계는 한 줄로
+  if ($('#optFilm').checked) {
+    const 엠보 = TwoFilm.엠보총액(QuoteCalc, q.result.라인들, q.result.조정들, 인건비만);
+    if (엠보 < (인건비만 ? q.result.인건비총액 : q.result.총액)) L.push('※ 위 금액은 무광 민자 솔리드 필름 기준입니다.', '엠보 솔리드 필름으로 하면 ' + 엠보.toLocaleString('ko-KR') + '원' + (부가세 ? ' (부가세 별도)' : ''));
+  }
+
   // 메모는 업자용/소비자용 상관없이 항상 넣는다. '안방-앞방 연결문 포함' 같은
   // 내용은 받는 쪽이 꼭 알아야 할 것이라 설명 토글로 감추면 안 된다.
   if (state.메모) L.push('', '[메모] ' + 들여쓰기(state.메모, '       '));
@@ -2271,7 +2280,9 @@ function 발행내용(q, 종류, 비교코드) {
       const 사진있음 = (id) => 품목썸네일.has(id);
       return q.result.라인들.map((l) => {
         const 근거 = QuoteShapes.근거사진ID(q.result.라인들, l, 사진있음);
-        return Object.assign({}, l, 종류[l.체크_ID] || {}, 부품[l.체크_ID] || {}, 근거 && 근거 !== l.체크_ID ? { 근거사진: 근거 } : {});
+        return Object.assign({}, l, 종류[l.체크_ID] || {}, 부품[l.체크_ID] || {}, 근거 && 근거 !== l.체크_ID ? { 근거사진: 근거 } : {},
+          // 엠보·무광 두 금액 (12/30): 인건비를 아는 줄에 엠보 인건비 배율을 싣는다. 줄 금액은 무광 그대로
+          $('#optFilm').checked && l.인건비표시금액 != null ? { 엠보비: TwoFilm.엠보비 } : {});
       });
     })(),
     소계: q.result.소계,

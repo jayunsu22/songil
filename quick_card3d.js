@@ -108,13 +108,13 @@
     창.className = 'qk-sheet';
     창.innerHTML = '<div class="qk-sheet-in" role="dialog" aria-modal="true" aria-label="모양 고르기"><div class="qk-sheet-h"><b>' + esc(root.QuickCard.보이는이름(it)) + (g.분 === '기타' ? ' 난이도' : ' 모양') + '</b><button type="button" class="x" aria-label="닫기">✕</button></div>' +
       (g.장 ? '<div class="qk-sheet-3d">3D 그림을 불러오고 있어요…</div>' : '') + '<div class="qk-sheet-b">' + 목록.map((m) => '<button type="button" class="qk-sh" data-m="' + esc(m.이름) + '">' +
-        Q.그림(g.분, m.이름, g.분 === '샤시' ? { w: 84, h: 60 } : { w: 38, h: g.분 === '문' ? 66 : 54 }) + '<span>' + esc(m.이름) + '</span><small>' + 원(it.plain * m.배율) + '</small></button>').join('') + '</div>' +
+        Q.그림(g.분, m.이름, g.분 === '샤시' ? { w: 84, h: 60 } : { w: 38, h: g.분 === '문' ? 66 : 54 }) + '<span>' + esc(m.이름) + '</span><small>' + 원(QuickCard.필름금액(it, it.plain * m.배율)) + '</small></button>').join('') + '</div>' +
       '<div class="qk-sheet-f"><span>이 품목 금액<b></b></span><button type="button" class="ok">이대로 보기</button></div></div>';
     document.body.appendChild(창);
     let 화면 = null, 닫힘 = false;
     const 칠 = () => {
       창.querySelectorAll('.qk-sh').forEach((b) => { const 켬 = b.dataset.m === 지금(); b.classList.toggle('on', 켬); b.setAttribute('aria-pressed', 켬); });
-      창.querySelector('.qk-sheet-f b').textContent = 원(it.subtotal);
+      창.querySelector('.qk-sheet-f b').textContent = 원(QuickCard.필름금액(it));
     };
     const 키 = (e) => { if (e.key === 'Escape') 닫기(); };
     function 닫기() {

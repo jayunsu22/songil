@@ -76,6 +76,8 @@ function 줄다시그리기(i) {
   if (옆면돈) { 옆면돈.textContent = 옆면금액글(l); 옆면돈.previousElementSibling.textContent = QuoteSide.근거글(l.옆면); }
   const 쪼갬 = document.querySelector('.v-split[data-i="' + i + '"]');
   if (쪼갬) { 쪼갬.innerHTML = 쪼갬글(l); 쪼갬.hidden = !쪼갬.innerHTML; }
+  const 다른 = document.querySelector('.v-was[data-i="' + i + '"]');
+  if (다른) { 다른.textContent = 다른필름글(i); 다른.hidden = !다른.textContent; }
   const 설명 = document.querySelector('.v-desc[data-i="' + i + '"]');
   if (설명) { 설명.textContent = 설명글(l, i); 설명.hidden = !설명.textContent.trim(); }
 }
@@ -84,10 +86,25 @@ function 줄다시그리기(i) {
 function 설명글(l, i) { return QuoteShapes.모양맞춘설명(l.품목설명, 모양선택[i] || DATA.라인들[i].모양); }
 function 나뉨(l) { return l.인건비표시금액 != null; }
 function 자재몫(l) { return l.표시금액 - l.인건비표시금액; }
+/* 엠보·무광 두 금액 (12/30 사장님, quote_two_film.js). 발행할 때 줄에 엠보비를 실은 견적서에만 고르기 칸이 나온다 -
+   그 전에 낸 견적서는 금액이 말없이 바뀌지 않게 그대로 둔다. 줄에 실린 금액은 늘 무광 민자 금액이고, 엠보는 인건비 몫만 줄여 보여준다 */
+let 필름 = '무광', 필름고름 = false, 두필름 = 0;   // 두필름 = 실려 온 엠보비 (0 이면 이 기능 없음)
+const 엠보중 = () => !!두필름 && 필름 === '엠보';
+function 인건몫(l, f) { return TwoFilm.인건비(l.인건비표시금액, 두필름 ? f || 필름 : '무광', 두필름); }
+function 필름총액(f) {
+  const 전 = 필름;
+  필름 = f;
+  try { return 표시총액(); } finally { 필름 = 전; }
+}
+function 다른필름글(i) {
+  const l = 실제줄(i), 다른 = 필름 === '엠보' ? '무광' : '엠보', n = 줄금액(l, 다른);
+  return n === 줄금액(l) ? '' : (다른 === '엠보' ? '엠보로 하면 ' : '무광 민자로 하면 ') + won(n);
+}
 // 그 줄에 보여줄 금액 - 체크한 몫만. 나눌 수 없는 줄은 전액
-function 줄금액(l) {
-  if (!한쪽만() || !나뉨(l)) return l.표시금액;
-  return 몫.인건 ? l.인건비표시금액 : 자재몫(l);
+function 줄금액(l, f) {
+  if (!나뉨(l)) return l.표시금액;
+  if (!한쪽만()) return 자재몫(l) + 인건몫(l, f);
+  return 몫.인건 ? 인건몫(l, f) : 자재몫(l);
 }
 // 한쪽만 볼 때 나눌 수 없는 줄 - 금액에 다른 몫이 섞여 있다
 function 자재섞임(l) {
@@ -100,7 +117,7 @@ function 금액칸(l) {
 function 쪼갬글(l) {
   if (!나눔 || !나뉨(l)) return '';
   const 칸 = (이름, 금액, 켬) => '<span class="' + (켬 ? '' : 'off') + '">' + 이름 + ' ' + won(금액) + '</span>';
-  return 칸('인건비', l.인건비표시금액, 몫.인건) + 칸('자재비', 자재몫(l), 몫.자재);
+  return 칸('인건비', 인건몫(l), 몫.인건) + 칸('자재비', 자재몫(l), 몫.자재);
 }
 
 let DATA = null;
@@ -199,7 +216,8 @@ function 옆면장(i) {
 }
 function 옆면금액글(l) {
   if (!l.옆면금액) return '';
-  const 몫만 = !한쪽만() || !나뉨(l) ? l.옆면금액 : 몫.인건 ? l.옆면인건비 : l.옆면금액 - l.옆면인건비;
+  const 자재 = l.옆면금액 - l.옆면인건비, 인건 = 두필름 ? TwoFilm.인건비(l.옆면인건비, 필름, 두필름) : l.옆면인건비;
+  const 몫만 = !나뉨(l) ? l.옆면금액 : !한쪽만() ? 자재 + 인건 : 몫.인건 ? 인건 : 자재;
   return '위 금액에 ' + (l.옆면.식탁 && l.옆면.식탁 !== '다리' ? '식탁·옆판 ' : '옆면 ') + won(몫만) + ' 포함';
 }
 function 옆면칸(i) {
@@ -428,6 +446,8 @@ async function 받기() {
   j.라인들.forEach((l) => QuoteShapes.새모양넣기((l.모양들 || []).filter((m) => m.설계).map((m) => ({
     이름: m.이름, 분류: QuoteShapes.손잡이있음(l.모양분류) ? '가구' : l.모양분류, 배율: m.배율, 설계: m.설계 }))));
   DATA = j;
+  두필름 = Number((j.라인들.find((l) => Number(l.엠보비) > 0) || {}).엠보비) || 0;
+  if (!필름고름) 필름 = 두필름 ? '엠보' : '무광';   // 낮은 금액부터 (12/30 사장님이 본 목업)
   // 줄 순번이 바뀌므로 고객이 빼거나 바꾼 표시는 새로 시작한다
   해제.clear();
   Object.keys(종류선택).forEach((k) => delete 종류선택[k]);
@@ -450,7 +470,7 @@ async function 가견적받기() {
 // 견적서 합계 (인건비 견적서면 인건비 몫의 합을 절삭) - 가견적·실제견적 비교 표에 쓴다
 function 견적총액(d) {
   if (!한쪽만()) return Number(d.총액) || 0;
-  const n0 = (d.라인들 || []).reduce((s, l) => s + 줄금액(l), 0);
+  const n0 = (d.라인들 || []).reduce((s, l) => s + 줄금액(l, '무광'), 0);
   const n = n0 + 조정합(d, n0);
   return Number(d.총액) % 10000 === 0 ? 절삭(n) : n;
 }
@@ -599,7 +619,7 @@ function render() {
     '</div>');
 
   // 가견적과 달라진 품목 표 (실제견적서, 2026-10-21 시안 C)
-  비교 = BASE ? QuoteDiff.비교(BASE.라인들, d.라인들, 줄금액) : null;
+  비교 = BASE ? QuoteDiff.비교(BASE.라인들, d.라인들, (l) => 줄금액(l, '무광')) : null;
   if (비교) {
     const 바뀐 = 비교.바뀐;
     const 가총 = 견적총액(BASE), 실총 = 견적총액(d);
@@ -607,11 +627,13 @@ function render() {
       '<td class="r">' + (r.종류 !== '신규' ? '<s>' + won(r.전).replace('원', '') + '</s>' : '') + won(r.후).replace('원', '') + '</td>' +
       '<td class="r ' + (r.차이 > 0 ? 'up' : 'down') + '">' + 부호(r.차이) + '</td></tr>';
     H.push('<div class="v-cmp"><h3>' + (바뀐.length ? '가견적과 달라진 품목 ' + 바뀐.length + '개' : '가견적과 달라진 품목이 없습니다') +
-      '<small>현장 확인 후 바뀐 내용입니다</small></h3>' +
+      '<small>현장 확인 후 바뀐 내용입니다' + (두필름 ? ' · 무광 민자 금액 기준' : '') + '</small></h3>' +
       '<table>' + 바뀐.map(줄).join('') +
       '<tr class="tot"><td>합계</td><td class="r"><s>' + won(가총).replace('원', '') + '</s>' + won(실총).replace('원', '') + '</td>' +
       '<td class="r ' + (실총 - 가총 > 0 ? 'up' : 'down') + '">' + 부호(실총 - 가총) + '</td></tr></table></div>');
   }
+
+  if (두필름) H.push('<section class="fp" id="vFilm"></section>');   // renderSum 이 채운다
 
   // [＋ 추가 견적 받기] 상담 카드 (추가화면그리기 가 채운다). 실제견적으로 바뀐 옛 견적서에는 안 띄운다
   // 1분견적은 방문견적 기록이 없어 추가 견적·문의를 이 화면에서 받지 않는다 (1분견적 카드에서 한다)
@@ -668,6 +690,7 @@ function render() {
       '<span class="v-amt">' + 금액칸(l) + '</span>' +
       '</div>');
     if (나눔 && 나뉨(l)) H.push('<div class="v-split" data-i="' + i + '">' + 쪼갬글(l) + '</div>');
+    if (두필름) { const 글 = 다른필름글(i); H.push('<div class="v-was" data-i="' + i + '"' + (글 ? '' : ' hidden') + '>' + 글 + '</div>'); }
     // 🏢 상가 품목 설명 (사장님이 직접 쓴 글, 12/15) - 늘 보인다
     if (l.상가 && l.설명) H.push('<div class="v-sgdesc">' + esc(l.설명) + '</div>');
     // 종류를 고를 수 있는 줄(샤시 단창/2중창/시스템). 탭을 누르면 금액·설명·합계가 바로 바뀐다
@@ -888,7 +911,7 @@ function renderSum() {
   const d = DATA;
   const 품목합 = 현재총액();
   const 총 = 표시총액();
-  const 조정됨 = 해제.size > 0 || 바꾼수세기() > 0 || 몫바뀜();
+  const 조정됨 = 해제.size > 0 || 바꾼수세기() > 0 || 몫바뀜() || 필름고름;
   const R = [];
 
   if (나눔) R.push(구성칸());
@@ -936,12 +959,13 @@ function renderSum() {
     R.push('<div class="v-row"><span>만원 미만 절삭</span><span>-' + won(조정후 - 총) + '</span></div>');
   }
   // 실제견적서: 가견적 합계 / 실제견적 합계 / 차이
-  if (BASE) R.push('<div class="v-row cmp"><span>가견적 합계</span><span>' + won(견적총액(BASE)) + '</span></div>');
+  const 비교줄 = BASE && !엠보중();   // 가견적은 무광 금액이라 엠보를 고른 동안에는 견주지 않는다
+  if (비교줄) R.push('<div class="v-row cmp"><span>가견적 합계</span><span>' + won(견적총액(BASE)) + '</span></div>');
   R.push('<div class="v-row total"><span>' + (BASE ? '실제견적 합계' : 합계이름()) +
     '</span><span>' + won(총) +
     (d.부가세_별도표기 ? ' <small>부가세 별도</small>' : '') + '</span></div>');
-  if (!상가) R.push('<div class="v-basis">빈 집 · 기본 솔리드필름 기준</div>');
-  if (BASE) {
+  if (!상가) R.push('<div class="v-basis">빈 집 · ' + (두필름 ? TwoFilm.필름[필름].이름 + ' 필름' : 일분 && d.라인들.some((l) => / · 엠보$/.test(l.품목명)) ? '엠보 솔리드 필름' : '기본 솔리드필름') + ' 기준</div>');
+  if (비교줄) {
     const 차 = 총 - 견적총액(BASE);
     R.push('<div class="v-row cmp diff"><span>차이</span><span class="' + (차 > 0 ? 'up' : 'down') + '">' + 부호(차) + '원</span></div>');
   }
@@ -953,9 +977,25 @@ function renderSum() {
   }
 
   $v('#vSum').innerHTML = R.join('');
+  필름칸그리기();
   document.querySelectorAll('.v-mixc').forEach((cb) => cb.addEventListener('change', () => 몫바꾸기(cb)));
   renderBar(총, 조정됨);
   renderInquiry(조정됨);
+}
+
+// 엠보·무광 고르기 칸. 합계가 바뀔 때마다(품목 빼기·종류 바꾸기) 두 금액도 같이 바뀐다
+function 필름칸그리기() {
+  const box = $v('#vFilm');
+  if (!box) return;
+  const 누른 = box.contains(document.activeElement) ? document.activeElement.dataset.f : '';
+  box.innerHTML = TwoFilm.칸(필름, { 엠보: 필름총액('엠보'), 무광: 필름총액('무광') });
+  box.querySelectorAll('.fp-b').forEach((b) => b.addEventListener('click', () => {
+    필름 = b.dataset.f; 필름고름 = true;
+    금액다시쓰기();
+    renderSum();
+    추가화면그리기();
+  }));
+  if (누른) box.querySelector('.fp-b[data-f="' + 누른 + '"]').focus({ preventScroll: true });
 }
 
 /* 합계 칸 위의 '💰 금액 구성' - 남은 품목(뺀 것 빼고, 바꾼 종류로)의 자재비·인건비 합.
@@ -965,7 +1005,7 @@ function 구성칸() {
   DATA.라인들.forEach((x, i) => {
     if (해제.has(i)) return;
     const l = 실제줄(i);
-    if (나뉨(l)) { 자재 += 자재몫(l); 인건 += l.인건비표시금액; } else { 섞임 += l.표시금액; 섞임수++; }
+    if (나뉨(l)) { 자재 += 자재몫(l); 인건 += 인건몫(l); } else { 섞임 += l.표시금액; 섞임수++; }
   });
   const 줄 = (k, 이름, 작은, 금액) => '<label class="v-mixl' + (몫[k] ? '' : ' off') + '">' +
     '<input type="checkbox" class="v-mixc" data-k="' + k + '"' + (몫[k] ? ' checked' : '') + '>' +
@@ -1021,12 +1061,12 @@ function renderBar(총, 조정됨) {
   // 깎아 준 금액을 아래 고정 합계에도 (총액에서 조정하는 견적서)
   const 깎음 = 총액조정(DATA) ? 조정줄들(DATA, 현재총액()).reduce((s, a) => s + (a.조정금액 < 0 ? a.조정금액 : 0), 0) : 0;
   bar.innerHTML =
-    '<span class="v-bar-label">' + 합계이름() +
+    '<span class="v-bar-label">' + 합계이름() + (두필름 ? ' <small>' + TwoFilm.필름[필름].이름 + '</small>' : '') +
       (깎음 ? '<small class="v-bar-gift">🎁 ' + won(-깎음) + ' 할인</small>' : '') +
       (뺀수 ? ' <small>' + 뺀수 + '개 뺌</small>' : '') +
       (바꾼수 ? ' <small>종류 ' + 바꾼수 + '개 바꿈</small>' : '') + '</span>' +
     '<span class="v-bar-amt">' +
-      (BASE ? '<small class="v-bar-base">가견적 ' + won(견적총액(BASE)) + ' · ' + 부호(총 - 견적총액(BASE)) + '원</small>' : '') +
+      (BASE && !엠보중() ? '<small class="v-bar-base">가견적 ' + won(견적총액(BASE)) + ' · ' + 부호(총 - 견적총액(BASE)) + '원</small>' : '') +
       won(총) +
       (DATA.부가세_별도표기 ? ' <small>부가세 별도</small>' : '') + '</span>';
   bar.classList.toggle('changed', 조정됨);
@@ -1037,13 +1077,13 @@ function renderBar(총, 조정됨) {
 function renderInquiry(조정됨) {
   let box = $v('#vAdj');
   if (!조정됨 || 일분) { if (box) box.remove(); return; }
-  if (box) return;
+  if (box) { const b = box.querySelector('b'); if (!box.classList.contains('done') && b) b.textContent = won(표시총액()); return; }
 
   box = document.createElement('div');
   box.className = 'v-adjbox';
   box.id = 'vAdj';
   box.innerHTML =
-    '<p>선택하신 품목만으로 <b>' + won(표시총액()) + '</b> 입니다.<br>' +
+    '<p>선택하신 ' + (두필름 ? '필름과 품목으로' : '품목만으로') + ' <b>' + won(표시총액()) + '</b> 입니다.<br>' +
     '이 내용으로 문의하시면 담당자가 연락드립니다.</p>' +
     '<input type="tel" id="vPhone" placeholder="연락처 (예: 010-1234-5678)" inputmode="tel">' +
     '<button type="button" id="vSend">이 내용으로 문의하기</button>';
@@ -1071,7 +1111,7 @@ async function 문의보내기() {
         연락처: tel,
         해제품목: [...해제].map((i) => DATA.라인들[i].구역 + ' ' + DATA.라인들[i].품목명),
         // 고객이 바꾼 종류 '거실 샤시1: 샤시(단창) → 샤시(2중창)'
-        종류변경: Object.keys(종류선택).filter((i) => !해제.has(+i)).map((i) => {
+        종류변경: (두필름 ? ['필름: ' + TwoFilm.필름[필름].이름 + (엠보중() ? ' (인건비 20% 낮춘 금액)' : '')] : []).concat(Object.keys(종류선택).filter((i) => !해제.has(+i)).map((i) => {
           const l = DATA.라인들[i];
           return l.구역 + ' ' + String(l.품목명).split(' (')[0] + ': ' +
             종류이름(l.품목명) + ' → ' + 종류이름(실제줄(+i).품목명);
@@ -1086,9 +1126,9 @@ async function 문의보내기() {
             const 글 = (v) => (k.표.find((t) => t.이름 === v) || {}).글;
             return l.구역 + ' ' + 줄이름(l) + ': ' + k.글 + ' ' + 글(전[k.쪽]) + ' → ' + 글(후[k.쪽]);
           });
-        })),
+        }))),
         남은품목: DATA.라인들.map((l, i) => ({ l: 실제줄(i), i: i })).filter((x) => !해제.has(x.i))
-          .map(({ l }) => ({ 구역: l.구역, 품목명: l.품목명, 수량: l.수량, 단위: l.단위, 금액: l.표시금액 })),
+          .map(({ l }) => ({ 구역: l.구역, 품목명: l.품목명, 수량: l.수량, 단위: l.단위, 금액: 나뉨(l) ? 자재몫(l) + 인건몫(l) : l.표시금액 })),
         // 고객이 자재비·인건비 중 하나만 고른 경우 '인건비만' / '자재비만'
         금액구성: !나눔 ? '' : 몫.자재 && 몫.인건 ? '자재비+인건비' : 몫.인건 ? '인건비만' : '자재비만',
         원래_총액: DATA.총액,

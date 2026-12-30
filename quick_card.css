@@ -38,8 +38,11 @@
 .qk-mini { margin-top: 6px; font-size: 12px; color: #9a8a7a; }
 .qk-sum { display: flex; align-items: baseline; gap: 8px; margin: 12px 14px 0; padding: 14px 16px; border-radius: 16px; background: #2e231c; color: #fff; }
 .qk-sum span { font-size: 14px; font-weight: 800; }
+.qk-sum span { min-width: 0; word-break: keep-all; }
 .qk-sum b { margin-left: auto; font-size: 24px; white-space: nowrap; }
+@media (max-width: 350px) { .qk-sum { padding: 13px 11px; gap: 5px; } .qk-sum b { font-size: 20px; } }
 .qk-sum small { font-size: 11.5px; color: #cbbfb3; white-space: nowrap; }
+.qk-sum span small { white-space: normal; }
 .qk-consult-wrap { margin: 10px 14px 4px; }
 .qk-form { padding: 14px; border: 1.5px solid #e4d8c8; border-radius: 16px; background: #fffdf9; }
 .qk-form-t { font-weight: 900; font-size: 16px; margin-bottom: 8px; }

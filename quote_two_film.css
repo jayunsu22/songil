@@ -1,0 +1,29 @@
+/* 엠보·무광 고르기 칸 (quote_two_film.js, 2026-12-30) — 방문견적 견적서·1분견적 같이 */
+.fp{margin:14px 12px 0;padding:16px 14px;background:#fff;border:1px solid #e6dccc;border-radius:16px;box-shadow:0 1px 3px rgba(60,40,15,.07)}
+.fp h2{margin:0;font-size:18px;font-weight:800;letter-spacing:-.3px}
+.fp>p{margin:4px 0 12px;font-size:14px;line-height:1.5;color:#5d5146}
+.fp-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.fp-b{display:flex;flex-direction:column;padding:0;border:2px solid #dccfbc;border-radius:14px;overflow:hidden;background:#fff;color:inherit;font-family:inherit;text-align:left;cursor:pointer}
+.fp-b i{display:block;height:84px;background-size:260px;border-bottom:1px solid #e6dccc}
+.fp-b>span{flex:1;display:flex;flex-direction:column;padding:10px 11px 12px}
+.fp-b b{font-size:15.5px;font-weight:800}
+.fp-b strong{margin-top:3px;font-size:20px;font-weight:800;letter-spacing:-.6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fp-b small{margin-top:6px;font-size:13.5px;line-height:1.45;color:#5d5146}
+.fp-b em{margin-top:auto;padding-top:9px;font-style:normal;font-size:13.5px;font-weight:700;color:#7d6c55}
+.fp-b[aria-pressed=true]{border-color:#97713a;box-shadow:0 0 0 1px #97713a}
+.fp-b[aria-pressed=true] em{color:#8a4b14}
+.fp-d{margin-top:10px;padding:11px 12px;border-radius:12px;background:#faf3e7;font-size:14px;line-height:1.55}
+.fp-n{margin-top:14px}
+.fp-n h3{margin:0 0 8px;font-size:14.5px;font-weight:800}
+.fp-n ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fp-n li{font-size:13px;line-height:1.35;color:#5d5146}
+.fp-n li i{display:block;height:44px;margin-bottom:5px;border:1px solid #d9ccb8;border-radius:9px;background-size:200px}
+.fp-n li b{display:block;font-size:14px;color:#2b211b}
+.fp-n p{margin:9px 0 0;font-size:13px;line-height:1.5;color:#6b5b4b}
+@media(max-width:350px){.fp-b strong{font-size:17px}}
+.fp{word-break:keep-all;color:#2b211b}
+.fp-b:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.v-was{margin:5px 0 0 32px;font-size:13px;color:#6b5b4b}
+.qk-card .fp{margin:12px 14px 4px;padding:14px 12px;border-color:#e9d5b5;box-shadow:none}
+@media(max-width:350px){.qk-card .fp{margin:12px 8px 4px;padding:13px 9px}.qk-card .fp-two{gap:7px}.qk-card .fp-b>span{padding:9px 8px 11px}.qk-card .fp-b strong{font-size:16px}}
+.qk-card .fp-b b{font-size:14px;letter-spacing:-.5px}

@@ -13,6 +13,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  const TF = typeof module === 'object' && module.exports ? require('./quote_two_film.js') : (typeof TwoFilm !== 'undefined' ? TwoFilm : null);
   const 수 = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   const 원 = (n) => Math.round(수(n)).toLocaleString('ko-KR') + '원';
 
@@ -146,12 +147,15 @@
     return {
       id: String(c.quoteId || ''),
       줄들: (c.items || []).map((it) => {
-        const 금액 = 줄금액(Object.assign({}, it, { on: true }));
-        const 비 = it.subtotal > 0 ? 금액 / it.subtotal : 1;
+        const 무광 = 줄금액(Object.assign({}, it, { on: true, film: '' }));
+        const 비 = it.subtotal > 0 ? 무광 / it.subtotal : 1;
         // 종류를 바꿨는데 인건비를 아직 그 종류로 못 고쳤으면(단가표 받기 전) 금액 비율로 어림
         const 어림 = it.kind && it.kind.cur !== it.kind.base && it.laborKind !== it.kind.cur && it.baseSubtotal > 0 ? it.subtotal / it.baseSubtotal : 1;
-        const 인건비 = Math.min(금액, Math.round(수(it.labor) * 어림 * 비));
-        return { 이름: 보이는이름(it) + 모양글(it), 라벨: 보이는라벨(it) || '', 금액, 인건비, 자재비: Math.max(0, 금액 - 인건비), 뺀: !it.on, 추가: !!it.added };
+        const 무광인건비 = Math.min(무광, Math.round(수(it.labor) * 어림 * 비));
+        // 엠보로 고른 줄은 줄어든 금액과 이름 끝 '· 엠보' 로 남긴다 (현장 견적서 연결 때 어느 필름 금액인지 보이게)
+        const 엠보 = !!TF && it.film === '엠보' && 무광인건비 > 0;
+        const 금액 = 엠보 ? 줄금액(Object.assign({}, it, { on: true })) : 무광, 인건비 = 엠보 ? Math.max(0, 금액 - (무광 - 무광인건비)) : 무광인건비;
+        return { 이름: 보이는이름(it) + 모양글(it) + (엠보 ? ' · 엠보' : ''), 라벨: 보이는라벨(it) || '', 금액, 인건비, 자재비: Math.max(0, 금액 - 인건비), 뺀: !it.on, 추가: !!it.added };
       }),
     };
   }
@@ -174,6 +178,7 @@
     const out = 새카트();
     out.quoteId = String(c.quoteId || '');
     out.seq = 수(c.seq);
+    if (c.film === '엠보' || c.film === '무광') out.film = c.film;
     out.items = (Array.isArray(c.items) ? c.items : []).filter((x) => x && x.name).map((x) => ({
       id: String(x.id || ''), name: String(x.name), label: String(x.label || ''), subtotal: 수(x.subtotal),
       material: 수(x.material), labor: 수(x.labor), text: String(x.text || ''), on: x.on !== false,
@@ -186,7 +191,7 @@
       shape: x.shape && x.shape.이름 ? { 이름: String(x.shape.이름), 배율: 수(x.shape.배율) || 1 } : null,
       plain: 수(x.plain) || 수(x.subtotal),
       laborKind: x.laborKind == null ? null : 수(x.laborKind),
-      added: !!x.added,
+      added: !!x.added, film: out.film || '',
     }));
     return out;
   }
@@ -208,6 +213,7 @@
         text: String(l.text || '').split('\n').map((s) => s.trim()).filter((s) => s && !/^[-─=~·.\s]+$/.test(s)).join('\n') };   // '-----' 구분 줄은 뺀다
       item.baseSubtotal = item.subtotal;
       item.plain = item.subtotal; item.shape = null; item.part = 부품찾기(item.name);
+      item.film = c.film || '';
       item.added = !!l.added;   // [＋ 추가 견적 받기] 로 더한 줄
       const k = 종류찾기(item.name);
       item.kind = k ? { group: k.group, base: k.idx, cur: k.idx } : null;
@@ -229,10 +235,20 @@
     });
     return c;
   }
-  function 묶음줄(item) { return item.bundle ? 나누기(item.subtotal, item.bundle.rooms) : []; }
+  /* 엠보·무광 (12/30 사장님, quote_two_film.js). 줄에 담긴 금액(subtotal·labor)은 늘 무광 민자 금액이고, 엠보를 고르면 보일 때만
+     인건비 몫을 20% 줄인다. 고른 필름은 카트(film)에 두고 줄마다도 적어 둔다. 인건비를 모르는 줄은 그대로 */
+  function 필름금액(item, 값, 인비) {
+    const v = 값 == null ? item.subtotal : 값;
+    const 비 = 인비 != null ? 인비 : item.subtotal > 0 ? Math.min(1, 수(item.labor) / item.subtotal) : 0;
+    return !TF || item.film !== '엠보' ? v : TF.금액(v, Math.round(v * 비), '엠보');
+  }
+  function 필름고르기(cart, f) { cart.film = f; cart.items.forEach((it) => { it.film = f; }); }
+  function 필름합계(cart, f) { return (cart.items || []).reduce((s, it) => s + 줄금액(Object.assign({}, it, { film: f })), 0); }
+  const 인건비율 = (row) => { const 인 = 수(row && row.인건비단가), 자 = 수(row && (row.자재비단가 || 9000)); return row && 인 + 자 > 0 ? 인 / (인 + 자) : null; };
+  function 묶음줄(item) { return item.bundle ? 나누기(필름금액(item), item.bundle.rooms) : []; }
   function 줄금액(item) {
     if (!item || !item.on) return 0;
-    if (!item.bundle) return item.subtotal;
+    if (!item.bundle) return 필름금액(item);
     return 묶음줄(item).filter((p) => item.bundle.off.indexOf(p.key) < 0).reduce((s, p) => s + p.amount, 0);
   }
   function 합계(cart) { return (cart.items || []).reduce((s, it) => s + 줄금액(it), 0); }
@@ -249,8 +265,9 @@
         out.push('- ' + 이름 + ' (방 ' + it.bundle.rooms + '개): ' + 원(줄금액(it)) + ' · ' + 남은.join(', ') + (뺀.length ? ' / 뺌: ' + 뺀.join(', ') : ''));
         return;
       }
-      out.push('- ' + 이름 + ': ' + 원(it.subtotal));
+      out.push('- ' + 이름 + ': ' + 원(필름금액(it)));
     });
+    if (cart.film && TF && 필름합계(cart, '엠보') < 필름합계(cart, '무광')) out.push('- 필름: ' + TF.필름[cart.film].이름 + (cart.film === '엠보' ? ' (무광 민자로 하면 ' + 원(필름합계(cart, '무광')) + ')' : ''));
     out.push('합계: ' + 원(합계(cart)));
     return out.join('\n');
   }
@@ -280,9 +297,11 @@
     const 바뀜 = () => { if (상담 === '접수됨') 상담 = ''; 새로.length = 0; if (o.onChange) o.onChange(cart); paint(); };
     function paint() {
       const total = 합계(cart);
+      const 두금액 = !!TF && 필름합계(cart, '엠보') < 필름합계(cart, '무광');
       const H = [];
       H.push('<div class="qk-head"><div class="qk-t">✅ 1분 가견적' + (cart.quoteId ? '<button type="button" class="qk-id" data-act="copy-id" aria-label="견적번호 복사">' + esc(cart.quoteId) + '<small>복사</small></button>' : '') + '</div>' +
-        '<div class="qk-warn">📌 기본 솔리드필름 기준 · 현장을 보면 금액이 달라질 수 있어요</div></div>');
+        '<div class="qk-warn">📌 ' + (두금액 ? 원(필름합계(cart, '엠보')) + '부터' : '기본 솔리드필름 기준') + ' · 현장을 보면 금액이 달라질 수 있어요</div></div>');
+      if (두금액) H.push('<section class="fp">' + TF.칸(cart.film || '무광', { 엠보: 필름합계(cart, '엠보'), 무광: 필름합계(cart, '무광') }) + '</section>');
       if (추가.열림) H.push(추가HTML());
       else H.push('<button type="button" class="qk-add" data-act="more"><span class="qk-add-ic">👩‍💼</span><span><b>＋ 추가 견적 받기</b><small>더 하고 싶은 품목을 고르면 바로 금액이 나와요</small></span></button>');
       cart.items.forEach((it) => {
@@ -290,19 +309,19 @@
         H.push('<div class="qk-it' + (off ? ' off' : '') + (it.bundle ? ' bundle' : '') + (새로.indexOf(it.id) >= 0 ? ' qk-hot' : '') + '" data-id="' + esc(it.id) + '">');
         H.push('<div class="qk-r"><button type="button" class="qk-ck' + (off ? '' : ' on') + '" data-act="toggle" aria-label="' + esc(it.name) + ' 넣기/빼기">✓</button>' +
           '<span class="qk-nm">' + esc(보이는이름(it)) + (it.label ? '<small>' + esc(보이는라벨(it)) + '</small>' : '') + (it.added ? '<em class="qk-new">추가</em>' : '') + '</span>' +
-          '<span class="qk-pr">' + 원(off ? (it.bundle ? 줄금액(Object.assign({}, it, { on: true })) : it.subtotal) : 줄금액(it)) + '</span></div>');
+          '<span class="qk-pr">' + 원(off ? 줄금액(Object.assign({}, it, { on: true })) : 줄금액(it)) + '</span></div>');
         // 종류 탭 (샤시·싱크대) — 단가표를 받은 뒤에만, 탭마다 그 종류 금액
         if (it.kind && !off && 표) {
           const 탭 = (종류들[it.kind.group] || []).map((k, i) => ({ k, i, v: 종류금액(it, i, 표) })).filter((x) => x.v != null);
           if (탭.length > 1) H.push('<div class="qk-tabs">' + 탭.map((x) => '<button type="button" class="' + (x.i === it.kind.cur ? 'on' : '') +
-            '" data-act="kind" data-i="' + x.i + '">' + esc(x.k.글) + '<small>' + 원(x.v * (x.i === it.kind.cur || it.kind.group !== '샤시' ? 모양배율(it) : 1)) + '</small></button>').join('') + '</div>');
+            '" data-act="kind" data-i="' + x.i + '">' + esc(x.k.글) + '<small>' + 원(필름금액(it, x.v * (x.i === it.kind.cur || it.kind.group !== '샤시' ? 모양배율(it) : 1), x.i === it.kind.cur ? null : 인건비율(표[x.k.표]))) + '</small></button>').join('') + '</div>');
         }
         // 문짝·문틀 체크 (방문·화장실문)
         if (it.part && !off && 표 && 부품금액(it, 1, 표) != null && 부품금액(it, 2, 표) != null) {
           H.push('<div class="qk-parts">' + 부품글.map((g, k) => {
             const 켬 = it.part.cur === 0 || it.part.cur === k + 1;
             return '<button type="button" class="qk-part' + (켬 ? ' on' : '') + '" role="checkbox" aria-checked="' + 켬 + '" data-act="piece" data-i="' + (k + 1) + '"><i>✓</i><span>' + g + '</span><small>' +
-              원(부품금액(it, k + 1, 표) * 모양배율(it)) + '</small></button>';
+              원(필름금액(it, 부품금액(it, k + 1, 표) * 모양배율(it), it.part.cur === k + 1 ? null : 인건비율(부품행(it.part, k + 1, 표)))) + '</small></button>';
           }).join('') + '</div>');
         }
         // 🧊 3D 그림 + [모양 바꾸기] (quick_card3d.js 를 부른 화면에서만)
@@ -321,7 +340,7 @@
         else if (it.text) H.push('<div class="qk-note">' + esc(보이는설명(it)).replace(/\n/g, '<br>') + '</div>');
         H.push('</div>');
       });
-      H.push('<div class="qk-sum"><span>합계</span><b>' + 원(total) + '</b><small>부가세 별도</small></div>');
+      H.push('<div class="qk-sum"><span>합계' + (cart.film && TF && 두금액 ? '<br><small>' + TF.필름[cart.film].이름 + '</small>' : '') + '</span><b>' + 원(total) + '</b><small>부가세 별도</small></div>');
       H.push('<div class="qk-consult-wrap">' + 상담HTML(total) + '</div>');
       if (o.partner && o.partner.notice) H.push('<div class="qk-notice"><b>📌 알립니다!</b><br>' + esc(o.partner.notice).replace(/\n/g, '<br>') + '</div>');
       if (o.partner && o.partner.phone) H.push('<a class="qk-tel" href="tel:' + esc(o.partner.phone) + '">📞 ' + esc(o.partner.phone) + (o.partner.manager ? ' <small>' + esc(o.partner.manager) + '</small>' : '') + '</a>');
@@ -339,6 +358,7 @@
       if (act === 'chat') { 추가.열림 = false; paint(); if (o.onAddMore) o.onAddMore(); return; }
       if (act.indexOf('ad-') === 0) { 추가누름(act, b); return; }
       if (act === 'send') { 상담보내기(); return; }
+      if (act === 'film') { 필름고르기(cart, b.dataset.f); 바뀜(); const n = box.querySelector('.fp-b[data-f="' + b.dataset.f + '"]'); if (n) n.focus({ preventScroll: true }); return; }
       if (act === 'copy-id') { 번호복사(b); return; }
       const row = b.closest('.qk-it');
       const it = row && cart.items.find((x) => x.id === row.dataset.id);
@@ -477,5 +497,5 @@
     return box;
   }
 
-  return { 평수, 방수, 나누기, 새카트, 카트읽기, 붙이기, 묶음줄, 줄금액, 합계, 고른글, 종류들, 종류찾기, 단위금액, 종류금액, 종류고르기, 보이는이름, 보이는라벨, 보이는설명, 부품찾기, 부품금액, 부품고르기, 모양고르기, 저장꼴, view };
+  return { 평수, 방수, 나누기, 새카트, 카트읽기, 붙이기, 묶음줄, 줄금액, 합계, 고른글, 종류들, 종류찾기, 단위금액, 종류금액, 종류고르기, 보이는이름, 보이는라벨, 보이는설명, 부품찾기, 부품금액, 부품고르기, 모양고르기, 필름금액, 필름고르기, 필름합계, 저장꼴, view };
 });
