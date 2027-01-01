@@ -128,6 +128,7 @@
     const std = (o) => { const m = new T.MeshStandardMaterial(Object.assign({ envMapIntensity: 0.55 }, o)); if (o.color) m.color.convertSRGBToLinear(); return m; };
     const 흰 = std({ color: '#ebe7df', roughness: 0.42 });
     const 재질 = {
+      rail: std({ color: '#ff5a18', roughness: 0.6, envMapIntensity: 0.4, emissive: '#701800' }),   // 2중창 가운데 레일 (2027-01-01 사장님: 흰색이라 안 보임)
       film: 흰, side: 흰, old: std({ color: '#a98557', roughness: 0.6 }),
       dark: std({ color: '#24211e', roughness: 1, envMapIntensity: 0.3 }), groove: std({ color: '#37322c', roughness: 1, envMapIntensity: 0.5 }),
       shade: std({ color: '#a59d91', roughness: 1, envMapIntensity: 0.3 }),
