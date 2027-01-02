@@ -582,17 +582,21 @@ function 구역탭만들기(wrap) {
   const bar = document.createElement('nav');
   bar.id = 'zoneTabs';
   bar.className = 'ztabs';
-  const 탭 = (이름, 값) => {
+  const 탭 = (이름, 값, 색) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'ztab';
+    b.className = 'ztab zc' + (색 || 0);
     b.dataset.z = 값;
     b.innerHTML = '<span>' + esc(이름) + '</span><b hidden></b>';
     b.addEventListener('click', () => 구역탭고르기(값));
     bar.appendChild(b);
   };
   if (window.QuotePickView) 탭('고른 품목', 고른탭);
-  구역들.forEach((d) => { if (d._zone !== QuoteZones.미정구역) 탭(표시구역명(d._zone), d._zone); });
+  // 탭과 그 구역 제목 줄은 같은 파스텔 색 (여덟 색을 차례로)
+  구역들.filter((d) => d._zone !== QuoteZones.미정구역).forEach((d, i) => {
+    d.classList.add('zc' + (i % 8 + 1));
+    탭(표시구역명(d._zone), d._zone, i % 8 + 1);
+  });
   탭('전체', 전체탭);
   wrap.prepend(bar);
   if (window.QuotePickView) QuotePickView.붙이기(bar);

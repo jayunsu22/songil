@@ -1228,15 +1228,16 @@ header { column-gap: 6px; }
 .ztab b { min-width: 18px; padding: 1px 6px; border-radius: 999px; background: var(--tc); color: #fff; font-size: 11px; line-height: 16px; text-align: center; }
 .ztab.on { background: var(--tc); color: #fff; box-shadow: none; }
 .ztab.on b { background: #fff; color: var(--tc); }
-.zc0 { --tc: #475569; --tt: #f1f5f9; }
-.zc1 { --tc: #e11d48; --tt: #ffe4e6; }
-.zc2 { --tc: #ea580c; --tt: #ffedd5; }
-.zc3 { --tc: #a16207; --tt: #fef9c3; }
-.zc4 { --tc: #16a34a; --tt: #dcfce7; }
-.zc5 { --tc: #0d9488; --tt: #ccfbf1; }
-.zc6 { --tc: #2563eb; --tt: #dbeafe; }
-.zc7 { --tc: #7c3aed; --tt: #ede9fe; }
-.zc8 { --tc: #db2777; --tt: #fce7f3; }
+/* 구역 색: --tt 파스텔 바탕, --tc 그 위 글자·고른 탭 바탕 (2027-01-02 사장님). 이웃끼리 색이 많이 다르게 늘어놓음 */
+.zc0 { --tc: #475569; --tt: #eceff4; }
+.zc1 { --tc: #b4234a; --tt: #ffd9df; }
+.zc2 { --tc: #1d5fb8; --tt: #d3e8ff; }
+.zc3 { --tc: #805c00; --tt: #fff0b3; }
+.zc4 { --tc: #2b7335; --tt: #d6f2d3; }
+.zc5 { --tc: #6a42c1; --tt: #e6dcff; }
+.zc6 { --tc: #a84a12; --tt: #ffdfc8; }
+.zc7 { --tc: #0f6f68; --tt: #c9f1ec; }
+.zc8 { --tc: #a02a8a; --tt: #f9d6f3; }
 /* 구역 안 '✔ 고른 품목 N' / '나머지 품목' 머리 */
 .zsel-h { padding: 8px 14px 4px; font-size: 12.5px; font-weight: 800; color: #1d4ed8; background: var(--card); }
 .zsel-h.rest { color: #94a3b8; border-top: 1px solid var(--line); }

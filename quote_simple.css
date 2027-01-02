@@ -14,18 +14,18 @@ header { flex-wrap: nowrap; gap: 0; padding: 6px 4px 6px 14px; }
 #draftBar { margin: 0; }
 #draftBar .pq-row { display: none; }
 
-/* 구역 탭: 고른 것만 파랗게 */
-.ztabs { height: 50px; padding: 0 6px; background: var(--card); border-bottom: 1px solid var(--line); }
-.ztab, .ztab.on { padding: 0 12px; border: 0; border-bottom: 3px solid transparent; background: none; color: #5f6774; box-shadow: none; font-size: 16px; font-weight: 700; }
-.ztab.on { color: var(--text); border-bottom-color: var(--accent); }
-.ztab b, .ztab.on b { min-width: 0; padding: 0; background: none; color: var(--accent); font-size: 15px; }
+/* 구역 탭: 구역마다 파스텔 바탕, 고르면 같은 색으로 진하게 (2027-01-02 사장님). 색은 quote_style.css .zc0~8 */
+.ztabs { height: 56px; align-items: center; gap: 6px; padding: 0 10px; background: var(--card); border-bottom: 1px solid var(--line); }
+.ztab, .ztab.on { height: 44px; padding: 0 13px; border: 0; border-radius: 10px; background: var(--tt); color: var(--tc); box-shadow: none; font-size: 16px; font-weight: 700; }
+.ztab.on { background: var(--tc); color: #fff; }
+.ztab b, .ztab.on b { min-width: 0; padding: 0; background: none; color: inherit; font-size: 15px; }
 
 /* 구역 하나만 볼 때: 이름은 탭에 있으니 합계와 [이름][사진] 만 */
 .z-edit, .z-cam { width: auto; min-width: 48px; height: 44px; margin: 0; padding: 0 8px; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 700; color: #5f6774; }
 .z-cam.has { color: var(--accent); }
 .zone > summary { min-height: 48px; padding: 2px 8px 2px 16px; gap: 4px; }
 .one .zone { border: 0; }
-.one .zone > summary { cursor: default; background: var(--bg); border: 0; }
+.one .zone > summary { cursor: default; background: var(--tt, var(--bg)); border: 0; }
 .one .zone > summary::before, .one .z-name { display: none; }
 #zones:not(.one) .z-edit, #zones:not(.one) .z-cam { display: none; }
 #zones:not(.one) .zone > summary { padding-right: 16px; gap: 10px; }
@@ -46,7 +46,7 @@ header { flex-wrap: nowrap; gap: 0; padding: 6px 4px 6px 14px; }
 .item.on .i-name { font-size: 18px; }
 .item.on .i-split { color: #4a5260; }
 .item.custom > .custom-split { margin: 0; padding: 0 16px 8px; background: #dfe9fd; }
-#zones:not(.one) .zone > summary { background: var(--card); }
+#zones:not(.one) .zone > summary { background: var(--tt, var(--card)); }
 .fold > .tr:first-of-type { border-top: 0; }
 .item.on.by3d .i-sheet { border: 0; box-shadow: none; }
 
