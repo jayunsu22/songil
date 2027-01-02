@@ -65,6 +65,7 @@
     const 이름 = $('#siteName').value.trim();
     $('#siteClear').hidden = !이름;
     $('#geoBtn').hidden = !!이름;
+    $('#siteUndo').hidden = !SiteName.되살릴이름(Object.assign({}, state, { 현장명: 이름 }));
     if (열린것() === 'info') 이름맞춤();
     $('#headName').textContent = 이름 || '현장 이름 넣기';
     $('#headSite').classList.toggle('empty', !이름);

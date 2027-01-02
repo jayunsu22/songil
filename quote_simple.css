@@ -123,6 +123,7 @@ header { flex-wrap: nowrap; gap: 0; padding: 6px 4px 6px 14px; }
 .q-row + h2 { margin-top: 20px; }
 #infoSheet .site-wrap { margin-bottom: 8px; }
 #infoSheet #siteName { padding-right: 44px; }
+#infoSheet .site-wrap:has(#siteUndo:not([hidden])) #siteName { padding-right: 156px; text-overflow: ellipsis; }
 #infoSheet #siteName, #infoSheet select, #infoSheet #vendorBtn { height: 50px; font-size: 16px; }
 #infoSheet #sizeSelect { display: none; }
 .q-pick { margin: 14px 0 0; padding: 0; border: 0; min-width: 0; }

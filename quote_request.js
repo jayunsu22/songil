@@ -1235,7 +1235,7 @@ async function 요청진입() {
     // 아직 아무것도 안 적은 견적이면 문의 시각을 지금으로 (어제 열어만 본 시각이 현장명에 남지 않게)
     if (!state.요청.원문 && !SiteName.적은이름(state)) {
       state.요청.접수일시 = new Date().toISOString();
-      state.현장명 = ''; state.현장명자동 = ''; state.현장명지움 = false;
+      state.현장명 = ''; state.현장명자동 = ''; state.현장명지움 = false; state.지운현장명 = '';
       $('#siteName').value = '';
       업체줄그리기();
     }

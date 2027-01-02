@@ -1909,11 +1909,22 @@ $('#siteName').addEventListener('input', () => {
   persist();
 });
 // ✕ 는 글이 있을 때만 📍 자리에 나온다 (quote_simple.js 머리). 지우면 📍 가 다시 보인다
+// 커서는 넣지 않는다 - 키보드가 올라와 아래 단추들을 가린다
 $('#siteClear').addEventListener('click', () => {
+  state.지운현장명 = $('#siteName').value.trim();
   $('#siteName').value = '';
   state.현장명지움 = true;
   persist();
-  $('#siteName').focus();
+});
+// 잘못 지웠을 때 (2027-01-02 사장님). 칸이 비어 있는 동안 계속 나와 있다
+$('#siteUndo').addEventListener('click', () => {
+  const 이름 = SiteName.되살릴이름(state, state.요청 && state.요청.접수일시);
+  if (!이름) return;
+  if (!state.지운현장명) state.현장명자동 = 이름;
+  $('#siteName').value = 이름;
+  state.현장명지움 = false;
+  persist();
+  업체줄그리기();   // 그사이 업체를 바꿨으면 저절로 넣은 이름은 새 업체 이름으로
 });
 
 // 업체를 고른 견적은 현장명을 '업체 27/01/02 am10:29' 로 먼저 채운다 (site_name.js). 시각은 견적을 시작한 때
