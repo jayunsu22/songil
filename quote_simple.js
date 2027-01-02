@@ -23,8 +23,7 @@
   }
   $('#headSite').addEventListener('click', (e) => {
     열기('info', e.currentTarget);
-    이름맞춤();
-    if (열린것() === 'info' && !$('#siteName').value.trim()) $('#siteName').focus();
+    이름맞춤();   // 이름 칸에 커서는 넣지 않는다 - 키보드가 올라와 아래 단추를 가린다
   });
   $('#moreBtn').addEventListener('click', (e) => 열기('more', e.currentTarget));
   $('#finBtn').addEventListener('click', (e) => 열기('fin', e.currentTarget));
@@ -53,6 +52,14 @@
     for (let px = 15.5; px >= 13 && 칸.scrollWidth > 칸.clientWidth; px -= 0.5) 칸.style.fontSize = px + 'px';
   }
 
+  // 현장 정보 창의 문의 출처·평형 단추
+  const 단추들 = (이름) => document.querySelectorAll('#infoSheet input[name="' + 이름 + '"]');
+  단추들('askFrom').forEach((b) => b.addEventListener('change', () => { state.문의출처 = b.value; persist(); }));
+  단추들('sizePick').forEach((b) => b.addEventListener('change', () => {
+    $('#sizeSelect').value = b.value;
+    $('#sizeSelect').dispatchEvent(new Event('change'));
+  }));
+
   const 부호 = (n) => (n > 0 ? '+' : '') + n;
   function 머리() {
     const 이름 = $('#siteName').value.trim();
@@ -63,7 +70,9 @@
     $('#headSite').classList.toggle('empty', !이름);
     const 업체 = state.업체 && state.업체.이름;
     const 평형 = $('#sizeSelect').value;
-    $('#headSub').textContent = [업체 || '업체 선택 안 함', 평형 === '확인안됨' ? '' : 평형, state.방수고름 ? '방 ' + state.방수 + '개' : ''].filter(Boolean).join(' · ');
+    단추들('askFrom').forEach((b) => { b.checked = b.value === state.문의출처; });
+    단추들('sizePick').forEach((b) => { b.checked = b.value === 평형; });
+    $('#headSub').textContent = [업체 || '업체 선택 안 함', 평형 === '확인안됨' ? '' : 평형, state.문의출처, state.방수고름 ? '방 ' + state.방수 + '개' : ''].filter(Boolean).join(' · ');
 
     // 금액 아래 줄: 손댄 것이 있으면 그것을, 없으면 무엇을 여는 버튼인지
     const 부가수 = (state.부가 || []).length;

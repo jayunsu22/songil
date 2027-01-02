@@ -36,8 +36,26 @@
     <button id="siteClear" type="button" aria-label="현장명 지우기" hidden>✕</button>
     <button id="geoBtn" type="button" aria-label="현재 위치로 현장명 채우기" title="현재 위치">📍</button>
   </div>
-  <div class="q-two">
-  <select id="sizeSelect" aria-label="평형" autocomplete="off">
+  <!-- 한 번에 고르는 단추 (2027-01-02 사장님). 평형 단추는 아래 숨은 #sizeSelect 를 바꾼다 (quote_simple.js) -->
+  <fieldset class="q-pick">
+    <legend>문의 출처</legend>
+    <div>
+      <label><input type="radio" name="askFrom" value="전화"><span>전화</span></label>
+      <label><input type="radio" name="askFrom" value="카톡"><span>카톡</span></label>
+      <label><input type="radio" name="askFrom" value="문자"><span>문자</span></label>
+    </div>
+  </fieldset>
+  <fieldset class="q-pick">
+    <legend>평형</legend>
+    <div>
+      <label><input type="radio" name="sizePick" value="20평"><span>20평</span></label>
+      <label><input type="radio" name="sizePick" value="30평"><span>30평</span></label>
+      <label><input type="radio" name="sizePick" value="40평"><span>40평</span></label>
+      <label><input type="radio" name="sizePick" value="50평"><span>50평</span></label>
+      <label><input type="radio" name="sizePick" value="확인안됨"><span>모름</span></label>
+    </div>
+  </fieldset>
+  <select id="sizeSelect" hidden aria-label="평형" autocomplete="off">
     <!-- 확인안됨: 평형을 아직 모를 때. 평형별 품목(몰딩/걸레받이/싱크대)이
          화면에서 빠져서, 모르는 채로 엉뚱한 평형 금액이 들어가는 걸 막는다. -->
     <option value="확인안됨" selected>확인안됨</option>
@@ -46,7 +64,6 @@
     <option value="40평">40평</option>
     <option value="50평">50평</option>
   </select>
-  </div>
   <!-- 업체(거래처). '거래처별 현장관리' 앱에 적어둔 업체를 그대로 고른다 -
        업체마다 견적시 주의사항이 달라서, 그걸 보고 시작해야 제대로 된 견적이 나온다. -->
   <button id="vendorBtn" type="button">🏢 업체 선택</button>
@@ -560,7 +577,7 @@
 <script src="plan_quote.js?v=20270102c"></script>
 <script src="request_draft.js?v=20270102b"></script>
 <script src="quote_pick.js?v=20270102c"></script>
-<script src="quote_draft_view.js?v=20270102b"></script>
+<script src="quote_draft_view.js?v=20270102h"></script>
 <script src="quote_pick_view.js?v=20270102d"></script>
 <script src="quote_pro.js?v=20270102h"></script>
 <script src="quote_simple.js?v=20270102h"></script>

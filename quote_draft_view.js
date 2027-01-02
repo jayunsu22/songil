@@ -23,7 +23,7 @@
      돌려주는 것: { 오류: '글' } 또는 { 담음, 확인, 보통길이, 평형샤시, 건너뜀 } */
   async function 읽기(글) {
     if (!MASTER || !MASTER.zones) return { 오류: '품목을 아직 못 받았어요. 잠시 뒤 다시 눌러 주세요.' };
-    const 현장 = state.현장ID, 출처 = '카톡', 보낸이 = state.업체 || (state.요청 && state.요청.거래처ID) ? '업체' : '고객';
+    const 현장 = state.현장ID, 출처 = state.문의출처 || '카톡', 보낸이 = state.업체 || (state.요청 && state.요청.거래처ID) ? '업체' : '고객';
     const ac = new AbortController();
     const 타이머 = setTimeout(() => ac.abort(), 시간초과);
     let j = null;
