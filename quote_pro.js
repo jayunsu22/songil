@@ -188,7 +188,7 @@ function setStatus(msg, isErr) {
    계산은 quote_zones.js (QuoteZones) — 테스트 test/quote_zones.test.js.
    MASTER 에 붙이되 저장(캐시)하지는 않는다 - 다시 만들면 되고, 저장하면
    방 개수를 바꿨을 때 옛 길이가 남는다. */
-const { 샤시품목인가 } = QuoteZones;
+const { 샤시품목인가, 현관문인가 } = QuoteZones;
 function 방개수() { return QuoteZones.방개수(state.방수); }
 /* 난이도 설정 화면에서 고친 품목설명을 품목에 입힌다 (12/25 사장님, 저장은 quote_shapes.js 품목설명).
    여기서 만든 품목(구역별 몰딩·시스템 2중창)은 원래 품목 글로 다시 만들어지므로 건드리지 않는다. 바뀐 것이 있으면 true */
@@ -834,6 +834,15 @@ function buildItem(item, 구역) {
     body.insertBefore(반창칸, 종류 ? 종류.nextSibling : body.firstChild);
   }
 
+  // 🚪 현관문은 안쪽면 / 양쪽면(+50%) (2027-01-02 사장님)
+  let 양면칸 = null;
+  if (현관문인가(item)) {
+    양면칸 = document.createElement('label');
+    양면칸.className = 'half-cb';
+    양면칸.innerHTML = '<input type="checkbox"> 양쪽면 <small>+50%</small>';
+    body.insertBefore(양면칸, body.firstChild);
+  }
+
   const diff = document.createElement('select');
   diff.className = 'diff';
   난이도목록.forEach((d) => {
@@ -940,7 +949,7 @@ function buildItem(item, 구역) {
   // 3D 요약 판이 있는 붙박이장·싱크대류와 상가 구역은 그대로 둔다
   if (!옆면버튼 && !상가인가()) body.classList.add('fold');
 
-  const row = { item: item, box: box, head: head, body: body, diff: diff, shape: 모양칸, shapePic: 모양그림, side: 옆면버튼, door3d: 문3D, kind: 종류, half: 반창칸 && 반창칸.querySelector('input'),
+  const row = { item: item, box: box, head: head, body: body, diff: diff, shape: 모양칸, shapePic: 모양그림, side: 옆면버튼, door3d: 문3D, kind: 종류, half: 반창칸 && 반창칸.querySelector('input'), both: 양면칸 && 양면칸.querySelector('input'),
                 cb: head.querySelector('input'), amt: head.querySelector('.i-amt'),
                 num: body.querySelector('.qnum'), descBtn: 설명버튼, photoHead: 머리사진버튼,
                 req: head.querySelector('.i-req'), scope: 범위칸 };
@@ -1028,6 +1037,18 @@ function buildItem(item, 구역) {
       고정풀기(s);
       if (row.half.checked) s.반창 = true; else delete s.반창;
       반창칸.classList.toggle('on', row.half.checked);
+      refresh();
+      persist();
+    });
+  }
+
+  if (row.both) {
+    row.both.addEventListener('change', () => {
+      const s = state.선택[item.체크_ID];
+      if (!s) return;
+      고정풀기(s);
+      if (row.both.checked) s.양쪽면 = true; else delete s.양쪽면;
+      syncRow(row);
       refresh();
       persist();
     });
@@ -1338,6 +1359,7 @@ function syncRow(row) {
     if (row.door3d) row.door3d.hidden = !보일모양;
     if (row.kind) { row.kind.value = String(s.옵션 || 0); [...row.kind.options].forEach((o) => { if (o.dataset.old) o.hidden = !o.selected; }); }
     if (row.half) { row.half.checked = !!s.반창; row.half.parentNode.classList.toggle('on', !!s.반창); }
+    if (row.both) { row.both.checked = !!s.양쪽면; row.both.parentNode.classList.toggle('on', !!s.양쪽면); }
     if (row.scope) 범위칸그리기(row.scope, row.item, s);
     if (row.몰딩새로) row.몰딩새로(s);
   }
@@ -1481,6 +1503,9 @@ function 품목줄(item, 구역, s) {
   if (고정 && 고정.범위) 덧.push(고정.범위);     // '문틀만 시공' 처럼 기본과 다른 시공범위
   const 반창 = !!(s.반창 && 샤시품목인가(item));
   if (반창) 덧.push('반창');
+  const 현관 = 현관문인가(item), 양쪽면 = !!(s.양쪽면 && 현관);
+  if (현관 && !(고정 && 고정.범위)) 덧.push(양쪽면 ? '양쪽면' : '안쪽면');
+  const 설명 = (state.설명 && state.설명[item.체크_ID]) || o.품목설명;
   // 📐 도면 견적 핀 번호 (2026-11-30) — 견적서에서 도면 번호와 품목을 잇는다
   const 핀 = window.PlanQuoteView ? window.PlanQuoteView.핀번호들(item.체크_ID) : [];
   // 몰딩·걸레받이를 몇 구역만 하면 견적서에 어느 구역인지: '몰딩 (30평 · 거실·방1)'
@@ -1500,12 +1525,12 @@ function 품목줄(item, 구역, s) {
     인건비단가: o.인건비단가,
     // 필름 자재비는 견적 단위로 정한다. 품목에 저장된 값을 덮어쓴다.
     자재비단가: 적용자재비(),
-    자재소모량: QuoteZones.반창소모량(o.자재소모량, 반창),
+    자재소모량: QuoteZones.현관소모량(QuoteZones.반창소모량(o.자재소모량, 반창), 양쪽면),
     // 이 견적에서만 고친 설명이 있으면 그것을 쓴다
-    품목설명: (state.설명 && state.설명[item.체크_ID]) || o.품목설명,
+    품목설명: 현관 ? QuoteZones.현관설명(설명, 양쪽면) : 설명,
     견적기준: 방다름 ? '방 ' + 집 + '개 전체길이 ' + s.수량 + (o.단위 || 'm') + ' 기준입니다' : 몰딩글 ? 몰딩.map((z) => 표시구역명(z) + (z === '거실' ? '(주방·현관 포함)' : '')).join('·') + ' ' + s.수량 + (o.단위 || 'm') + ' 기준입니다' : o.견적기준,
     공통설명: o.공통설명,
-  }, 몰딩 ? { 몰딩구역: { 고른: 몰딩 } } : {}, 몰딩류 && item.적용평형 !== '공통' ? { 몰딩방수: 집 } : {}, 모양줄(item, s), QuoteSide.가능(item.표시_품목명, o.단위) ? QuoteSide.줄칸(s.옆면, s.수량, QuoteSide.종류(item.표시_품목명, o.단위),
+  }, 양쪽면 ? { 양쪽면: true } : {}, 몰딩 ? { 몰딩구역: { 고른: 몰딩 } } : {}, 몰딩류 && item.적용평형 !== '공통' ? { 몰딩방수: 집 } : {}, 모양줄(item, s), QuoteSide.가능(item.표시_품목명, o.단위) ? QuoteSide.줄칸(s.옆면, s.수량, QuoteSide.종류(item.표시_품목명, o.단위),
     s.옆면 && s.옆면.한배율 ? s.난이도 || 1 : QuoteSide.식탁문배율(s.모양, QuoteShapes.배율(QuoteShapes.분류(item.표시_품목명), s.모양, s.손잡이))) : {}, 옆면배율줄(item, o.단위), 범위줄(item, s), 고정 ? { 직접금액: 고정.금액, 인건비: 고정.인건비, 자재비: 고정.자재비 } : {}));
 }
 
@@ -5497,13 +5522,15 @@ let 설명대상 = null;
 function 기본품목설명(item) {
   const s = state.선택[item.체크_ID];
   const o = 고른옵션(item, s);
-  return (o && o.품목설명) || '';
+  const 글 = (o && o.품목설명) || '';
+  return 현관문인가(item) ? QuoteZones.현관설명(글, !!(s && s.양쪽면)) : 글;
 }
 
 function 설명열기(item) {
   설명대상 = item;
   $('#descTitle').textContent = item.표시_품목명 + ' 설명';
-  $('#descText').value = (state.설명 && state.설명[item.체크_ID]) || 기본품목설명(item);
+  const 고친 = state.설명 && state.설명[item.체크_ID], s = state.선택[item.체크_ID];
+  $('#descText').value = 고친 ? (현관문인가(item) ? QuoteZones.현관설명(고친, !!(s && s.양쪽면)) : 고친) : 기본품목설명(item);
   $('#descBack').hidden = false;
   $('#descSheet').hidden = false;
 }
