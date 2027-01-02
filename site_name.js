@@ -1,4 +1,4 @@
-/* 현장명 저절로 넣기 (2027-01-02 사장님): 업체를 고른 견적은 현장명 칸에 '지인인테리어(원종점) 견적문의 27/01/02 am10:29' 가 먼저 들어간다.
+/* 현장명 저절로 넣기 (2027-01-02 사장님): 업체를 고른 견적은 현장명 칸에 '지인인테리어(원종점) 27/01/02 am10:29' 가 먼저 들어간다.
    저절로 넣은 글은 state.현장명자동 에 남겨 두어 사장님이 적은 이름과 구별한다. 지우면 state.현장명지움 — 다시 채우지 않는다.
    DOM 없는 순수 모듈. node 테스트: test/site_name.test.js */
 (function (root, factory) {
@@ -7,7 +7,7 @@
 })(typeof self !== 'undefined' ? self : this, function (PublishMemo) {
   'use strict';
 
-  const 앞글 = (업체이름) => String(업체이름 || '').trim() + ' 견적문의 ';
+  const 앞글 = (업체이름) => String(업체이름 || '').trim() + ' ';
 
   // 때 = ISO 글 또는 Date. 폰 시간대와 상관없이 한국 시각으로 적는다
   function 만들기(업체이름, 때) {
@@ -31,7 +31,7 @@
     const 지금 = String(st.현장명 || '').trim(), 자동 = 자동인가(st), 업체이름 = st.업체 && st.업체.이름;
     if (지금 ? !자동 : st.현장명지움) return null;
     if (!업체이름) return 자동 ? '' : null;
-    if (자동 && st.현장명자동.indexOf(앞글(업체이름)) === 0) return null;
+    if (자동 && st.현장명자동.replace(/\d\d\/\d\d\/\d\d [ap]m\d{1,2}:\d\d$/, '') === 앞글(업체이름)) return null;
     return 만들기(업체이름, 때);
   }
 
