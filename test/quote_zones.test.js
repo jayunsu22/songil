@@ -156,3 +156,19 @@ test('평형옮기기: 고른 몰딩은 구역 그대로 새 평형 줄로, 새 
   assert.deepStrictEqual(Z.평형옮기기(zones, 선택, '40평', 3), [{ 앞, 뒤 }]);
   assert.deepStrictEqual(선택, { 'z01_전체공통_걸레받이 (30평)': { 수량: 100 }, [뒤]: { 수량: 70, 난이도: 1.2, 구역들: ['거실'] } });
 });
+
+test('방수처음: 처음엔 5개, 직접 고른 개수·방마다 나눈 몰딩이 있는 견적은 그대로', () => {
+  const 해 = (s) => { Z.방수처음(s); return s.방수; };
+  assert.strictEqual(해({ 방수: 3, 선택: { 'z01_전체공통_몰딩 (50평)_50평': {} } }), 5);
+  assert.strictEqual(해({ 선택: {} }), 5);
+  assert.strictEqual(해({ 방수: 3, 방수고름: true, 선택: {} }), 3);
+  assert.strictEqual(해({ 방수: 4, 선택: {} }), 4);
+  assert.strictEqual(해({ 방수: 3, 선택: { 'z05_방1_몰딩 (30평)_30평': {} } }), 3);
+});
+
+test('보낼방수: 직접 안 골랐으면 50평만 5개, 나머지는 3개', () => {
+  assert.strictEqual(Z.보낼방수({ 방수: 5, 평형: '30평' }), 3);
+  assert.strictEqual(Z.보낼방수({ 방수: 5, 평형: '50평' }), 5);
+  assert.strictEqual(Z.보낼방수({ 방수: 5, 방수고름: true, 평형: '30평' }), 5);
+  assert.strictEqual(Z.보낼방수({ 방수: 2, 평형: '30평' }), 2);
+});

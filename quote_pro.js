@@ -221,6 +221,8 @@ document.addEventListener('shape-list', () => {
 function 파생품목붙이기() {
   if (!MASTER || !MASTER.zones) return;
   설명입히기();
+  QuoteZones.방수처음(state);
+  $('#roomSelect').value = String(방개수());
   QuoteZones.파생품목붙이기(MASTER.zones, state.방수, state.도면품목, state.선택);
   // 🏢 상가 구역 (2026-12-15): 현장사진 앱에서 만든 구역 이름 그대로 견적서 구역으로 (quote_scope.js)
   QuoteScope.상가구역붙이기(MASTER.zones, state.상가구역);
@@ -415,7 +417,8 @@ function 몰딩칸만들기(item, 구역, row) {
       l.querySelector('em').textContent = m + 'm · ' + won(QuoteCalc.lineAmount(품목줄(item, 구역, Object.assign({}, s, { 수량: m, 고정: null }))));
     });
     const 빔 = s.구역들 && !s.구역들.length;
-    안내.textContent = 빔 ? '시공할 구역을 골라 주세요.' : 평형별 ? '' : '평형을 고르면 구역마다 금액이 나와요. 실측은 잰 길이를 아래에 적어 주세요.';
+    const 방고름 = s.구역들 && s.구역들.some((z) => z !== '거실') && !state.방수고름;
+    안내.textContent = 빔 ? '시공할 구역을 골라 주세요.' : 평형별 ? (방고름 ? '방 5개로 나눈 금액이에요. 방이 더 적은 집은 맨 위 현장 이름을 눌러 방 개수를 바꿔 주세요.' : '') : '평형을 고르면 구역마다 금액이 나와요. 실측은 잰 길이를 아래에 적어 주세요.';
     안내.classList.toggle('warn', !!빔);
     if (row.고정길이) row.고정길이.textContent = s.수량 + item.단위 + (s.구역들 ? ' (전체 ' + item.평형별_설정길이 + item.단위 + ')' : ' 기준');
   };
@@ -2033,6 +2036,7 @@ $('#relayText').addEventListener('input', persist);
 $('#sizeSelect').addEventListener('change', (e) => applySize(e.target.value));
 $('#roomSelect').addEventListener('change', (e) => {
   state.방수 = parseInt(e.target.value, 10) || 3;
+  state.방수고름 = true;
   파생품목붙이기();   // 방 몫 길이가 달라진다
   buildAll();
   구역장수갱신();
@@ -3461,7 +3465,7 @@ async function 미리보기그리기(결과말) {
   const 현장품목명 = (상세.masterItems || []).map((m) => m.품목명).filter(Boolean);
   const 이미 = new Set(상세.activeItems || []);
   const 상태 = 보낼견적.상태 || {};
-  const r = QuoteToSite.짝짓기(QuoteToSite.견적품목들(상태), 상태.방수 || 3, 현장품목명);
+  const r = QuoteToSite.짝짓기(QuoteToSite.견적품목들(상태), QuoteZones.보낼방수(상태), 현장품목명);
   const 새것 = r.짝.filter((x) => !이미.has(x.현장품목));
   const 있던것 = r.짝.filter((x) => 이미.has(x.현장품목));
 
