@@ -1,5 +1,5 @@
 /* 1분견적 결과 카드 (2026-10-24, quick_card.js) — 방문견적서(quote_view) 모양을 따른다 */
-.chat-bubble.bot.qk-bubble { width: calc(100% - 10px) !important; max-width: 95% !important; margin-left: 5px !important; padding: 0; overflow: hidden; border-radius: 20px; border: 1px solid #efe6da; box-sizing: border-box; }
+.chat-bubble.bot.qk-bubble { width: auto !important; max-width: none !important; margin: 0 -12px 12px !important; /* 양쪽 여백 줄임 (2027-01-02 사장님 '줄임') */ padding: 0; overflow: hidden; border-radius: 20px; border: 1px solid #efe6da; box-sizing: border-box; }
 .qk-card { font-size: 15px; color: #2b211b; }
 .qk-head { padding: 14px 16px 10px; border-bottom: 1px solid #f1e8dc; }
 .qk-t { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 900; }
@@ -11,11 +11,11 @@
 .qk-id.done { color: #1f7a4a; background: #e6f6ec; }
 .qk-id.done small { background: #2f9a5f; }
 .qk-warn { margin-top: 6px; font-size: 12.5px; color: #b45309; background: #fff7ed; padding: 6px 10px; border-radius: 10px; line-height: 1.45; }
-.qk-add { display: flex; align-items: center; gap: 12px; width: calc(100% - 28px); margin: 12px 14px 6px; padding: 11px 14px; border: 0; border-radius: 16px; background: #97713a; color: #fff; text-align: left; cursor: pointer; font-family: inherit; }
+.qk-add { display: flex; align-items: center; gap: 12px; width: calc(100% - 16px); margin: 12px 8px 6px; padding: 11px 14px; border: 0; border-radius: 16px; background: #97713a; color: #fff; text-align: left; cursor: pointer; font-family: inherit; }
 .qk-add-ic { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 20px; }
 .qk-add b { display: block; font-size: 15.5px; }
 .qk-add small { font-size: 12px; opacity: .92; line-height: 1.4; }
-.qk-it { margin: 8px 14px; padding: 12px 14px; border: 1.5px solid #efe6da; border-radius: 16px; background: #fff; }
+.qk-it { margin: 8px; padding: 12px; border: 1.5px solid #efe6da; border-radius: 16px; background: #fff; }
 .qk-it.bundle { border-color: #e9d5b5; background: #fffbf3; }
 .qk-it.off { opacity: .5; }
 .qk-r { display: flex; align-items: center; gap: 10px; }
@@ -36,14 +36,14 @@
 .qk-sub small { font-weight: 600; }
 .qk-note { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #faf6f0; font-size: 12.5px; color: #6b5b4b; line-height: 1.55; }
 .qk-mini { margin-top: 6px; font-size: 12px; color: #9a8a7a; }
-.qk-sum { display: flex; align-items: baseline; gap: 8px; margin: 12px 14px 0; padding: 14px 16px; border-radius: 16px; background: #2e231c; color: #fff; }
+.qk-sum { display: flex; align-items: baseline; gap: 8px; margin: 12px 8px 0; padding: 14px 16px; border-radius: 16px; background: #2e231c; color: #fff; }
 .qk-sum span { font-size: 14px; font-weight: 800; }
 .qk-sum span { min-width: 0; word-break: keep-all; }
 .qk-sum b { margin-left: auto; font-size: 24px; white-space: nowrap; }
 @media (max-width: 350px) { .qk-sum { padding: 13px 11px; gap: 5px; } .qk-sum b { font-size: 20px; } }
 .qk-sum small { font-size: 11.5px; color: #cbbfb3; white-space: nowrap; }
 .qk-sum span small { white-space: normal; }
-.qk-consult-wrap { margin: 10px 14px 4px; }
+.qk-consult-wrap { margin: 10px 8px 4px; }
 .qk-form { padding: 14px; border: 1.5px solid #e4d8c8; border-radius: 16px; background: #fffdf9; }
 .qk-form-t { font-weight: 900; font-size: 16px; margin-bottom: 8px; }
 .qk-form-list { font-size: 13.5px; line-height: 1.7; color: #4b3b2f; margin-bottom: 10px; }
@@ -55,7 +55,7 @@
 .qk-done { text-align: center; padding: 14px; border-radius: 14px; background: #ecfdf5; color: #059669; font-weight: 800; }
 .qk-notice { margin: 12px 16px 0; font-size: 12.5px; color: #6b5b4b; line-height: 1.6; }
 .qk-notice b { color: #c0392b; }
-.qk-tel { display: block; margin: 12px 14px 14px; padding: 12px; border: 2px solid #B2612F; border-radius: 12px; text-align: center; color: #B2612F; font-weight: 900; font-size: 18px; text-decoration: none; }
+.qk-tel { display: block; margin: 12px 8px 14px; padding: 12px; border: 2px solid #B2612F; border-radius: 12px; text-align: center; color: #B2612F; font-weight: 900; font-size: 18px; text-decoration: none; }
 .qk-tel small { font-size: 12.5px; font-weight: 700; color: #9a6a4a; }
 /* 2단계: 종류 탭(샤시·싱크대) · 추가 견적 상담원 */
 .qk-tabs { display: flex; margin-top: 10px; background: #f3ece2; border-radius: 12px; padding: 4px; gap: 2px; }
@@ -64,7 +64,7 @@
 .qk-tabs button.on { background: #fff; color: #2b211b; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .qk-tabs button.on small { color: #a3653a; }
 .qk-new { margin-left: 6px; font-style: normal; font-size: 11px; font-weight: 800; color: #fff; background: #97713a; padding: 2px 7px; border-radius: 99px; vertical-align: middle; }
-.qk-wiz { margin: 12px 14px 6px; border: 2px solid #9c6f2e; border-radius: 18px; overflow: hidden; background: #fff; box-shadow: 0 6px 18px rgba(156,111,46,.18); }
+.qk-wiz { margin: 12px 8px 6px; border: 2px solid #9c6f2e; border-radius: 18px; overflow: hidden; background: #fff; box-shadow: 0 6px 18px rgba(156,111,46,.18); }
 .qk-wiz-h { display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 14px; background: #fbf5ea; }
 .qk-wiz-av { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 19px; border: 2px solid #fff; }
 .qk-wiz-q { flex: 1; font-size: 15px; font-weight: 800; line-height: 1.4; }

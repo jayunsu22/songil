@@ -24,6 +24,6 @@
 .fp{word-break:keep-all;color:#2b211b}
 .fp-b:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
 .v-was{margin:5px 0 0 32px;font-size:13px;color:#6b5b4b}
-.qk-card .fp{margin:12px 14px 4px;padding:14px 12px;border-color:#e9d5b5;box-shadow:none}
+.qk-card .fp{margin:12px 8px 4px;padding:14px 12px;border-color:#e9d5b5;box-shadow:none}
 @media(max-width:350px){.qk-card .fp{margin:12px 8px 4px;padding:13px 9px}.qk-card .fp-two{gap:7px}.qk-card .fp-b>span{padding:9px 8px 11px}.qk-card .fp-b strong{font-size:16px}}
 .qk-card .fp-b b{font-size:14px;letter-spacing:-.5px}
