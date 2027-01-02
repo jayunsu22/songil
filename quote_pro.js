@@ -820,6 +820,7 @@ function buildItem(item, 구역) {
       const op = document.createElement('option');
       op.value = String(i);
       op.textContent = o.품목명;
+      if (o.옛종류) { op.hidden = true; op.dataset.old = '1'; }   // 없앤 '시스템 2중창' - 전에 고른 줄에서만 보인다
       종류.appendChild(op);
     });
     body.insertBefore(종류, body.firstChild);
@@ -1004,9 +1005,15 @@ function buildItem(item, 구역) {
         s.난이도 = 1;
       }
       if (!QuoteShapes.MDF가능(모양분류, s.모양)) delete s.MDF;
+      // '2중창 · 시스템창 + 단창' 은 2중창 단가에 곱하는 배율이라 종류도 2중창으로
+      if (s.모양 === QuoteShapes.시스템둘모양) {
+        const 둘 = (item.옵션들 || []).findIndex((o) => o.품목명 === '샤시(2중창)');
+        if (둘 >= 0 && 둘 !== (s.옵션 || 0)) { s.옵션 = 둘; toast('종류도 2중창으로 바꿨어요'); }
+      }
       syncRow(row);
       // 처음 고른 문 모양을 아직 모양을 안 고른 다른 문 품목에도 기본으로 깐다 (판넬문 MDF 막기도 같이)
-      const 따라 = QuoteShapes.같은분류에깔기(state.선택, (id) => (ROWS.get(id) ? ROWS.get(id).item.표시_품목명 : ''), item.체크_ID, s.모양, s.MDF, s.손잡이);
+      const 따라 = QuoteShapes.같은분류에깔기(state.선택, (id) => (ROWS.get(id) ? ROWS.get(id).item.표시_품목명 : ''), item.체크_ID, s.모양, s.MDF, s.손잡이,
+        (id) => 종류이름of(ROWS.get(id).item, state.선택[id]));
       따라.forEach((id) => syncRow(ROWS.get(id)));
       if (따라.length) toast('다른 ' + QuoteShapes.분류글(모양분류) + ' ' + 따라.length + '개에도 ' + s.모양 + ' 모양을 넣었어요');
       refresh();
@@ -1032,8 +1039,12 @@ function buildItem(item, 구역) {
       if (!s) return;
       고정풀기(s);
       s.옵션 = parseInt(종류.value, 10) || 0;
-      const 고른 = (item.옵션들 || [])[s.옵션] || {};
-      if (고른.품목명 === '시스템 2중창') toast(고른.단창없음 ? '시스템 2중창 — 단창 단가가 없어 시스템 단가로 나와요. 금액을 눌러 고쳐 주세요' : '시스템 2중창 — 시스템샤시 + 단창 금액으로 나와요');
+      // 새 종류에 없는 모양이면 모양과 그 배율을 뺀다 (2중창 ×1.5 가 단창에 남지 않게). 손으로 고친 난이도는 그대로
+      if (모양분류 === '샤시' && s.모양 && !QuoteShapes.샤시맞나(s.모양, 종류이름of(item, s))) {
+        if (s.난이도 === 모양난이도(item, s)) s.난이도 = 1;
+        delete s.모양;
+      }
+      syncRow(row);
       refresh();
       persist();
     });
@@ -1325,7 +1336,7 @@ function syncRow(row) {
     const 분 = QuoteShapes.분류(row.item.표시_품목명), 보일모양 = PlanQuote.기본모양(s, 분, 종류이름of(row.item, s));
     if (row.shapePic) { row.shapePic.innerHTML = ShapePick.버튼글(분, 보일모양, s.MDF, s.손잡이); row.shapePic.classList.toggle('empty', !보일모양); }
     if (row.door3d) row.door3d.hidden = !보일모양;
-    if (row.kind) row.kind.value = String(s.옵션 || 0);
+    if (row.kind) { row.kind.value = String(s.옵션 || 0); [...row.kind.options].forEach((o) => { if (o.dataset.old) o.hidden = !o.selected; }); }
     if (row.half) { row.half.checked = !!s.반창; row.half.parentNode.classList.toggle('on', !!s.반창); }
     if (row.scope) 범위칸그리기(row.scope, row.item, s);
     if (row.몰딩새로) row.몰딩새로(s);
@@ -1639,10 +1650,11 @@ function 종류후보(조정율) {
   MASTER.zones.forEach((z) => z.items.forEach((item) => {
     const s = state.선택[item.체크_ID];
     if (!s || !보이는가(item) || (item.옵션들 || []).length < 2) return;
-    const 고른 = s.옵션 || 0;
+    const 고른 = s.옵션 || 0, 보낼 = item.옵션들.map((o, k) => k).filter((k) => k === 고른 || !item.옵션들[k].옛종류);
     out[item.체크_ID] = {
-      종류: 고른,
-      종류들: item.옵션들.map((o, k) => {
+      종류: 보낼.indexOf(고른),
+      종류들: 보낼.map((k) => {
+        const o = item.옵션들[k];
         const 줄 = 품목줄(item, z.구역, k === 고른 ? s : Object.assign({}, s, { 옵션: k, 고정: null }));
         if (k !== 고른) 줄.품목설명 = o.품목설명;   // 이 견적에서 고친 설명은 고른 종류에만
         const 금액 = QuoteCalc.lineAmount(줄);

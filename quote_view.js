@@ -466,7 +466,7 @@ async function 받기() {
   const j = await res.json().catch(() => null);
   if (!res.ok || !j || j.error) return false;
   const 줄들 = j.라인들 || [];
-  j.라인들 = 줄들.filter((l) => l.고객추가).concat(줄들.filter((l) => !l.고객추가));
+  j.라인들 = 줄들.filter((l) => l.고객추가).concat(줄들.filter((l) => !l.고객추가)).map(QuoteShapes.옛시스템정리);   // 없앤 종류 '시스템 2중창' 탭 빼기 (2027-01-02)
   j.라인들.forEach(부품을종류로);
   // 12/23 새로 넣은 모양: 그림 설계가 줄에 실려 온다 (견적서는 모양 목록을 따로 안 받는다)
   QuoteShapes.새모양넣기(j.라인들.filter((l) => l.모양설계 && l.모양).map((l) => ({

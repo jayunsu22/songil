@@ -357,8 +357,8 @@
           '<button type="button" class="pl-c other" data-other="' + esc(it.체크_ID) + '">' + esc(P.뿌리(it.표시_품목명)) + '</button>').join('') + '</div>' : '') +
         '<button type="button" class="pl-back" data-back="zone">← 구역 다시</button>';
     } else {
-      const it = g.item, 옵션들 = it.옵션들 || [], m = P.m단위(it, g.옵션);
-      if (옵션들.length > 1) h += '<div class="pl-lab">종류</div><div class="pl-seg" style="grid-template-columns:repeat(' + Math.min(옵션들.length, 4) + ',1fr)">' + 옵션들.map((o, i) =>
+      const it = g.item, 옵션들 = it.옵션들 || [], m = P.m단위(it, g.옵션), 보일 = 옵션들.map((o, i) => [o, i]).filter((x) => !x[0].옛종류 || x[1] === g.옵션);
+      if (옵션들.length > 1) h += '<div class="pl-lab">종류</div><div class="pl-seg" style="grid-template-columns:repeat(' + Math.min(보일.length, 4) + ',1fr)">' + 보일.map(([o, i]) =>
         '<button type="button" class="' + (i === g.옵션 ? 'on' : '') + '" data-opt="' + i + '">' + esc(o.품목명) + '</button>').join('') + '</div>';
       if (샤시인가(it)) h += '<label class="pl-half' + (g.반창 ? ' on' : '') + '"><input type="checkbox" id="plHalf"' + (g.반창 ? ' checked' : '') + '> 반창 <small>높이 1.2m · 금액 60%</small></label>';
       const 목록 = m ? P.길이목록(it.최대수량) : P.수량목록(it.최대수량);

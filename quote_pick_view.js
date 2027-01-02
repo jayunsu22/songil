@@ -139,7 +139,7 @@
 
   function 고르기칸() {
     if (!V.고르기) return '<div class="pk-more"><button type="button" data-a="add">+ 품목 더 넣기</button></div>';
-    const 종 = P.종류들(MASTER.zones).filter((k) => k.묶음 === V.묶음), 내 = 내품목();
+    const 종 = P.종류들(MASTER.zones).filter((k) => k.묶음 === V.묶음 && !k.옛), 내 = 내품목();
     const 개 = (키) => { const g = 묶들.find((x) => x.키 === 키); return g ? g.개수 : 0; };
     const 줄 = (k) => '<div class="pk-pk"><div>' + esc(k.이름) + '<small>' + won(하나금액(k)) + (k.m ? ' · ' + k.기본 + 'm' : '') + '</small></div>' + 눈금('kq', k.키, 개(k.키), !개(k.키), k.이름) + '</div>';
     const 숨은 = 종.filter((k) => !k.자주 && !개(k.키)), 보일 = V.더 ? 종 : 종.filter((k) => 숨은.indexOf(k) < 0);

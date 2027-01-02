@@ -48,7 +48,7 @@ const $ = (s) => document.querySelector(s);
 const won = (n) => Math.round(Number(n) || 0).toLocaleString('ko-KR') + '원';
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 // 구역 묶기·줄 정렬·샤시 종류는 settle_rows.js (SettleRows) — 테스트 test/settle_rows.test.js
-const { 구역정렬키, is문, is샤시, is이중창, 시공범위값, 샤시이름, 샤시종류목록, 샤시종류값 } = SettleRows;
+const { 구역정렬키, is문, is샤시, is이중창, 시공범위값, 샤시이름, 샤시종류값 } = SettleRows;
 
 const 현장ID = new URLSearchParams(location.search).get('site') || '';
 const STORAGE_KEY = 'settle_state_' + 현장ID;
@@ -482,7 +482,7 @@ function 시공범위HTML(l) {
 /* 🪟 샤시 종류 고르기 (종류 목록·기본값·견적서 글자는 SettleRows) */
 function 샤시종류HTML(l) {
   const v = 샤시종류값(l);
-  return `<div class="scope sash"><select data-f="샤시종류" aria-label="샤시 종류">${샤시종류목록().map((o) => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>🪟 ${esc(샤시이름[o] || o)}</option>`).join('')}</select>` +
+  return `<div class="scope sash"><select data-f="샤시종류" aria-label="샤시 종류">${SettleRows.샤시고를것(l).map((o) => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>🪟 ${esc(샤시이름[o] || o)}</option>`).join('')}</select>` +
     `<label class="half${l.반창 ? ' on' : ''}"><input type="checkbox" data-f="반창"${l.반창 ? ' checked' : ''}>반창 <small>1.2m · 60%</small></label></div>`;
 }
 
@@ -541,7 +541,6 @@ function bindLineEvents(rows) {
         // 종류가 바뀌면 단가표 줄이 달라진다 — 고친 금액은 풀고 새 종류로 다시 계산
         SettleRows.샤시종류바꾸기(l, el.value);
         save(); 줄다시그리기(l); renderTotals();
-        if (el.value === '시스템 2중창') toast('시스템 2중창 — 시스템샤시 + 단창 금액으로 나와요');
       });
       else if (f === '시공범위') el.addEventListener('change', () => {
         l.시공범위 = el.value;

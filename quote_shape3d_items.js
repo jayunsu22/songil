@@ -16,7 +16,7 @@
   }
 
   표.샤시 = (장, o, M, 방) => {
-    const T = root.Shape3D.three(), G = new T.Group(), 이름 = 장.문짝, L = Math.max(1, Math.min(9, Number(장.폭) || 3));
+    const T = root.Shape3D.three(), G = new T.Group(), 이름 = 장.문짝 === root.QuoteShapes.시스템둘모양 ? '시스템 2중창' : 장.문짝, L = Math.max(1, Math.min(9, Number(장.폭) || 3));
     const 상가 = /^상가/.test(이름), 시스템 = /시스템|고정|통창/.test(이름) && !상가, 겹 = /2중창/.test(이름);
     // 길이 = 가로 + 세로. 3.4m 까지는 허리 높이 창, 그보다 길면 바닥까지 내려오는 큰 창
     const 큰 = 상가 || L > 3.4, H = 상가 ? 2.4 : 큰 ? 2.1 : Math.max(0.5, L * 0.43), W = Math.max(상가 ? 1.8 : 0.6, Math.min(4.6, L - (상가 ? 0 : H))), y0 = 상가 ? 0 : 큰 ? 0.06 : Math.max(0.75, 2.15 - H);

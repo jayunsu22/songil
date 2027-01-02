@@ -114,10 +114,12 @@
     };
 
     if (row.kind) {
-      const 옵 = [...row.kind.options].map((o) => [o.value, 짧은(o.textContent)]);
-      if (옵.length <= 4) {
+      const 옵션 = [...row.kind.options], 옵 = 옵션.map((o) => [o.value, 짧은(o.textContent)]);
+      if (옵션.filter((o) => !o.dataset.old).length <= 4) {
         row.kind.hidden = true;
-        줄놓기('종류', 버튼들(옵, (v) => row.kind.value === v, (v) => { row.kind.value = v; 바꿈(row.kind); }));
+        const 칸 = 버튼들(옵, (v) => row.kind.value === v, (v) => { row.kind.value = v; 바꿈(row.kind); });
+        줄놓기('종류', 칸);
+        표.새로.push(() => 옵션.forEach((o, i) => { if (o.dataset.old) 칸.children[i].style.display = o.selected ? '' : 'none'; }));   // 없앤 종류
       } else 줄놓기('종류', row.kind);
     }
     if (row.half) {
