@@ -592,11 +592,8 @@ function 구역탭만들기(wrap) {
     bar.appendChild(b);
   };
   if (window.QuotePickView) 탭('고른 품목', 고른탭);
-  // 탭과 그 구역 제목 줄은 같은 파스텔 색 (여덟 색을 차례로)
-  구역들.filter((d) => d._zone !== QuoteZones.미정구역).forEach((d, i) => {
-    d.classList.add('zc' + (i % 8 + 1));
-    탭(표시구역명(d._zone), d._zone, i % 8 + 1);
-  });
+  // 탭마다 파스텔 색 (여덟 색을 차례로)
+  구역들.filter((d) => d._zone !== QuoteZones.미정구역).forEach((d, i) => 탭(표시구역명(d._zone), d._zone, i % 8 + 1));
   탭('전체', 전체탭);
   wrap.prepend(bar);
   if (window.QuotePickView) QuotePickView.붙이기(bar);
