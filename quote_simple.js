@@ -93,6 +93,7 @@
      원래 칸(종류 select·반창 체크·난이도 select)은 숨겨 두고 버튼이 그 값을 바꾼 뒤 change 를 보낸다 — 계산·저장은 quote_pro.js 그대로.
      처음엔 종류·높이·길이만, 나머지는 맨 아래 줄을 눌러 편다. 펼친 줄은 다시 그려도 펼쳐져 있게 기억한다 */
   const 펼친 = new Set();
+  const 접힌 = new Set();   // 몰딩·걸레받이는 평형·구역이 처음부터 펴져 있어서, [접기] 를 누른 줄만 기억한다 (2027-01-02 사장님)
   const 요소 = (태그, 반, 글) => { const e = document.createElement(태그); if (태그 === 'button') e.type = 'button'; if (반) e.className = 반; if (글 != null) e.textContent = 글; return e; };
   const 바꿈 = (el) => el.dispatchEvent(new Event('change'));
   // '샤시(단창)' → '단창', '시스템샤시' → '시스템'
@@ -155,8 +156,19 @@
     body.append(row.scope);
     const 끝 = 요소('div', 'tend');
     표.접기 = 요소('button', 'fold-btn');
-    표.접기.addEventListener('click', () => { const id = row.item.체크_ID; if (펼친.has(id)) 펼친.delete(id); else 펼친.add(id); 줄(row); });
+    표.접기.addEventListener('click', () => { const id = row.item.체크_ID; if (접힌.has(id)) 접힌.delete(id); else if (펼친.has(id)) 펼친.delete(id); else 펼친.add(id); 줄(row); });
     끝.append(row.descBtn, body.querySelector(':scope > .photo-btn'), 표.접기);
+    if (row.몰딩) {
+      표.몰딩접기 = 요소('button', 'fold-btn mz-fold', '접기');
+      표.몰딩접기.addEventListener('click', () => {
+        const id = row.item.체크_ID;
+        펼친.delete(id); 접힌.add(id); 줄(row);
+        // 긴 칸이 줄어들어 품목 이름이 위로 숨었으면 다시 보이게
+        const 위 = row.box.getBoundingClientRect().top, 바닥 = Math.max(0, ...[...document.querySelectorAll('header, .ztabs')].map((e) => e.getBoundingClientRect().bottom));
+        if (위 < 바닥) window.scrollBy(0, 위 - 바닥 - 8);
+      });
+      끝.append(표.몰딩접기);
+    }
     body.append(끝);
     return 표;
   }
@@ -164,10 +176,11 @@
   function 줄(row) {
     const body = row.body, id = row.item.체크_ID, s = state.선택[id];
     if (!body.classList.contains('fold')) return;
-    if (!s) { 펼친.delete(id); return; }
+    if (!s) { 펼친.delete(id); 접힌.delete(id); return; }
     if (!row.표) row.표 = 표만들기(row);
     row.표.새로.forEach((f) => f());
-    const 폄 = 펼친.has(id);
+    const 접음 = 접힌.has(id) && !(s.구역들 && !s.구역들.length), 폄 = !접음 && 펼친.has(id);
+    body.classList.toggle('shut', 접음);
     body.classList.toggle('open', 폄);
     row.표.접기.setAttribute('aria-expanded', String(폄));
     const 난이도 = s.난이도 || 1, 범위 = s.범위 || {}, 안함 = Object.keys(범위.부위 || {}).filter((p) => 범위.부위[p] === '안함');
@@ -176,11 +189,16 @@
       안함.length ? 안함.join('·') + ' 안 함' : (범위.기타 ? '안 하는 것 적음' : ''),
       state.설명 && state.설명[id] ? '설명 고침' : '',
     ].filter(Boolean).join(' · ');
+    if (접음) {
+      const 구역 = s.구역들 ? s.구역들.map(표시구역명).join('·') : '전체';
+      row.표.접기.textContent = [구역, s.수량 + 'm', 글, '펼치기'].filter(Boolean).join(' · ');
+      return;
+    }
     row.표.접기.textContent = 폄 ? '접기' : (글 || '모양 · 시공 범위 · 사진');
   }
 
   // '고른 품목' 카드를 펼치면 세부설정도 다 펼친 채로 (quote_pick_view.js)
-  function 펴기(id) { 펼친.add(id); const row = ROWS.get(id); if (row) 줄(row); }
+  function 펴기(id) { 접힌.delete(id); 펼친.add(id); const row = ROWS.get(id); if (row) 줄(row); }
 
   window.QuoteSimple = { 머리: 머리, 줄: 줄, 펴기: 펴기 };
   머리();

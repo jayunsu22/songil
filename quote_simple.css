@@ -72,6 +72,9 @@ header { flex-wrap: nowrap; gap: 0; padding: 6px 4px 6px 14px; }
 .fold .qty input::-webkit-inner-spin-button { appearance: none; }
 .fold .q-unit { flex: 1 1 0; align-self: center; font-size: 17px; font-weight: 700; color: var(--text); }
 /* 몰딩·걸레받이 구역 고르기 (2027-01-02) */
+.fold.shut > .mz, .fold.shut > .tr, .item-body.fold.shut .tend > .mz-fold, .item-body.fold.shut .tend > .photo-btn { display: none; }
+.item-body.fold.open .tend > .fold-btn:not(:last-child) { display: none; }   /* 몰딩을 다 폈을 때 [접기] 는 하나만 */
+.item-body.fold:not(.open) .tend > .mz-fold { flex: 1 1 0; border-left: 1px solid #eceef1; }
 .mz { flex: 1 1 100%; padding: 10px 0 4px; }
 .mz-rooms { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .mz-rooms > span { flex: none; font-size: 15px; color: #5f6774; }
