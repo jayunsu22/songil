@@ -21,7 +21,7 @@ function 마스터() {
 // 화면이 하는 것처럼: 고친 뒤 도면품목을 구역에 다시 붙인다
 function 판() {
   const zones = 마스터(), state = { 선택: {}, 직접품목: [], 도면품목: [], 설명: {} };
-  const 다시 = () => QZ.파생품목붙이기(zones, 3, state.도면품목);
+  const 다시 = () => QZ.파생품목붙이기(zones, state);
   다시();
   return { zones, state, 다시, 묶: () => { 다시(); return Q.묶기(Q.줄들(zones, state)); } };
 }

@@ -73,6 +73,9 @@ header { flex-wrap: nowrap; gap: 0; padding: 6px 4px 6px 14px; }
 .fold .q-unit { flex: 1 1 0; align-self: center; font-size: 17px; font-weight: 700; color: var(--text); }
 /* 몰딩·걸레받이 구역 고르기 (2027-01-02) */
 .mz { flex: 1 1 100%; padding: 10px 0 4px; }
+.mz-rooms { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.mz-rooms > span { flex: none; font-size: 15px; color: #5f6774; }
+.mz-rooms > .tseg { flex: 1 1 auto; min-width: 0; }
 .mz-list { margin-top: 6px; }
 .mz-list label { display: flex; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid #eceef1; font-size: 16px; }
 .mz-list label:first-child { border-top: 0; font-weight: 700; }
