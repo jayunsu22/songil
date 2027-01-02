@@ -873,6 +873,23 @@ header {
   line-height: 1;
   padding: 0;
 }
+#geoBtn[hidden], #siteClear[hidden] { display: none; }
+/* 현장명 지우기. 글이 있을 때 📍 자리에 나온다 */
+#siteClear {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  color: #5f6774;
+  font-size: 18px;
+  line-height: 1;
+  padding: 0;
+}
+#siteClear:active { color: var(--text); }
 #geoBtn:active { background: #eef2f7; }
 #geoBtn.busy { animation: geo-pulse 0.9s ease-in-out infinite; }
 @keyframes geo-pulse {

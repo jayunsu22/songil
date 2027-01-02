@@ -1231,8 +1231,17 @@ async function 요청진입() {
   const 같은업체 = state.요청 && (state.요청.거래처ID || '') === (거래처ID || (state.업체 && state.업체.id) || '');
   // 체크한 품목이 없는데 도면 핀만 남아 있으면 앞 견적 것이다 — 새 요청에 따라가지 않게 지운다 (12/04)
   if (!체크수 && (state.도면핀 || []).length) state.도면핀 = [];
-  if (state.요청 && 같은업체 && !체크수 && !요청줄수) { 고른화면(); return; }
-  const 하던것 = 체크수 || 요청줄수 || (state.현장명 || '').trim() || state.요청;
+  if (state.요청 && 같은업체 && !체크수 && !요청줄수) {
+    // 아직 아무것도 안 적은 견적이면 문의 시각을 지금으로 (어제 열어만 본 시각이 현장명에 남지 않게)
+    if (!state.요청.원문 && !SiteName.적은이름(state)) {
+      state.요청.접수일시 = new Date().toISOString();
+      state.현장명 = ''; state.현장명자동 = ''; state.현장명지움 = false;
+      $('#siteName').value = '';
+      업체줄그리기();
+    }
+    고른화면(); return;
+  }
+  const 하던것 = 체크수 || 요청줄수 || SiteName.적은이름(state) || state.요청;
   if (하던것) {
     const 무엇 = [(state.현장명 || '').trim() && '「' + state.현장명.trim() + '」', 요청줄수 && '견적요청 ' + 요청줄수 + '줄', 체크수 && '방문견적 ' + 체크수 + '품목'].filter(Boolean).join(' · ');
     if (!confirm('작성 중인 견적이 있어요' + (무엇 ? ' (' + 무엇 + ')' : '') + '.\n\n확인 = 지우고 새 견적요청 시작\n취소 = 하던 것 이어서 작성')) {

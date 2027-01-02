@@ -122,6 +122,7 @@ header { flex-wrap: nowrap; gap: 0; padding: 6px 4px 6px 14px; }
 .q-sheet > h2 { margin: 0 0 10px; font-size: 18px; }
 .q-row + h2 { margin-top: 20px; }
 #infoSheet .site-wrap { margin-bottom: 8px; }
+#infoSheet #siteName { padding-right: 44px; }
 #infoSheet #siteName, #infoSheet select, #infoSheet #vendorBtn { height: 50px; font-size: 16px; }
 .q-two { display: flex; gap: 8px; margin-bottom: 8px; }
 .q-two select { flex: 1 1 0; min-width: 0; padding: 0 10px; }

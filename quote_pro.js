@@ -1904,7 +1904,27 @@ function esc(s) {
 }
 
 /* ---------- 헤더 이벤트 ---------- */
-$('#siteName').addEventListener('input', persist);
+$('#siteName').addEventListener('input', () => {
+  state.현장명지움 = !$('#siteName').value.trim();   // 손으로 다 지웠으면 다시 저절로 채우지 않는다
+  persist();
+});
+// ✕ 는 글이 있을 때만 📍 자리에 나온다 (quote_simple.js 머리). 지우면 📍 가 다시 보인다
+$('#siteClear').addEventListener('click', () => {
+  $('#siteName').value = '';
+  state.현장명지움 = true;
+  persist();
+  $('#siteName').focus();
+});
+
+// 업체를 고른 견적은 현장명을 '업체 견적문의 27/01/02 am10:29' 로 먼저 채운다 (site_name.js). 시각은 견적을 시작한 때
+function 현장명채우기() {
+  const 이름 = SiteName.채울이름(state, state.요청 && state.요청.접수일시);
+  if (이름 == null) return;
+  state.현장명 = 이름;
+  state.현장명자동 = 이름;
+  $('#siteName').value = 이름;
+  save(STORAGE_KEY, state);
+}
 
 /* ---------- 현재 위치로 현장명 채우기 ----------
    배민·카카오지도가 처음 열릴 때 현재 위치를 잡는 것과 같은 방식.
@@ -2836,7 +2856,7 @@ function 요청제목만들기() {
   // 견적초안이 읽은 위치가 없으면 사장님이 적은 현장명을 쓴다 (2026-11-30: '김포현장 가견적' 을 적었는데 제목이 '가견적 11월30일…' 만 나왔다).
   // 현장명 끝의 '가견적'·'견적' 은 떼고 붙인다 — 제목에 '가견적' 이 두 번 나오지 않게
   // 발행 때 붙인 '(12/9 19:32)' 도 뗀다 (12/9 사장님: 제목이 '…가견적(12/9 19:32) 가견적 12월9일…' 로 두 번 나왔다)
-  const 적은현장 = 발행시각떼기(state.현장명).replace(/\s*(가견적|견적서?|실제견적)\s*$/, '').trim();
+  const 적은현장 = 발행시각떼기(SiteName.적은이름(state)).replace(/\s*(가견적|견적서?|실제견적)\s*$/, '').trim();
   const 위치 = [(초안.공통 && 초안.공통.위치) || 적은현장, 초안.요약 || ''].filter(Boolean).join(' ');
   return RequestDraft.요청제목(state.요청, (state.업체 && state.업체.이름) || 요청거래처명(state.요청), 위치);
 }
@@ -2865,7 +2885,7 @@ function 저장함에담기() {
   const 현장주소 = (state.현장명 || '').trim();
   const 날짜 = (오늘.getMonth() + 1) + '/' + 오늘.getDate();
   const 업체이름 = (state.업체 && state.업체.이름) || '';
-  const 기본이름 = [업체이름 && 현장주소.indexOf(업체이름) < 0 ? 업체이름 : '',
+  const 기본이름 = SiteName.자동인가(state) ? 현장주소 : [업체이름 && 현장주소.indexOf(업체이름) < 0 ? 업체이름 : '',
     현장주소.indexOf(날짜) < 0 ? 날짜 : '', 현장주소].filter(Boolean).join(' ');
   const 있던현장명 = 있던 && 있던.상태 ? String(있던.상태.현장명 || '').trim() : null;
   const 이름그대로 = 있던 && (!현장주소 || 있던현장명 === 현장주소);
@@ -3753,6 +3773,7 @@ function 업체정보맞추기() {
 }
 
 function 업체줄그리기() {
+  현장명채우기();
   const v = state.업체;
   const btn = $('#vendorBtn');
   const 현 = state.현장연결;
@@ -4033,7 +4054,7 @@ async function 사진진입() {
     let 지금사진 = 0;
     try { 지금사진 = (await PDB.현장사진(state.현장ID)).length; } catch (e) { /* 사진 못 쓰는 브라우저 */ }
     const 하던것 = Object.keys(state.선택 || {}).length || (state.직접품목 || []).length ||
-      (state.현장명 || '').trim() || state.요청 || 지금사진;
+      SiteName.적은이름(state) || state.요청 || 지금사진;
     if (!(await 새견적시작(!하던것))) return;
     state.현장ID = id;
     state.현장명 = (방문 && 방문.이름) || '';
@@ -4110,7 +4131,7 @@ async function 수정진입() {
 
   // 이미 그 견적을 쓰고 있으면 그대로 둔다 - 저장함 것보다 지금 화면이 더 새것일 수 있다
   if (!(state.현장ID && state.현장ID === 항목.현장ID)) {
-    const 하던것 = Object.keys(state.선택 || {}).length || (state.직접품목 || []).length || (state.현장명 || '').trim() || state.요청;
+    const 하던것 = Object.keys(state.선택 || {}).length || (state.직접품목 || []).length || SiteName.적은이름(state) || state.요청;
     if (하던것 && !confirm('‘' + 항목.이름 + '’ 을(를) 고치려고 불러옵니다.\n지금 작성 중인 내용은 사라집니다.\n(저장함에 담아 둔 견적은 남아 있습니다)')) return;
     저장함불러오기(항목);
   }

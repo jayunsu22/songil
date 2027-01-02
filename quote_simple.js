@@ -23,6 +23,7 @@
   }
   $('#headSite').addEventListener('click', (e) => {
     열기('info', e.currentTarget);
+    이름맞춤();
     if (열린것() === 'info' && !$('#siteName').value.trim()) $('#siteName').focus();
   });
   $('#moreBtn').addEventListener('click', (e) => 열기('more', e.currentTarget));
@@ -45,9 +46,19 @@
     원래.click();
   });
 
+  // 저절로 들어간 현장명은 길어서 끝의 시각이 잘린다 — 칸에 다 보이게 글자를 줄인다 (13px 까지)
+  function 이름맞춤() {
+    const 칸 = $('#siteName');
+    칸.style.fontSize = '';
+    for (let px = 15.5; px >= 13 && 칸.scrollWidth > 칸.clientWidth; px -= 0.5) 칸.style.fontSize = px + 'px';
+  }
+
   const 부호 = (n) => (n > 0 ? '+' : '') + n;
   function 머리() {
     const 이름 = $('#siteName').value.trim();
+    $('#siteClear').hidden = !이름;
+    $('#geoBtn').hidden = !!이름;
+    if (열린것() === 'info') 이름맞춤();
     $('#headName').textContent = 이름 || '현장 이름 넣기';
     $('#headSite').classList.toggle('empty', !이름);
     const 업체 = state.업체 && state.업체.이름;
