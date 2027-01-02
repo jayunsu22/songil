@@ -53,7 +53,7 @@ header { flex-wrap: nowrap; gap: 0; padding: 6px 4px 6px 14px; }
 /* 세부설정 '가 · 표' (12/25): 왼쪽 이름, 오른쪽은 모두 같은 회색 바탕 버튼 */
 .item-body.fold { display: block; padding: 0 16px; }
 .item-body.fold[hidden] { display: none; }
-.fold > :not(.tr):not(.tend):not(.scope) { display: none; }
+.fold > :not(.tr):not(.tend):not(.scope):not(.mz) { display: none; }
 .fold:not(.open) > .more, .item-body.fold:not(.open) .tend > .desc-btn, .item-body.fold:not(.open) .tend > .photo-btn:not(.on) { display: none; }
 .fold [hidden] { display: none !important; }
 .tr { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 58px; padding: 6px 0; border-top: 1px solid #eceef1; }
@@ -71,6 +71,19 @@ header { flex-wrap: nowrap; gap: 0; padding: 6px 4px 6px 14px; }
 .fold .qty input { flex: 1 1 0; width: 0; height: 42px; padding: 0 3px 0 0; border: 0; background: none; font-size: 17px; text-align: right; appearance: textfield; -moz-appearance: textfield; }
 .fold .qty input::-webkit-inner-spin-button { appearance: none; }
 .fold .q-unit { flex: 1 1 0; align-self: center; font-size: 17px; font-weight: 700; color: var(--text); }
+/* 몰딩·걸레받이 구역 고르기 (2027-01-02) */
+.mz { flex: 1 1 100%; padding: 10px 0 4px; }
+.mz-list { margin-top: 6px; }
+.mz-list label { display: flex; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid #eceef1; font-size: 16px; }
+.mz-list label:first-child { border-top: 0; font-weight: 700; }
+.mz-list input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--accent); }
+.mz-list span { flex: 1 1 auto; min-width: 0; }
+.mz-list small { font-size: 13.5px; font-weight: 400; color: #5f6774; }
+.mz-list em { flex: none; font-style: normal; font-size: 15px; color: #5f6774; }
+.mz-list label:has(:checked) em { color: var(--text); }
+.mz-hint { margin: 4px 0 8px; font-size: 14px; color: #5f6774; word-break: keep-all; }
+.mz-hint:empty { display: none; }
+.mz-hint.warn { color: #b42318; font-weight: 700; }
 .tpic { display: flex; align-items: center; gap: 8px; }
 .item-body.fold .spk-btn { flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 0 12px 0 0; border: 0; background: none; font-size: 16px; font-weight: 700; color: var(--text); text-align: left; justify-content: flex-start; }
 .item-body.fold .spk-btn::after { content: "바꾸기"; margin-left: auto; padding-left: 8px; flex: none; font-size: 15px; color: var(--accent); }

@@ -325,6 +325,8 @@ function 보이는가(item) {
 /* 평형을 바꾸면 이전 평형의 평형별 선택을 지운다.
    안 지우면 40평 몰딩과 50평 몰딩이 동시에 견적에 들어간다. */
 function applySize(새평형) {
+  // 고른 몰딩·싱크대는 새 평형의 같은 품목으로 따라간다 (고른 구역·난이도 그대로)
+  QuoteZones.평형옮기기(MASTER.zones, state.선택, 새평형, state.방수).forEach((m) => 줄옮김(m.앞, m.뒤));
   Object.keys(state.선택).forEach((id) => {
     const r = ROWS.get(id);
     if (r && r.item.적용평형 !== '공통' && r.item.적용평형 !== 새평형) {
@@ -336,6 +338,113 @@ function applySize(새평형) {
   구역장수갱신();
   refresh();
   persist();
+}
+
+// 줄의 체크_ID 가 바뀌었다: 이 견적에서 고친 설명과 사진 태그·네모도 따라간다
+function 줄옮김(앞, 뒤) {
+  if (state.설명 && state.설명[앞]) { state.설명[뒤] = state.설명[앞]; delete state.설명[앞]; }
+  if (!사진가능 || !품목썸네일.has(앞)) return;
+  const 견적 = state.현장ID;
+  (async () => {
+    for (const p of await PDB.현장사진(견적)) {
+      if ((p.태그 || []).indexOf(앞) < 0 && !(p.표시 || {})[앞]) continue;
+      const 표시 = Object.assign({}, p.표시);
+      if (표시[앞]) { 표시[뒤] = 표시[앞]; delete 표시[앞]; }
+      await PDB.필드저장(p.id, { 태그: [...new Set((p.태그 || []).map((t) => (t === 앞 ? 뒤 : t)))], 표시 });
+    }
+    if (state.현장ID === 견적) await 구역장수갱신();
+  })().catch((e) => console.warn('사진 따라 옮기기 실패', e));
+}
+
+/* ---------- 몰딩·걸레받이 구역 고르기 (2027-01-02 사장님) ----------
+   전체공통의 몰딩·크라운몰딩·걸레받이 줄 안에: 평형 단추 + 구역 체크박스(전체 / 거실 / 방1…). 셈은 quote_zones.js 몰딩길이.
+   평형을 누르면 견적 평형이 그것으로 바뀌고 '몰딩 (실측)' 줄이 '몰딩 (30평)' 줄로 바뀐다. [실측] 은 그 반대 */
+function 몰딩칸만들기(item, 구역, row) {
+  const 전체구역 = MASTER.zones.find((z) => z.구역 === 구역), 뿌리 = (it) => it.표시_품목명.split(' (')[0];
+  const 형제 = 전체구역.items.filter((it) => QuoteZones.구역고르나(it, 구역) && 뿌리(it) === 뿌리(item));
+  const el = document.createElement('div');
+  el.className = 'mz';
+  const 지금 = () => state.선택[item.체크_ID];
+
+  const 평형줄 = document.createElement('div');
+  평형줄.className = 'tseg';
+  형제.slice().sort((a, b) => (a.적용평형 !== '공통') - (b.적용평형 !== '공통') || parseInt(a.적용평형, 10) - parseInt(b.적용평형, 10)).forEach((it) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = it.적용평형 === '공통' ? '실측' : it.적용평형;
+    b.classList.toggle('on', it === item);
+    b.setAttribute('aria-pressed', String(it === item));
+    b.addEventListener('click', () => { if (it !== item && 지금()) 몰딩바꾸기(item, it); });
+    평형줄.appendChild(b);
+  });
+  const 목록 = document.createElement('div');
+  목록.className = 'mz-list';
+  const 안내 = document.createElement('p');
+  안내.className = 'mz-hint';
+  el.append(평형줄, 목록, 안내);
+
+  const 모두 = QuoteZones.몰딩구역들(state.방수), 평형별 = item.적용평형 !== '공통';
+  const 칸들 = [null].concat(모두).map((z) => {
+    const l = document.createElement('label');
+    l.innerHTML = '<input type="checkbox" autocomplete="off"><span>' + (z ? esc(표시구역명(z)) + (z === '거실' ? ' <small>주방·현관 포함</small>' : '') : '전체') + '</span><em></em>';
+    const cb = l.querySelector('input');
+    cb.addEventListener('change', () => {
+      const s = 지금();
+      if (!s) return;
+      const 고른 = new Set(s.구역들 || 모두);
+      if (!z) { if (cb.checked) 모두.forEach((x) => 고른.add(x)); else 고른.clear(); }
+      else if (cb.checked) 고른.add(z); else 고른.delete(z);
+      if (평형별 && s.고정) delete s.고정;   // 손으로 맞춘 금액은 전 구역 것이다
+      s.구역들 = [...고른];
+      QuoteZones.몰딩맞춤(item, s, state.방수);
+      syncRow(row);
+      refresh();
+      persist();
+      if (cb.checked) 이중계산경고(item);
+    });
+    목록.appendChild(l);
+    return { z, l, cb };
+  });
+
+  row.몰딩새로 = (s) => {
+    칸들.forEach(({ z, l, cb }) => {
+      cb.checked = z ? !s.구역들 || s.구역들.indexOf(z) >= 0 : !s.구역들;
+      if (!z) cb.indeterminate = !!(s.구역들 && s.구역들.length);
+      if (!평형별) return;
+      const m = QuoteZones.몰딩길이(item.평형별_설정길이 || 0, z ? [z] : null, state.방수);
+      l.querySelector('em').textContent = m + 'm · ' + won(QuoteCalc.lineAmount(품목줄(item, 구역, Object.assign({}, s, { 수량: m, 고정: null }))));
+    });
+    const 빔 = s.구역들 && !s.구역들.length;
+    안내.textContent = 빔 ? '시공할 구역을 골라 주세요.' : 평형별 ? '' : '평형을 고르면 구역마다 금액이 나와요. 실측은 잰 길이를 아래에 적어 주세요.';
+    안내.classList.toggle('warn', !!빔);
+    if (row.고정길이) row.고정길이.textContent = s.수량 + item.단위 + (s.구역들 ? ' (전체 ' + item.평형별_설정길이 + item.단위 + ')' : ' 기준');
+  };
+  return el;
+}
+function 몰딩바꾸기(앞, 뒤) {
+  if (뒤.적용평형 !== '공통' && state.평형 !== 뒤.적용평형) {
+    $('#sizeSelect').value = 뒤.적용평형;
+    applySize(뒤.적용평형);   // 평형별 줄이었으면 여기서 이미 옮겨 갔다
+  }
+  const s = state.선택[앞.체크_ID];
+  if (s) {
+    if (state.선택[뒤.체크_ID]) { toast(뒤.표시_품목명 + ' 줄이 이미 있어요'); return; }
+    const 새 = Object.assign({}, s, { 수량: Math.max(1, Math.round(s.수량)) });   // 실측으로 바꾸면 지금 길이에서 고쳐 적는다
+    delete 새.고정;
+    QuoteZones.몰딩맞춤(뒤, 새, state.방수);
+    delete state.선택[앞.체크_ID];
+    state.선택[뒤.체크_ID] = 새;
+    줄옮김(앞.체크_ID, 뒤.체크_ID);
+    buildAll();
+    구역장수갱신();
+    refresh();
+    persist();
+  }
+  if (state.선택[뒤.체크_ID]) 이중계산경고(뒤);
+}
+// 구역을 하나도 안 고른 몰딩 줄 (0원으로 나가지 않게 발행을 막는다)
+function 구역안고른몰딩() {
+  return MASTER.zones.flatMap((z) => z.items).find((it) => { const s = state.선택[it.체크_ID]; return s && s.구역들 && !s.구역들.length; });
 }
 
 /* ---------- 화면 그리기 ---------- */
@@ -809,6 +918,11 @@ function buildItem(item, 구역) {
                 cb: head.querySelector('input'), amt: head.querySelector('.i-amt'),
                 num: body.querySelector('.qnum'), descBtn: 설명버튼, photoHead: 머리사진버튼,
                 req: head.querySelector('.i-req'), scope: 범위칸 };
+  if (QuoteZones.구역고르나(item, 구역)) {
+    row.고정길이 = body.querySelector('.fixed-qty');
+    row.몰딩 = 몰딩칸만들기(item, 구역, row);
+    body.insertBefore(row.몰딩, body.firstChild);
+  }
   ROWS.set(item.체크_ID, row);
 
   // 견적요청 금액으로 고정된 품목을 여기서 고치면 그때부터 방문견적 단가로 다시 계산한다
@@ -1189,6 +1303,7 @@ function syncRow(row) {
     if (row.kind) row.kind.value = String(s.옵션 || 0);
     if (row.half) { row.half.checked = !!s.반창; row.half.parentNode.classList.toggle('on', !!s.반창); }
     if (row.scope) 범위칸그리기(row.scope, row.item, s);
+    if (row.몰딩새로) row.몰딩새로(s);
   }
   if (row.req) {
     row.req.hidden = !(s && s.고정);
@@ -1329,11 +1444,14 @@ function 품목줄(item, 구역, s) {
   if (반창) 덧.push('반창');
   // 📐 도면 견적 핀 번호 (2026-11-30) — 견적서에서 도면 번호와 품목을 잇는다
   const 핀 = window.PlanQuoteView ? window.PlanQuoteView.핀번호들(item.체크_ID) : [];
+  // 몰딩·걸레받이를 몇 구역만 하면 견적서에 어느 구역인지: '몰딩 (30평 · 거실·방1)'
+  const 몰딩 = s.구역들 && QuoteZones.구역고르나(item, 구역) ? s.구역들 : null;
+  const 몰딩글 = 몰딩 && 몰딩.map((z) => 표시구역명(z)).join('·');
   return 모양설명붙이기(Object.assign(핀.length ? { 도면핀: 핀 } : {}, {
     체크_ID: item.체크_ID,
     // 바꾼 이름으로 내보낸다. 발행 스냅샷·견적서·카톡 텍스트가 전부 이걸 쓴다.
     구역: 견적서구역명(구역),
-    품목명: item.표시_품목명 + (덧.length ? ' (' + 덧.join(' · ') + ')' : ''),
+    품목명: (몰딩글 ? item.표시_품목명.replace(/\)$/, ' · ' + 몰딩글 + ')') : item.표시_품목명) + (덧.length ? ' (' + 덧.join(' · ') + ')' : ''),
     단위: o.단위,
     수량: s.수량,
     난이도: s.난이도 || 1,
@@ -1343,9 +1461,9 @@ function 품목줄(item, 구역, s) {
     자재소모량: QuoteZones.반창소모량(o.자재소모량, 반창),
     // 이 견적에서만 고친 설명이 있으면 그것을 쓴다
     품목설명: (state.설명 && state.설명[item.체크_ID]) || o.품목설명,
-    견적기준: o.견적기준,
+    견적기준: 몰딩글 ? 몰딩.map((z) => 표시구역명(z) + (z === '거실' ? '(주방·현관 포함)' : '')).join('·') + ' ' + s.수량 + (o.단위 || 'm') + ' 기준입니다' : o.견적기준,
     공통설명: o.공통설명,
-  }, 모양줄(item, s), QuoteSide.가능(item.표시_품목명, o.단위) ? QuoteSide.줄칸(s.옆면, s.수량, QuoteSide.종류(item.표시_품목명, o.단위),
+  }, 몰딩 ? { 몰딩구역: { 고른: 몰딩, 방수: 방개수() } } : {}, 모양줄(item, s), QuoteSide.가능(item.표시_품목명, o.단위) ? QuoteSide.줄칸(s.옆면, s.수량, QuoteSide.종류(item.표시_품목명, o.단위),
     s.옆면 && s.옆면.한배율 ? s.난이도 || 1 : QuoteSide.식탁문배율(s.모양, QuoteShapes.배율(QuoteShapes.분류(item.표시_품목명), s.모양, s.손잡이))) : {}, 옆면배율줄(item, o.단위), 범위줄(item, s), 고정 ? { 직접금액: 고정.금액, 인건비: 고정.인건비, 자재비: 고정.자재비 } : {}));
 }
 
@@ -1978,6 +2096,8 @@ async function 새견적시작(조용히) {
 
 /* 발행은 Task 6에서 붙인다 */
 $('#publishBtn').addEventListener('click', () => {
+  const 빈몰딩 = 구역안고른몰딩();
+  if (빈몰딩) { toast(빈몰딩.표시_품목명 + ' — 시공할 구역을 골라 주세요'); 구역탭고르기('전체공통'); return; }
   if (typeof openPublish === 'function') openPublish();
   else alert('발행 기능은 아직 연결 전입니다.');
 });

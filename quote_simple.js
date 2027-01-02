@@ -103,6 +103,7 @@
       row.half.parentNode.hidden = true;
       줄놓기('높이', 버튼들([[false, '온창'], [true, '반창 (60%)']], (v) => row.half.checked === v, (v) => { if (row.half.checked !== v) { row.half.checked = v; 바꿈(row.half); } }));
     }
+    if (row.몰딩) body.append(row.몰딩);   // 몰딩·걸레받이: 평형 + 구역 체크 (quote_pro.js 몰딩칸만들기)
     const 수량 = body.querySelector(':scope > .qty, :scope > .fixed-qty');
     줄놓기(row.item.단위 === 'm' ? '길이' : '수량', 수량);
 
