@@ -146,7 +146,7 @@
     const 본 = 줄들(zones, state).filter((l) => l.키 === k.키 && l.item).concat(도.filter((d) => d.종류 === k.키 && state.선택[d.id]).map((d) => ({ id: d.id }))).pop();
     const 앞 = 본 && state.선택[본.id];
     const s = { 수량: k.m ? 길이 || (앞 && 앞.수량) || k.기본 : 1, 난이도: (앞 && 앞.난이도) || 1, 옵션: k.옵션 };
-    if (앞) ['모양', 'MDF', '손잡이', '반창'].forEach((c) => { if (앞[c]) s[c] = 앞[c]; });
+    if (앞) ['모양', 'MDF', '손잡이', '반창', '양쪽면'].forEach((c) => { if (앞[c]) s[c] = 앞[c]; });
     const 바탕 = 줄바탕(zones, k);
     const 빈 = 빈자리(zones, state, 곳, 바탕, k.키);
     let id;
@@ -283,7 +283,7 @@
   function 똑같이(state, g, id) {
     const 본 = state.선택[id], 본줄 = g.줄들.find((l) => l.id === id);
     if (!본 || !본줄) return 0;
-    const 칸 = ['난이도', '모양', 'MDF', '손잡이', '반창', '범위', '옆면'];
+    const 칸 = ['난이도', '모양', 'MDF', '손잡이', '반창', '양쪽면', '범위', '옆면'];
     g.줄들.forEach((l) => {
       if (l.id === id || l.직접) return;
       const s = state.선택[l.id];
@@ -385,7 +385,7 @@
         return;
       }
       if (채움) 보통길이.push({ 품목명: 키, 길이: 한자리 });
-      for (let i = 0; i < 개수; i++) { const id = 더하기(zones, state, k.키, 구역, k.m && 한자리 > 0 ? 한자리 : 0); if (k.키 === '샤시(2중창)') 시스템둘맞춤(state.선택[id], 근거); 담음++; }
+      for (let i = 0; i < 개수; i++) { const id = 더하기(zones, state, k.키, 구역, k.m && 한자리 > 0 ? 한자리 : 0); if (k.키 === '샤시(2중창)') 시스템둘맞춤(state.선택[id], 근거); if (['현관문', '방화문', '실외기실문'].indexOf(k.키) >= 0 && /양쪽|양면|앞뒤/.test(근거)) state.선택[id].양쪽면 = true; 담음++; }
     });
     // 숫자가 붙은 글 조각인데 AI 가 어느 품목의 근거로도 쓰지 않았으면 빠뜨린 것이다 — 조용히 빠지지 않게 묻는다
     const 근거들 = (items || []).map((x) => 붙임(x && x.근거)).filter(Boolean);

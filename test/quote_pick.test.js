@@ -146,3 +146,11 @@ test('글에 시스템 2중창 → 2중창 단가에 그 모양 ×1.5, 그냥 2�
   assert.equal(g.개수, 3);
   assert.deepEqual(g.줄들.map((l) => [p.state.선택[l.id].모양, p.state.선택[l.id].난이도]), [[S.시스템둘모양, 1.5], [undefined, 1], [undefined, 1]]);
 });
+
+test("받은 글에 '현관문 양쪽' 이면 양쪽면, 아무 말 없으면 안쪽면", () => {
+  ['현관문 양쪽면 1개', '현관문 1개'].forEach((글, i) => {
+    const p = 판();
+    Q.글담기(p.zones, p.state, [{ 품목명: '현관문', 수량: 1, 표시수량: '1개', 구역: '현관', 근거: 글 }], {}, 글);
+    assert.strictEqual(!!p.state.선택.h2.양쪽면, i === 0);
+  });
+});

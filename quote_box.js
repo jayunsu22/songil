@@ -5,9 +5,9 @@
    발행 스냅샷(견적서에 찍힌 품목 줄)에서 작성 상태를 다시 만든다.
    DOM·네트워크 없음. node 테스트: test/quote_box.test.js */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(() => require('./quote_side.js'));
-  else root.QuoteBox = factory(() => root.QuoteSide);   // quote_side.js 는 뒤에 불리므로 쓸 때 찾는다
-})(typeof self !== 'undefined' ? self : this, function (옆면모듈) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(() => require('./quote_side.js'), () => require('./quote_zones.js'));
+  else root.QuoteBox = factory(() => root.QuoteSide, () => root.QuoteZones);   // quote_side.js 는 뒤에 불리므로 쓸 때 찾는다
+})(typeof self !== 'undefined' ? self : this, function (옆면모듈, 구역모듈) {
   'use strict';
 
   const 키 = (id) => String(id);
@@ -122,8 +122,10 @@
         if (l.옆면) st.선택[l.체크_ID].옆면 = 옆면모듈().고른값(l.옆면);   // 🧊 붙박이장 옆면 (12/23)
         if (l.몰딩방수) { st.방수 = l.몰딩방수; st.방수고름 = true; st.방기준 = '평형'; }   // 집 방 개수
         if (l.몰딩구역) st.선택[l.체크_ID].구역들 = (l.몰딩구역.고른 || []).slice();   // 몰딩·걸레받이 구역 (2027-01-02)
+        if (l.양쪽면) st.선택[l.체크_ID].양쪽면 = true;   // 🚪 현관문·방화문·실외기실문 양쪽면 (2027-01-02)
         const o = 옵션들[옵션] || 옵션들[0] || it;
-        if (l.품목설명 != null && l.품목설명 !== (o.품목설명 || '') && !it.파생) st.설명[l.체크_ID] = String(l.품목설명);
+        const 원설명 = l.양쪽면 ? 구역모듈().시공면설명(o.품목설명, true) : o.품목설명 || '';
+        if (l.품목설명 != null && l.품목설명 !== 원설명 && !it.파생) st.설명[l.체크_ID] = String(l.품목설명);
         if (it.적용평형 && it.적용평형 !== '공통' && st.평형 === '확인안됨') st.평형 = it.적용평형;
         if (l.자재비단가 != null && st.자재비 == null && l.자재비단가 !== 기본자재비) st.자재비 = l.자재비단가;
         // 방별 몰딩 설명에 '방 N개로 나눔' 이 남아 있다. 그걸로 방 개수를 되찾는다

@@ -100,7 +100,8 @@
     if (g.직접) return '이름 · 금액 고치기';
     const s = state.선택[g.줄들[0].id], 몰딩 = s.구역들 && (s.구역들.map(표시구역명).join('·') || '구역 고르기'), 길이들 = [...new Set(g.줄들.map((l) => l.길이))];
     const 모양 = s.모양 ? QuoteShapes.지금이름(QuoteShapes.분류(g.줄들[0].item.표시_품목명), s.모양) + ((s.난이도 || 1) !== 1 ? ' ×' + s.난이도 : '') : '모양';
-    return [몰딩, g.m ? (길이들.length === 1 ? '1개 ' + 길이들[0] + 'm' : 길이들.map((n) => n + 'm').join('/')) : '시공 범위', 모양, s.모양 ? '' : (s.난이도 || 1) !== 1 ? '난이도 ' + s.난이도 : '난이도'].filter(Boolean).join(' · ');
+    const 시공면 = QuoteZones.시공면문인가(g.줄들[0].item) ? [...new Set(g.줄들.map((l) => (state.선택[l.id].양쪽면 ? '양쪽면' : '안쪽면')))].join('/') : '';
+    return [몰딩, 시공면, g.m ? (길이들.length === 1 ? '1개 ' + 길이들[0] + 'm' : 길이들.map((n) => n + 'm').join('/')) : '시공 범위', 모양, s.모양 ? '' : (s.난이도 || 1) !== 1 ? '난이도 ' + s.난이도 : '난이도'].filter(Boolean).join(' · ');
   }
   function 구역요약(g) {
     const 수 = new Map();
