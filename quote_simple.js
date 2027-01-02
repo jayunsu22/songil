@@ -52,7 +52,7 @@
     $('#headSite').classList.toggle('empty', !이름);
     const 업체 = state.업체 && state.업체.이름;
     const 평형 = $('#sizeSelect').value;
-    $('#headSub').textContent = [업체 || '업체 선택 안 함', 평형 === '확인안됨' ? '' : 평형, '방 ' + $('#roomSelect').value + '개'].filter(Boolean).join(' · ');
+    $('#headSub').textContent = [업체 || '업체 선택 안 함', 평형 === '확인안됨' ? '' : 평형].filter(Boolean).join(' · ');
 
     // 금액 아래 줄: 손댄 것이 있으면 그것을, 없으면 무엇을 여는 버튼인지
     const 부가수 = (state.부가 || []).length;

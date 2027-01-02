@@ -221,9 +221,7 @@ document.addEventListener('shape-list', () => {
 function 파생품목붙이기() {
   if (!MASTER || !MASTER.zones) return;
   설명입히기();
-  QuoteZones.방수처음(state);
-  $('#roomSelect').value = String(방개수());
-  QuoteZones.파생품목붙이기(MASTER.zones, state.방수, state.도면품목, state.선택);
+  QuoteZones.파생품목붙이기(MASTER.zones, QuoteZones.나눔방수(state), state.도면품목, state.선택);
   // 🏢 상가 구역 (2026-12-15): 현장사진 앱에서 만든 구역 이름 그대로 견적서 구역으로 (quote_scope.js)
   QuoteScope.상가구역붙이기(MASTER.zones, state.상가구역);
 }
@@ -244,7 +242,6 @@ function boot() {
 
   $('#siteName').value = state.현장명 || '';
   $('#sizeSelect').value = state.평형 || '확인안됨';
-  $('#roomSelect').value = String(방개수());
   $('#memoText').value = state.메모 || '';
   $('#relayText').value = state.전달사항 || '';
   $('#noteText').value = state.안내문구 || '';
@@ -328,7 +325,7 @@ function 보이는가(item) {
    안 지우면 40평 몰딩과 50평 몰딩이 동시에 견적에 들어간다. */
 function applySize(새평형) {
   // 고른 몰딩·싱크대는 새 평형의 같은 품목으로 따라간다 (고른 구역·난이도 그대로)
-  QuoteZones.평형옮기기(MASTER.zones, state.선택, 새평형, state.방수).forEach((m) => 줄옮김(m.앞, m.뒤));
+  QuoteZones.평형옮기기(MASTER.zones, state.선택, 새평형).forEach((m) => 줄옮김(m.앞, m.뒤));
   Object.keys(state.선택).forEach((id) => {
     const r = ROWS.get(id);
     if (r && r.item.적용평형 !== '공통' && r.item.적용평형 !== 새평형) {
@@ -385,20 +382,20 @@ function 몰딩칸만들기(item, 구역, row) {
   안내.className = 'mz-hint';
   el.append(평형줄, 목록, 안내);
 
-  const 모두 = QuoteZones.몰딩구역들(state.방수), 평형별 = item.적용평형 !== '공통';
-  const 칸들 = [null].concat(모두).map((z) => {
+  const 평형별 = item.적용평형 !== '공통', 기본수 = QuoteZones.기본방수(item.적용평형), 기본 = QuoteZones.몰딩구역들(기본수);   // '전체' 에 드는 구역
+  const 칸들 = [null].concat(QuoteZones.파생구역).map((z) => {
     const l = document.createElement('label');
-    l.innerHTML = '<input type="checkbox" autocomplete="off"><span>' + (z ? esc(표시구역명(z)) + (z === '거실' ? ' <small>주방·현관 포함</small>' : '') : '전체') + '</span><em></em>';
+    l.innerHTML = '<input type="checkbox" autocomplete="off"><span>' + (z ? esc(표시구역명(z)) + (z === '거실' ? ' <small>주방·현관 포함</small>' : '') : '전체' + (평형별 ? ' <small>방 ' + 기본수 + '개 기준</small>' : '')) + '</span><em></em>';
     const cb = l.querySelector('input');
     cb.addEventListener('change', () => {
       const s = 지금();
       if (!s) return;
-      const 고른 = new Set(s.구역들 || 모두);
-      if (!z) { if (cb.checked) 모두.forEach((x) => 고른.add(x)); else 고른.clear(); }
+      const 고른 = new Set(s.구역들 || 기본);
+      if (!z) { if (cb.checked) 기본.forEach((x) => 고른.add(x)); else 고른.clear(); }
       else if (cb.checked) 고른.add(z); else 고른.delete(z);
       if (평형별 && s.고정) delete s.고정;   // 손으로 맞춘 금액은 전 구역 것이다
       s.구역들 = [...고른];
-      QuoteZones.몰딩맞춤(item, s, state.방수);
+      QuoteZones.몰딩맞춤(item, s);
       syncRow(row);
       refresh();
       persist();
@@ -409,16 +406,16 @@ function 몰딩칸만들기(item, 구역, row) {
   });
 
   row.몰딩새로 = (s) => {
+    const 고른 = s.구역들 || 기본;
     칸들.forEach(({ z, l, cb }) => {
-      cb.checked = z ? !s.구역들 || s.구역들.indexOf(z) >= 0 : !s.구역들;
-      if (!z) cb.indeterminate = !!(s.구역들 && s.구역들.length);
+      cb.checked = z ? 고른.indexOf(z) >= 0 : 기본.every((x) => 고른.indexOf(x) >= 0);
+      if (!z) cb.indeterminate = !cb.checked && 고른.length > 0;
       if (!평형별) return;
-      const m = QuoteZones.몰딩길이(item.평형별_설정길이 || 0, z ? [z] : null, state.방수);
+      const m = QuoteZones.몰딩길이(item.평형별_설정길이 || 0, z ? [z] : null, 기본수);
       l.querySelector('em').textContent = m + 'm · ' + won(QuoteCalc.lineAmount(품목줄(item, 구역, Object.assign({}, s, { 수량: m, 고정: null }))));
     });
     const 빔 = s.구역들 && !s.구역들.length;
-    const 방고름 = s.구역들 && s.구역들.some((z) => z !== '거실') && !state.방수고름;
-    안내.textContent = 빔 ? '시공할 구역을 골라 주세요.' : 평형별 ? (방고름 ? '방 5개로 나눈 금액이에요. 방이 더 적은 집은 맨 위 현장 이름을 눌러 방 개수를 바꿔 주세요.' : '') : '평형을 고르면 구역마다 금액이 나와요. 실측은 잰 길이를 아래에 적어 주세요.';
+    안내.textContent = 빔 ? '시공할 구역을 골라 주세요.' : 평형별 ? '' : '평형을 고르면 구역마다 금액이 나와요. 실측은 잰 길이를 아래에 적어 주세요.';
     안내.classList.toggle('warn', !!빔);
     if (row.고정길이) row.고정길이.textContent = s.수량 + item.단위 + (s.구역들 ? ' (전체 ' + item.평형별_설정길이 + item.단위 + ')' : ' 기준');
   };
@@ -434,7 +431,7 @@ function 몰딩바꾸기(앞, 뒤) {
     if (state.선택[뒤.체크_ID]) { toast(뒤.표시_품목명 + ' 줄이 이미 있어요'); return; }
     const 새 = Object.assign({}, s, { 수량: Math.max(1, Math.round(s.수량)) });   // 실측으로 바꾸면 지금 길이에서 고쳐 적는다
     delete 새.고정;
-    QuoteZones.몰딩맞춤(뒤, 새, state.방수);
+    QuoteZones.몰딩맞춤(뒤, 새);
     delete state.선택[앞.체크_ID];
     state.선택[뒤.체크_ID] = 새;
     줄옮김(앞.체크_ID, 뒤.체크_ID);
@@ -1466,7 +1463,7 @@ function 품목줄(item, 구역, s) {
     품목설명: (state.설명 && state.설명[item.체크_ID]) || o.품목설명,
     견적기준: 몰딩글 ? 몰딩.map((z) => 표시구역명(z) + (z === '거실' ? '(주방·현관 포함)' : '')).join('·') + ' ' + s.수량 + (o.단위 || 'm') + ' 기준입니다' : o.견적기준,
     공통설명: o.공통설명,
-  }, 몰딩 ? { 몰딩구역: { 고른: 몰딩, 방수: 방개수() } } : {}, 모양줄(item, s), QuoteSide.가능(item.표시_품목명, o.단위) ? QuoteSide.줄칸(s.옆면, s.수량, QuoteSide.종류(item.표시_품목명, o.단위),
+  }, 몰딩 ? { 몰딩구역: { 고른: 몰딩 } } : {}, 모양줄(item, s), QuoteSide.가능(item.표시_품목명, o.단위) ? QuoteSide.줄칸(s.옆면, s.수량, QuoteSide.종류(item.표시_품목명, o.단위),
     s.옆면 && s.옆면.한배율 ? s.난이도 || 1 : QuoteSide.식탁문배율(s.모양, QuoteShapes.배율(QuoteShapes.분류(item.표시_품목명), s.모양, s.손잡이))) : {}, 옆면배율줄(item, o.단위), 범위줄(item, s), 고정 ? { 직접금액: 고정.금액, 인건비: 고정.인건비, 자재비: 고정.자재비 } : {}));
 }
 
@@ -2034,15 +2031,6 @@ $('#noteReset').addEventListener('click', () => {
 });
 $('#relayText').addEventListener('input', persist);
 $('#sizeSelect').addEventListener('change', (e) => applySize(e.target.value));
-$('#roomSelect').addEventListener('change', (e) => {
-  state.방수 = parseInt(e.target.value, 10) || 3;
-  state.방수고름 = true;
-  파생품목붙이기();   // 방 몫 길이가 달라진다
-  buildAll();
-  구역장수갱신();
-  refresh();
-  persist();
-});
 $('#resetBtn').addEventListener('click', () => { 새견적시작(); });
 
 /* 지금 견적을 비우고 새로 시작한다. 그만두면 false.
@@ -2080,7 +2068,6 @@ async function 새견적시작(조용히) {
   현장ID확보();     // 새 현장이 시작됐다. 사진이 앞 현장에 섞이면 안 된다.
   $('#siteName').value = '';
   $('#sizeSelect').value = '확인안됨';
-  $('#roomSelect').value = '3';
   파생품목붙이기();
   $('#memoText').value = '';
   $('#relayText').value = '';
@@ -3238,7 +3225,6 @@ function 저장함불러오기(항목) {
   현장ID확보();     // 예전에 저장한 건은 현장ID 가 없다. 새로 발급해도 사진이 없어 문제없다.
   $('#siteName').value = state.현장명 || '';
   $('#sizeSelect').value = state.평형 || '확인안됨';
-  $('#roomSelect').value = String(방개수());
   파생품목붙이기();
   $('#memoText').value = state.메모 || '';
   $('#relayText').value = state.전달사항 || '';
@@ -4548,7 +4534,6 @@ PDB.영구요청();
 window.addEventListener('pageshow', () => {
   if (!MASTER) return;
   $('#sizeSelect').value = state.평형 || '확인안됨';
-  $('#roomSelect').value = String(방개수());
   $('#siteName').value = state.현장명 || '';
   // 조정 줄이 특히 위험하다. 옵션을 자바스크립트로 채우는 칸이라, 크롬이
   // 옵션이 아직 없을 때 복원해 버리면 '선택 안 함' 으로 되돌아간다.
