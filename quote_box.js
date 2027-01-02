@@ -100,6 +100,7 @@
     });
     const 원래구역 = (표시) => {
       if (구역들.indexOf(표시) >= 0) return 표시;
+      if (표시 === '시공 품목' && 구역들.indexOf('구역 미정') >= 0) return '구역 미정';   // 방을 안 정하고 낸 품목 (quote_zones.js 미정표시)
       const k = Object.keys(st.구역명).find((원래) => st.구역명[원래] === 표시);
       return k || 구역들[0] || 표시;
     };

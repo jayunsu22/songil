@@ -42,19 +42,8 @@
     닫기();
     const 원래 = document.getElementById(b.dataset.go);
     if (!원래) return;
-    if (b.dataset.go === 'draftToggle') {
-      window.scrollTo({ top: 0 });
-      if (!$('#draftBody').hidden) { $('#draftText').focus(); return; }
-    }
     원래.click();
   });
-  // 붙여넣기 칸은 펼쳤을 때만 보이므로 닫는 버튼이 따로 있어야 한다
-  const 접기 = document.createElement('button');
-  접기.type = 'button';
-  접기.id = 'draftClose';
-  접기.textContent = '닫기';
-  접기.addEventListener('click', () => $('#draftToggle').click());
-  $('#draftBody').appendChild(접기);
 
   const 부호 = (n) => (n > 0 ? '+' : '') + n;
   function 머리() {
@@ -162,7 +151,10 @@
     row.표.접기.textContent = 폄 ? '접기' : (글 || '모양 · 시공 범위 · 사진');
   }
 
-  window.QuoteSimple = { 머리: 머리, 줄: 줄 };
+  // '고른 품목' 카드를 펼치면 세부설정도 다 펼친 채로 (quote_pick_view.js)
+  function 펴기(id) { 펼친.add(id); const row = ROWS.get(id); if (row) 줄(row); }
+
+  window.QuoteSimple = { 머리: 머리, 줄: 줄, 펴기: 펴기 };
   머리();
   ROWS.forEach(줄);
 

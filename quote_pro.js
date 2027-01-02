@@ -108,7 +108,9 @@ let MASTER = null;
 // 처럼 한 글자가 갈린다. 현장관리 앱이 준 id 로 묶는다.
 let state = { 현장ID: '', 현장코드: '', 현장명: '', 평형: '확인안됨', 자재비: null, 선택: {}, 직접품목: [], 설명: {}, 조정: [null, null, null], 구역명: {}, 메모: '', 전달사항: '', 안내문구: '', 내부메모: '', 방수: 3, 업체: null, 현장연결: null };
 
-// 화면·견적서·텍스트에 나갈 구역 이름
+// 견적서에는 '구역 미정' 대신 '시공 품목' 으로 나간다 (어느 방인지 안 정한 품목, 2027-01-02)
+function 견적서구역명(원래) { return 원래 === QuoteZones.미정구역 ? QuoteZones.미정표시 : 표시구역명(원래); }
+// 화면에 보일 구역 이름
 function 표시구역명(원래) {
   return (state.구역명 && state.구역명[원래]) || 원래;
 }
@@ -353,7 +355,7 @@ function buildAll() {
   MASTER.zones.forEach((z, zi) => {
     if (상가 !== !!z.상가) return;
     const items = z.items.filter(보이는가);
-    if (!items.length) return;
+    if (!items.length && !(z.구역 === QuoteZones.미정구역 && 직접품목들(z.구역).length)) return;
 
     const det = document.createElement('details');
     det.className = 'zone';
@@ -437,11 +439,12 @@ function buildAll() {
    구역마다 고른 품목은 맨 위로 모은다 - 탭을 누르거나 구역을 펼칠 때 정렬한다
    (체크하는 순간 줄이 튀어 오르면 손가락 밑 줄이 바뀌어 헷갈리니 그때는 안 옮긴다). */
 const 전체탭 = '*';
-let 보는구역 = '';   // '' = 첫 구역
+const 고른탭 = '#';   // '고른 품목' — 처음 보이는 화면 (quote_pick_view.js, 2027-01-02 사장님 목업)
+let 보는구역 = '';   // '' = 고른 품목
 function 구역탭만들기(wrap) {
   const 구역들 = [...wrap.querySelectorAll(':scope > .zone')];
   if (!구역들.length) return;
-  if (보는구역 !== 전체탭 && !구역들.some((d) => d._zone === 보는구역)) 보는구역 = 구역들[0]._zone;
+  if (보는구역 !== 전체탭 && !구역들.some((d) => d._zone === 보는구역 && d._zone !== QuoteZones.미정구역)) 보는구역 = window.QuotePickView ? 고른탭 : 구역들[0]._zone;
   const bar = document.createElement('nav');
   bar.id = 'zoneTabs';
   bar.className = 'ztabs';
@@ -454,9 +457,11 @@ function 구역탭만들기(wrap) {
     b.addEventListener('click', () => 구역탭고르기(값));
     bar.appendChild(b);
   };
-  구역들.forEach((d) => 탭(표시구역명(d._zone), d._zone));
+  if (window.QuotePickView) 탭('고른 품목', 고른탭);
+  구역들.forEach((d) => { if (d._zone !== QuoteZones.미정구역) 탭(표시구역명(d._zone), d._zone); });
   탭('전체', 전체탭);
   wrap.prepend(bar);
+  if (window.QuotePickView) QuotePickView.붙이기(bar);
   wrap.querySelectorAll(':scope > .zone').forEach((det) => {
     고른품목위로(det);
     det.addEventListener('toggle', () => { if (det.open) 고른품목위로(det); });
@@ -473,7 +478,8 @@ function 구역탭고르기(z) {
 /* 이 구역들에 방금 품목이 들어갔다 — 보던 탭에 없으면 그중 첫 구역을 보여 준다 */
 function 구역보기(구역들) {
   document.querySelectorAll('#zones > .zone').forEach((d) => { if (구역들.has(d._zone)) d.open = true; });
-  if (!$('#zoneTabs') || !구역들.size || 보는구역 === 전체탭 || 구역들.has(보는구역)) return;
+  if (!$('#zoneTabs') || !구역들.size || 보는구역 === 전체탭 || 보는구역 === 고른탭 || 구역들.has(보는구역)) return;
+  if (구역들.has(QuoteZones.미정구역)) { 구역탭고르기(고른탭); return; }
   const 첫 = [...document.querySelectorAll('#zones > .zone')].find((d) => 구역들.has(d._zone));
   if (!첫) return;
   보는구역 = 첫._zone;
@@ -485,6 +491,7 @@ function 구역탭보이기(옮기기) {
   if (!bar) return;
   const 다 = 보는구역 === 전체탭;
   $('#zones').classList.toggle('one', !다);
+  if (window.QuotePickView) QuotePickView.보이기(보는구역 === 고른탭);
   let 켜진 = null;
   bar.querySelectorAll('.ztab').forEach((b) => {
     const on = b.dataset.z === 보는구역;
@@ -522,6 +529,7 @@ function 구역탭숫자() {
     el.textContent = n;
     b.classList.toggle('has', n > 0);
   });
+  if (window.QuotePickView) QuotePickView.탭숫자(bar.querySelector('[data-z="#"]'));
 }
 
 /* 고른 품목(체크·직접 입력)을 구역 맨 위로, 그 아래 '나머지 품목'. 원래 순서는 지킨다 */
@@ -817,6 +825,7 @@ function buildItem(item, 구역) {
 
   /* 이벤트 */
   row.cb.addEventListener('change', () => {
+    if (row.cb.checked && window.QuotePickView && QuotePickView.체크넘기기(item, 구역)) return;
     if (row.cb.checked) {
       state.선택[item.체크_ID] = {
         수량: 평형별 ? (item.평형별_설정길이 || 1) : item.기본수량,
@@ -1320,7 +1329,7 @@ function 품목줄(item, 구역, s) {
   return 모양설명붙이기(Object.assign(핀.length ? { 도면핀: 핀 } : {}, {
     체크_ID: item.체크_ID,
     // 바꾼 이름으로 내보낸다. 발행 스냅샷·견적서·카톡 텍스트가 전부 이걸 쓴다.
-    구역: 표시구역명(구역),
+    구역: 견적서구역명(구역),
     품목명: item.표시_품목명 + (덧.length ? ' (' + 덧.join(' · ') + ')' : ''),
     단위: o.단위,
     수량: s.수량,
@@ -1562,8 +1571,8 @@ function 선택품목들() {
     직접품목들(z.구역).forEach((c) => {
       out.push(모양설명붙이기(Object.assign({
         체크_ID: c.id,
-        구역: 표시구역명(z.구역),
-        품목명: c.품목명,
+        구역: 견적서구역명(z.구역),
+        품목명: c.품목명 + (c.개수 > 1 ? ' ' + c.개수 + '개' : ''),
         단위: '',
         수량: '',       // 견적서에 '1세트' 처럼 안 붙게 비워 보낸다
         난이도: c.모양 ? (Number(c.난이도) || 1) : 1,   // 직접금액이라 계산엔 안 쓰고 견적서 모양 탭 금액 비에만 쓴다
@@ -1718,6 +1727,7 @@ function refresh() {
   간단히('머리');
   ROWS.forEach((row) => 간단히('줄', row));
   window.__quote = { items: items, result: r };   // Task 6(발행)에서 읽는다
+  if (window.QuotePickView) QuotePickView.새로();
 }
 
 function persist() {
@@ -2015,6 +2025,7 @@ function openPublish() {
   견적종류 = '가견적';
   발행기억보이기();
   종류칸그리기();
+  if (window.QuotePickView) QuotePickView.발행목록();
   $('#pubBack').hidden = false;
   $('#pubSheet').hidden = false;
 }
@@ -3853,6 +3864,7 @@ async function 구역장수갱신() {
     det._cam.classList.toggle('has', n > 0);
   });
   document.querySelectorAll('.photo-btn').forEach((b) => 사진버튼칠하기(b, b.dataset.id));
+  if (window.QuotePickView) QuotePickView.사진새로(전체);
 }
 
 /* ---------- 현장사진 앱에서 들어올 때 ----------
@@ -4456,7 +4468,7 @@ function 태그그리기() {
 /* 태그 화면 구역 탭: 상가 견적이면 상가 구역만, 아니면 주택 구역만 (2026-12-15) - 화면에 안 보이는 구역 품목을 태그하면 헷갈린다 */
 function 태그탭구역들() {
   const 상가 = 상가인가();
-  return MASTER.zones.filter((z) => (상가 ? !!z.상가 : !z.상가));
+  return MASTER.zones.filter((z) => (상가 ? !!z.상가 : !z.상가) && (z.구역 !== QuoteZones.미정구역 || z.items.length));
 }
 
 /* 구역 탭과 품목 목록만 다시 그린다. 탭을 눌렀을 때 사진까지 다시 만들면
@@ -4762,7 +4774,7 @@ function buildCustom(c) {
   head.className = 'item-head';
   head.innerHTML =
     '<input type="checkbox" checked disabled autocomplete="off">' +
-    '<span class="i-name">' + esc(c.품목명) + '</span>' +
+    '<span class="i-name">' + esc(c.품목명) + (c.개수 > 1 ? ' ' + c.개수 + '개' : '') + '</span>' +
     '<span class="i-amt">' + won(c.금액) + '</span>';
   head.insertBefore(사진버튼만들기(c.구역, c.id, c.품목명), head.querySelector('.i-amt'));
   box.appendChild(head);
@@ -4799,7 +4811,7 @@ function 직접입력열기(구역, id) {
   });
   sel.value = (c ? c.구역 : 구역) || MASTER.zones[0].구역;
 
-  $('#customTitle').textContent = c ? '직접 입력 고치기' : '직접 입력';
+  $('#customTitle').textContent = c ? '직접 입력 고치기' + (c.개수 > 1 ? ' (' + c.개수 + '개 합친 금액)' : '') : '직접 입력';
   $('#customName').value = c ? c.품목명 : '';
   // 나누기 전에 넣은 항목은 인건비/자재비가 없다. 적어둔 금액을 인건비 칸에
   // 넣어두고 사장님이 나눠 적게 한다 - 자재비를 멋대로 지어내면 안 된다.
@@ -4862,10 +4874,12 @@ $('#customSave').addEventListener('click', () => {
   const 인 = isFinite(인건비) ? Math.round(인건비) : 0;
   const 자 = isFinite(자재비) ? Math.round(자재비) : 0;
 
+  const 고치던것 = (state.직접품목 || []).find((x) => x.id === 직접편집중);
   const 값 = {
     id: 직접편집중 || ('c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)),
     구역: $('#customZone').value,
     품목명: 이름,
+    개수: 고치던것 && 고치던것.개수 > 1 ? 고치던것.개수 : undefined,   // 개수는 '고른 품목' 에서 바꾼다. 금액은 모두 더한 값
     인건비: 인,
     자재비: 자,
     금액: 인 + 자,        // 화면·견적에 쓰는 합계. 두 칸에서 만든 값이다.

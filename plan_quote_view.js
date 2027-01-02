@@ -213,7 +213,7 @@
     그리기();
   });
 
-  function 구역들() { return MASTER.zones.filter((z) => z.구역 !== '전체공통' && z.items.some((it) => 보이는가(it) && !it.파생)); }
+  function 구역들() { return MASTER.zones.filter((z) => z.구역 !== '전체공통' && z.구역 !== QuoteZones.미정구역 && z.items.some((it) => 보이는가(it) && !it.파생)); }
   function 구역(이름) { return MASTER.zones.find((z) => z.구역 === 이름); }
   /* 구역마다 모든 품목 (2026-11-30 사장님: 방1드레스룸에도 샤시가 있다) — 그 구역에 없는 품목을 다른 구역에서 하나씩 (샤시1·샤시2 → 샤시).
      고르면 그 구역에 새 줄(state.도면품목)을 만든다 — 단가·종류는 원래 품목 그대로 */

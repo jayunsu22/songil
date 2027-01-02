@@ -210,8 +210,8 @@ function 요청바그리기() {
   const bar = $('#reqBar');
   if (!bar) return;
   const 요 = state.요청;
-  bar.hidden = !요;
-  if (!요) return;
+  bar.hidden = !요 || !(요.줄 || []).length;   // 2027-01-02: 새 견적요청은 방문견적 '고른 품목' 에서 바로 쓴다. 이 띠는 전에 쓰던 입력 화면에 줄이 있는 건만
+  if (bar.hidden) return;
   const d = new Date(요.접수일시 || Date.now());
   $('#reqBarText').textContent = '📝 견적요청 · ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' +
     String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' 접수';   // 업체는 바로 위 업체 버튼에 있다
@@ -1226,17 +1226,17 @@ async function 요청진입() {
 
   // 2026-11-30 사장님: 다시 [견적요청 작성하기] 를 누르면 '모두 지울까요?' 가 뜨고, 취소하면 방문견적 화면에 떨어져 헷갈렸다.
   // 같은 업체의 빈 견적요청이면 묻지 않고 그대로 열고, 하던 게 있으면 '새로 시작 / 이어서 작성' 을 묻는다 (취소 = 이어서).
-  const 체크수 = Object.keys(state.선택 || {}).length + (state.직접품목 || []).length;
+  const 체크수 = Object.keys(state.선택 || {}).length + (state.직접품목 || []).length + (state.확인품목 || []).length;
   const 요청줄수 = state.요청 ? (state.요청.줄 || []).length : 0;
   const 같은업체 = state.요청 && (state.요청.거래처ID || '') === (거래처ID || (state.업체 && state.업체.id) || '');
   // 체크한 품목이 없는데 도면 핀만 남아 있으면 앞 견적 것이다 — 새 요청에 따라가지 않게 지운다 (12/04)
   if (!체크수 && (state.도면핀 || []).length) state.도면핀 = [];
-  if (state.요청 && 같은업체 && !체크수 && !요청줄수) { 요청탭 = '품목'; 요청시트열기(); return; }
+  if (state.요청 && 같은업체 && !체크수 && !요청줄수) { 고른화면(); return; }
   const 하던것 = 체크수 || 요청줄수 || (state.현장명 || '').trim() || state.요청;
   if (하던것) {
     const 무엇 = [(state.현장명 || '').trim() && '「' + state.현장명.trim() + '」', 요청줄수 && '견적요청 ' + 요청줄수 + '줄', 체크수 && '방문견적 ' + 체크수 + '품목'].filter(Boolean).join(' · ');
     if (!confirm('작성 중인 견적이 있어요' + (무엇 ? ' (' + 무엇 + ')' : '') + '.\n\n확인 = 지우고 새 견적요청 시작\n취소 = 하던 것 이어서 작성')) {
-      if (state.요청) { 요청탭 = '품목'; 요청시트열기(); }
+      if (요청줄수) { 요청탭 = '품목'; 요청시트열기(); } else 고른화면();
       return;
     }
     const ok = await 새견적시작('확인함');
@@ -1254,9 +1254,11 @@ async function 요청진입() {
   };
   persist();
   업체줄그리기();
-  요청탭 = '품목';
-  요청시트열기();
+  요청바그리기();
+  고른화면();
 }
+// [주택 견적 작성] 으로 들어오면 방문견적의 '고른 품목' 첫 화면 (받은 내용 넣기)이 바로 나온다 (2027-01-02 사장님)
+function 고른화면() { if (window.QuotePickView) QuotePickView.첫화면(); }
 
 /* ---------- 이벤트 ---------- */
 

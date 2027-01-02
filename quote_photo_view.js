@@ -59,7 +59,7 @@
     });
   }
 
-  function 품목들() { return MASTER.zones.map((z) => ({ 구역: z.구역, items: z.items.filter(보이는가) })); }
+  function 품목들() { return MASTER.zones.filter((z) => z.구역 !== QuoteZones.미정구역).map((z) => ({ 구역: z.구역, items: z.items.filter(보이는가) })); }
 
   async function 시작(files) {
     사진들 = files.map((f, i) => ({ n: i, file: f, url: URL.createObjectURL(f), done: false, bad: false }));
