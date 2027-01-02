@@ -2,9 +2,9 @@
    DOM/네트워크 없는 순수 모듈. 화면은 plan_quote_view.js, node 테스트: test/plan_quote.test.js
    핀 하나 = 방문견적 품목 한 줄에 수량을 보탠다 (state.선택[체크_ID]). 핀을 빼면 그만큼 뺀다. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.PlanQuote = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./quote_shapes.js'));
+  else root.PlanQuote = factory(root.QuoteShapes);
+})(typeof self !== 'undefined' ? self : this, function (QuoteShapes) {
   'use strict';
   const r1 = (n) => Math.round(n * 10) / 10;
 
@@ -56,13 +56,14 @@
   // 다음 핀 번호 (빈 번호를 다시 쓰지 않는다 — 지운 번호를 또 쓰면 견적서·도면 번호가 헷갈린다)
   function 다음번호(핀들) { return (핀들 || []).reduce((m, p) => Math.max(m, p.n || 0), 0) + 1; }
 
-  /* 도면으로 넣은 줄에 아직 모양을 안 골랐으면 민자로 보여 준다 (12/23 사장님: 평면도 견적에도 문·가구 3D 가 나와야).
+  /* 아직 모양을 안 고른 줄은 기본 모양(민자, 샤시는 고른 종류의 첫 모양)으로 보여 준다
+     (12/23 사장님: 평면도 견적에도 3D 가 나와야. 2027-01-02: 도면이 아닌 줄도 - '고른 품목' 에서 넣은 줄에 3D 가 안 나왔음).
      s.모양 에 적어 두지는 않는다 — 적으면 문 하나를 판넬로 고를 때 나머지 문에 같이 깔리지 않는다.
      난이도나 금액을 손으로 고친 줄은 민자 기준이 아닐 수 있어 그대로 둔다 */
-  function 기본모양(s, 분류) {
+  function 기본모양(s, 분류, 종류이름) {
     if (!s) return '';
     if (s.모양) return s.모양;
-    return s.도면 && !s.고정 && (s.난이도 || 1) === 1 && ['문', '가구', '싱크대', '화장대'].indexOf(분류) >= 0 ? '민자' : '';
+    return !s.고정 && (s.난이도 || 1) === 1 ? QuoteShapes.기본모양(분류, 종류이름) : '';
   }
 
   return { 기본모양, 길이목록, 수량목록, 옵션, m단위, 뿌리, 핀넣기, 핀빼기, 다음번호 };

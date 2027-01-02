@@ -143,8 +143,8 @@ test('더 넣은 모양 60가지: 그 품목에만, 그림 파일, 지우기 (12
   assert.ok(!S.모양들('가구', '싱크대 상부장').some((m) => m.이름 === '서랍 많은 하부장'));
   assert.ok(!S.모양들('가구', '싱크대 하부장').some((m) => m.이름 === '가로로 긴 상부장 2단'));
   const 모두 = Object.values(S.더모양).flat(), 이름들 = 모두.map((m) => m.이름);
-  assert.strictEqual(모두.length, 70);
-  assert.strictEqual(new Set(이름들).size, 70);
+  assert.strictEqual(모두.length, 76);
+  assert.strictEqual(new Set(이름들).size, 76);
   모두.forEach((m) => assert.ok(fs.existsSync(path.join(__dirname, '..', 'shape_img', m.그림 + '.webp')), m.이름 + ' 그림 파일'));
   assert.ok(S.그림('문', '간살문', { w: 40, h: 72 }).startsWith('<img src="/shape_img/mid7.webp'));
   // 중문에 고른 모양이 방문·현관문에 깔리지 않는다

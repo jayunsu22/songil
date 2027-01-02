@@ -49,7 +49,6 @@
 /* 12/25 사장님이 셋 중 고른 '가 · 진한 판': 아래 하얀 목록과 확실히 구분되게 남색 바탕, 고른 품목은 노란색 */
 .sst-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px 12px 12px;background:#1f2a44}
 .sst-tabs button{min-height:44px;padding:2px;border:0;border-radius:8px;background:#33415f;color:#fff;font-size:15px;font-weight:600;line-height:1.2}
-.sst-tabs button:last-child{grid-column:span 2}
 .sst .sst-tabs button:focus-visible{outline-color:#fff}
 .sst .sst-tabs button[aria-pressed=true]{background:#ffd84d;color:#1b2130;font-weight:800}
 .sst-mode{display:flex;margin:0 0 10px;padding:3px;border-radius:10px;background:#e4e8ef}
@@ -98,20 +97,20 @@
     스타일();
     o = o || {};
     // 단추마다 [글, 저장 칸, 품목 이름]. 손잡이는 고르지 않게 돼서 없다 (12/23 사장님) - 서버에 저장된 손잡이 설정은 안 건드린다
-    const 탭들 = [['붙박이장 신발장', '가구', '붙박이장'], ['싱크대 아일랜드', '가구', '싱크대'], ['냉장고장', '가구', '냉장고장'], ['화장대', '가구', '화장대'], ['중문', '문', '중문'], ['현관문', '문', '현관문'], ['방문', '문', '방문'],
+    const 탭들 = [['붙박이장 신발장', '가구', '붙박이장'], ['싱크대 아일랜드', '가구', '싱크대'], ['냉장고장', '가구', '냉장고장'], ['화장대', '가구', '화장대'], ['중문', '문', '중문'], ['미닫이문', '문', '슬라이딩도어'], ['현관문', '문', '현관문'], ['방문', '문', '방문'],
       ['샤시', '샤시', ''], ['몰딩 걸레받이', '몰딩', ''], ['벽 아트월', '벽', ''], ['그 밖', '기타', '']];   // 12/24 사장님: 모든 품목에
     const 처음탭 = (글) => {
       const t = Q.품목종류(글), i = 탭들.findIndex((x) => x[2] && x[2] === t);
       const 분 = Q.분류(글);
-      return i >= 0 ? i : 분 === '문' ? 6 : Math.max(0, 탭들.findIndex((x) => x[1] === 분));
+      return i >= 0 ? i : 분 === '문' ? 7 : Math.max(0, 탭들.findIndex((x) => x[1] === 분));
     };
     let 번 = 처음탭(o.품목명), 탭 = 탭들[번][1], 설명쪽 = false;
     // 견적서에 나가는 품목설명 [{ 품목명, 번: 품목 단추 순번, 원래, 처음: 저장돼 있는 글, 글 }]
     const 설명탭 = (이름) => {
-      const 종류 = Q.품목종류(이름), 칸 = { 붙박이장: 0, 신발장: 0, 수납장: 0, 싱크대: 1, 냉장고장: 2, 화장대: 3, 중문: 4, 현관문: 5 }[종류];
+      const 종류 = Q.품목종류(이름), 칸 = { 붙박이장: 0, 신발장: 0, 수납장: 0, 싱크대: 1, 냉장고장: 2, 화장대: 3, 중문: 4, 슬라이딩도어: 5, 현관문: 6 }[종류];
       if (칸 != null) return 칸;
       const 분 = Q.분류(이름);
-      return 분 === '문' || /^문틀/.test(이름) ? 6 : 분 === '가구' ? 0 : Math.max(7, 탭들.findIndex((x) => x[1] === 분));
+      return 분 === '문' || /^문틀/.test(이름) ? 7 : 분 === '가구' ? 0 : Math.max(8, 탭들.findIndex((x) => x[1] === 분));
     };
     const 나눔 = new Map();   // 묶음 이름 → 나눴나
     let 설명들 = [];

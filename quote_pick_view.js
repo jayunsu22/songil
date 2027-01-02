@@ -82,10 +82,16 @@
       (n ? (있는.length ? 칩(있는) + (새.length ? '<p class="sub">새 품목으로 (사진 1장에 1개)</p>' : '') : '') + 칩(새) + '<button type="button" class="pk-txt" data-a="drop">고른 사진 지우기</button>' : '') + '</section>';
   }
 
+  // 전에 직접 넣어 둔 같은 품목의 금액 (미닫이문·슬라이딩도어처럼 이름이 달라도 같은 품목이면)
+  function 전금액들(q) {
+    const 종류 = QuoteShapes.품목종류(q.이름), 같나 = (n) => n === q.이름 || (종류 === '슬라이딩도어' && QuoteShapes.품목종류(n) === 종류);
+    return Object.entries(내품목()).filter(([n, v]) => v && !v.지움 && 같나(n) && (v.인건비 || 0) + (v.자재비 || 0) > 0).slice(-2);
+  }
   function 확인카드(q) {
     const 이름 = (q.구역 ? 표시구역명(q.구역) + ' ' : '') + q.이름;
     return '<section class="pk-ask" data-q="' + esc(q.id) + '"><div class="pk-askh"><b>' + esc(이름) + ' ' + q.개수 + '개</b><button type="button" data-a="askdel" data-v="' + esc(q.id) + '">빼기</button></div>' +
       '<p>목록에 없는 품목이에요. 어느 단가로 할까요?</p><div class="pk-opts">' +
+      전금액들(q).map(([n, v]) => '<button type="button" data-a="ansown" data-v="' + esc(q.id) + '" data-x="' + esc(n) + '">전에 넣은 ' + esc(n) + '<span>' + won((v.인건비 || 0) + (v.자재비 || 0)) + '</span></button>').join('') +
       q.단가들.map((키) => { const k = P.종류찾기(MASTER.zones, 키); return k ? '<button type="button" data-a="ans" data-v="' + esc(q.id) + '" data-x="' + esc(키) + '">' + esc(P.이름글(키)) + ' 단가<span>' + won(하나금액(k)) + (k.m ? ' · ' + k.기본 + 'm' : '') + '</span></button>' : ''; }).join('') +
       '<div class="pk-won"><input inputmode="numeric" autocomplete="off" data-k="q' + esc(q.id) + '" data-won value="' + 적은값('q' + q.id) + '" placeholder="' + (q.개수 > 1 ? '1개 금액 직접 적기' : '금액 직접 적기') + '" aria-label="' + esc(이름) + ' 1개 금액"><button type="button" class="pk-pri" data-a="own" data-v="' + esc(q.id) + '">넣기</button></div></div></section>';
   }
@@ -378,6 +384,7 @@
       toast(g.이름 + '에 사진 ' + ids.length + '장 붙였어요');
     },
     ans: (b) => 답하기(b.dataset.v, (q) => P.단가로넣기(MASTER.zones, state, q, b.dataset.x), '이름:'),
+    ansown: (b) => { const v = 내품목()[b.dataset.x]; 답하기(b.dataset.v, (q) => P.직접넣기(state, { 이름: q.이름, 구역: q.구역, 인건비: v.인건비, 자재비: v.자재비, 개수: q.개수 }), '직접:'); },
     own: (b) => {
       const v = 숫자(V.적은['q' + b.dataset.v]);
       if (!(v > 0)) { const i = 판.querySelector('[data-k="q' + b.dataset.v + '"]'); i.focus(); toast('금액을 적어 주세요'); return; }

@@ -10,9 +10,9 @@
    state 를 그 자리에서 고친다. 부른 쪽이 파생품목붙이기 → buildAll → refresh → persist 한다.
    node 테스트: test/quote_pick.test.js */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./request_price.js'), require('./request_draft.js'), require('./quote_zones.js'));
-  else root.QuotePick = factory(root.RequestPrice, root.RequestDraft, root.QuoteZones);
-})(typeof self !== 'undefined' ? self : this, function (RP, RD, QZ) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./request_price.js'), require('./request_draft.js'), require('./quote_zones.js'), require('./quote_shapes.js'));
+  else root.QuotePick = factory(root.RequestPrice, root.RequestDraft, root.QuoteZones, root.QuoteShapes);
+})(typeof self !== 'undefined' ? self : this, function (RP, RD, QZ, QS) {
   'use strict';
 
   const 미정 = QZ.미정구역;
@@ -27,9 +27,9 @@
 
   function 묶음of(이름) {
     const n = 붙임(이름);
-    if (/샤시|2중창/.test(n)) return '샤시';
+    if (/샤시|2중창/.test(n) || QS.분류(n) === '샤시') return '샤시';
     if (/장|싱크대|화장대|침대/.test(n) && !/화장실/.test(n)) return '가구';
-    if (/문|터닝도어/.test(n)) return '문';
+    if (/문|터닝도어/.test(n) || QS.분류(n) === '문') return '문';
     return '기타';
   }
   let 번호 = 0;
@@ -307,6 +307,19 @@
   /* ---------- 받은 글 ---------- */
   // 표에 없는 말: AI 가 비슷한 품목으로 읽어도 금액을 말없이 정하지 않고 사장님께 묻는다
   const 모르는말 = /미닫이|포켓|폴딩|슬라이딩|자동문|쌍여닫이|파티션|루버|회전문/;
+  /* 업자마다 다르게 부르는 이름 (2027-01-02 사장님: 적힌 이름은 그대로 두고 안에서 단가와 3D 만 맞춘다).
+     분합창·미닫이 샤시·샷시·창호 → 샤시 단가 (2중창·시스템·상가는 글에 적힌 대로, 아무 말 없으면 단창), 미닫이 중문 → 중문 단가. 모르면 ''.
+     미닫이문(슬라이딩도어)은 표에 단가가 없어 전처럼 묻는다 */
+  function 단가이름(글, 종류) {
+    const t = 붙임(글), 있나 = (키) => (종류.some((k) => k.키 === 키) ? 키 : '');
+    if (!t || /틀만|문틀/.test(t)) return '';
+    if (/중문/.test(t) && !/포켓|폴딩|파티션|루버/.test(t)) return 있나('중문');
+    if (QS.분류(t) !== '샤시' || /폴딩/.test(t)) return '';
+    const 둘 = /[2이]중/.test(t);
+    if (/상가|갈바/.test(t)) return 있나(/양쪽/.test(t) ? '상가샤시(양쪽시공)' : '상가샤시(한쪽시공)');
+    if (/시스템/.test(t)) return 있나(둘 ? '시스템 2중창' : '시스템샤시');
+    return 있나(둘 ? '샤시(2중창)' : '샤시(단창)');
+  }
   const 개수말 = /\s*\d+(\.\d+)?\s*(개|세트|짝|틀|조|m|미터|벌)?(씩|정도)?\s*$/i;
 
   function 확인거리(이름, 구역, 개수, 종류, 앞키) {
@@ -340,9 +353,24 @@
         }
       }
       const k = 종류.find((y) => 붙임(y.키) === 붙임(키));
-      const { 개수, 한자리, 채움 } = RD.몇개(x, !!(k && k.m));
       const 구역 = 구역들.has(x.구역) && x.구역 !== 미정 ? x.구역 : '';
       const 모름 = 모르는말.exec(근거);
+      // 업체가 다르게 부른 샤시·중문: 이름은 받은 글 그대로, 단가만 그 품목 것으로
+      const 부른 = 근거.trim().replace(개수말, '').trim(), 다른이름 = !k || 모름 || (k.묶음 === '샤시' && 부른 && !/샤시|샷시|샤씨|[2이]중창|시스템창|전체/.test(붙임(부른)) && QS.분류(부른) === '샤시');
+      const 맞춘 = 다른이름 && (단가이름(부른 || 키, 종류) || (!k && 단가이름(키, 종류)));
+      if (맞춘) {
+        const j = 종류.find((y) => y.키 === 맞춘), 낱 = j.m && !/\d\s*(m|미터)/i.test(근거 + (x.표시수량 || ''));
+        // 이름을 몰라 그대로 돌려준 것은 수량이 길이가 아니라 개수다
+        const 몇 = RD.몇개(낱 && !(k && k.m) ? Object.assign({}, x, { 품목명: 맞춘, 수량: (Number(x.수량) || 1) * j.기본, 표시수량: (Number(x.수량) || 1) + '세트' }) : Object.assign({}, x, { 품목명: 맞춘 }), !!j.m);
+        let 이름 = 부른 || 키;
+        const 곳 = 앞구역(이름) || 구역;
+        if (곳 && 이름.indexOf(곳) === 0) 이름 = 이름.slice(곳.length).trim();
+        단가로넣기(zones, state, { 이름, 구역: 곳, 개수: 몇.개수, 길이: 몇.한자리 }, 맞춘);
+        담음 += 몇.개수;
+        if (몇.채움) 보통길이.push({ 품목명: 이름, 길이: 몇.한자리 });
+        return;
+      }
+      const { 개수, 한자리, 채움 } = RD.몇개(x, !!(k && k.m));
       if (!k || (모름 && 키.indexOf(모름[0]) < 0)) {
         let 이름 = (모름 ? 근거 : 키).trim().replace(개수말, '').trim() || 키;
         const 곳 = 앞구역(이름) || 구역;
@@ -375,7 +403,7 @@
     const 곳 = q.구역 || 미정;
     for (let i = 0; i < (k.m ? q.개수 : 1); i++) {
       const id = 새줄(zones, state, 곳, k.기준, q.이름, true);
-      state.선택[id] = { 수량: k.m ? k.기본 : q.개수, 난이도: 1, 옵션: k.옵션 };
+      state.선택[id] = { 수량: k.m ? q.길이 || k.기본 : q.개수, 난이도: 1, 옵션: k.옵션 };
     }
     return true;
   }
@@ -395,5 +423,5 @@
     return c;
   }
 
-  return { 미정, 묶음들, 이름글, 종류들, 종류찾기, 줄들, 묶기, 더하기, 하나더, 하나덜, 옮기기, 구역넣기, 구역빼기, 체크넘기기, 종류바꾸기, 똑같이, 구역차례, 글담기, 확인거리, 단가로넣기, 직접넣기, 직접수량 };
+  return { 미정, 묶음들, 이름글, 종류들, 종류찾기, 줄들, 묶기, 더하기, 하나더, 하나덜, 옮기기, 구역넣기, 구역빼기, 체크넘기기, 종류바꾸기, 똑같이, 구역차례, 글담기, 단가이름, 확인거리, 단가로넣기, 직접넣기, 직접수량 };
 });

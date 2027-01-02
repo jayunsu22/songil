@@ -749,17 +749,17 @@ function buildItem(item, 구역) {
   }
   // 🧊 문·화장대는 고른 모양을 3D 로 돌려 본다 (12/23 사장님, 화장대는 12/25)
   let 문3D = null;
-  if ((모양분류 === '문' || 모양분류 === '화장대') && window.QuoteSide3D) {
+  if ((모양분류 === '문' || 모양분류 === '화장대' || 모양분류 === '샤시') && window.QuoteSide3D) {
     문3D = document.createElement('button');
     문3D.type = 'button';
     문3D.className = 'desc-btn';
     문3D.textContent = '🧊 3D 보기';
     문3D.addEventListener('click', () => {
       const s = state.선택[item.체크_ID];
-      const 모양 = PlanQuote.기본모양(s, 모양분류);
+      const 모양 = PlanQuote.기본모양(s, 모양분류, 종류이름of(item, s));
       if (!모양) return;
       const 이름 = QuoteShapes.지금이름(모양분류, 모양);
-      QuoteSide3D.크게(item.표시_품목명 + ' · ' + 이름, QuoteSide.강조장({ 종류: 모양분류, 문짝: 이름, 문짝설계: QuoteShapes.새모양설계(모양분류, 이름) }, QuoteShapes.배율(모양분류, 이름)));
+      QuoteSide3D.크게(item.표시_품목명 + ' · ' + 이름, QuoteSide.강조장({ 종류: 모양분류, 문짝: 이름, 문짝설계: QuoteShapes.새모양설계(모양분류, 이름), 꼴: QuoteShapes.품목종류(item.표시_품목명), 폭: 모양분류 === '샤시' ? s.수량 : undefined }, 모양분류 === '샤시' ? 1 : QuoteShapes.배율(모양분류, 이름)));
     });
     body.appendChild(문3D);
   }
@@ -1183,7 +1183,7 @@ function syncRow(row) {
       row.diff.value = String(s.난이도);
     }
     if (row.shape) row.shape.value = s.모양 ? QuoteShapes.지금이름(QuoteShapes.분류(row.item.표시_품목명), s.모양) : '';
-    const 분 = QuoteShapes.분류(row.item.표시_품목명), 보일모양 = PlanQuote.기본모양(s, 분);
+    const 분 = QuoteShapes.분류(row.item.표시_품목명), 보일모양 = PlanQuote.기본모양(s, 분, 종류이름of(row.item, s));
     if (row.shapePic) { row.shapePic.innerHTML = ShapePick.버튼글(분, 보일모양, s.MDF, s.손잡이); row.shapePic.classList.toggle('empty', !보일모양); }
     if (row.door3d) row.door3d.hidden = !보일모양;
     if (row.kind) row.kind.value = String(s.옵션 || 0);
@@ -1310,6 +1310,9 @@ function 고른옵션(item, s) {
   const list = item.옵션들 || [];
   return list[(s && s.옵션) || 0] || list[0] || item;
 }
+
+// 샤시 기본 모양은 고른 종류(단창·2중창·시스템)를 따른다. '분합창' 처럼 업체가 부른 이름의 줄도 종류로 본다
+function 종류이름of(item, s) { const o = 고른옵션(item, s); return (o && o.품목명) || item.표시_품목명; }
 
 /* 체크한 마스터 품목 하나 → 계산·발행용 줄 */
 function 품목줄(item, 구역, s) {
@@ -1449,7 +1452,7 @@ function 모양설명붙이기(줄) {
 /* 🚪 고른 모양과 모양별 기본 배율 (견적서에서 업체가 모양 탭으로 금액을 비교한다, 2026-12-13) */
 function 모양줄(item, s) {
   const 분 = QuoteShapes.분류(item.표시_품목명);
-  const 모양 = PlanQuote.기본모양(s, 분);
+  const 모양 = PlanQuote.기본모양(s, 분, 종류이름of(item, s));
   if (!분 || !모양) return {};
   // 가구는 손잡이 배율까지 곱한 배율로 싣는다 (견적서 모양 탭은 문짝만 바꾸고 손잡이는 그대로)
   const 손 = QuoteShapes.손잡이있음(분) && s.손잡이 ? s.손잡이 : '';
@@ -1467,7 +1470,11 @@ function 세트싣기(item, s, 분, 손, 모양들) {
 
 // 견적요청에서 직접 품목으로 들어온 줄의 모양 (견적요청 화면에서 고른 것)
 function 직접모양줄(c) {
-  if (!c || !c.모양 || !c.모양분류) return {};
+  if (!c) return {};
+  if (!c.모양 || !c.모양분류) {   // 이름으로 기본 모양을 붙인다: '거실미닫이문' → 슬라이딩도어 민자 (2027-01-02 사장님)
+    const 분 = QuoteShapes.분류(c.품목명), 모양 = QuoteShapes.기본모양(분, c.품목명);
+    return 모양 ? { 모양, 모양분류: 분, 모양들: QuoteShapes.견적모양들(분, 모양, '', c.품목명) } : {};
+  }
   const 손 = QuoteShapes.손잡이있음(c.모양분류) && c.손잡이 ? c.손잡이 : '';
   return Object.assign({ 모양: c.모양, 모양분류: c.모양분류,
     모양들: QuoteShapes.견적모양들(c.모양분류, c.모양, 손, c.품목명) },
@@ -2290,7 +2297,8 @@ function 발행내용(q, 종류, 비교코드) {
       // 🚪 사진이 없는 문 줄은 같은 모양 문 사진을 근거 사진으로 (사진 한 장을 여러 번 올리지 않는다)
       const 사진있음 = (id) => 품목썸네일.has(id);
       return q.result.라인들.map((l) => {
-        const 근거 = QuoteShapes.근거사진ID(q.result.라인들, l, 사진있음);
+        // 모양을 직접 고른 줄만 - 저절로 붙은 기본 모양(민자)에까지 남의 사진을 달지 않는다
+        const 근거 = (state.선택[l.체크_ID] || {}).모양 ? QuoteShapes.근거사진ID(q.result.라인들, l, 사진있음) : '';
         return Object.assign({}, l, 종류[l.체크_ID] || {}, 부품[l.체크_ID] || {}, 근거 && 근거 !== l.체크_ID ? { 근거사진: 근거 } : {},
           // 엠보·무광 두 금액 (12/30): 인건비를 아는 줄에 엠보 인건비 배율을 싣는다. 줄 금액은 무광 그대로
           $('#optFilm').checked && l.인건비표시금액 != null ? { 엠보비: TwoFilm.엠보비 } : {});

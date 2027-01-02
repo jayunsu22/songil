@@ -162,8 +162,8 @@
     return out.filter((g) => g.모양[0].품목들 && g.이름).concat(out.filter((g) => !(g.모양[0].품목들 && g.이름)));
   }
 
-  function 칸글(분류, m) {
-    const 그림 = 분류 === '샤시' ? Q.그림('샤시', m.이름, { w: 120, h: 86 }) : Q.그림(분류, m.이름, { w: 44, h: 분류 === '문' ? 80 : 66, 강조: m.배율 > 1 });
+  function 칸글(분류, m, 품목명) {
+    const 그림 = 분류 === '샤시' ? Q.그림('샤시', m.이름, { w: 120, h: 86 }) : Q.그림(분류, m.이름, { w: 44, h: 분류 === '문' ? 80 : 66, 강조: m.배율 > 1, 품목명 });
     return '<button type="button" class="spk-it" style="position:relative" data-m="' + esc(m.이름) + '">' + (m.새 ? '<i class="spk-new">새</i>' : '') + 그림 +
       '<b>' + esc(m.이름) + '</b><span>' + esc(m.설명) + '</span><small>×' + Q.배율글(m.배율) + '</small><i class="spk-tag"></i></button>';
   }
@@ -184,7 +184,7 @@
     dim.innerHTML = '<div class="spk-sheet" role="dialog" aria-label="' + esc(제목) + '">' +
       '<div class="spk-top"><b>' + esc(제목) + '</b>' + (window.ShapeSet ? '<button type="button" class="spk-set">순서 · 배율</button>' : '') + '<button type="button" class="spk-edit">모양 지우기</button><button type="button" class="spk-x" aria-label="닫기">×</button></div><p class="spk-help" hidden></p>' +
       묶음들(분류, o.품목명, 모양).map((g) => (g.이름 ? '<div class="spk-group">' + esc(g.이름) + '</div>' : '') +
-        '<div class="spk-grid' + (샤시 ? ' two' : '') + '">' + g.모양.map((m) => 칸글(분류, m)).join('') + '</div>').join('') +
+        '<div class="spk-grid' + (샤시 ? ' two' : '') + '">' + g.모양.map((m) => 칸글(분류, m, o.품목명)).join('') + '</div>').join('') +
       (가구 ? 새링크('가구', (분류 === '화장대' ? '여기 없는 모양 새로 넣기 (사진으로)' : '여기 없는 문짝 새로 넣기 (사진으로)'), o.품목명 || 분류) : '') +
       (가구 ? '<div class="spk-mdf spk-sum" hidden></div>' : '') +
       (샤시 ? '<div class="spk-mdf spk-rail" hidden><b style="font-size:13px">가운데 레일까지 시공</b>' + Q.레일그림(300, 120) +

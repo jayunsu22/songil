@@ -593,3 +593,6 @@ button.v-shapepic.d3 img { display: block; }
 .v-shapewhy.wide .v-3d { margin-bottom: 10px; }
 .v-shapewhy.wide .v-shapepic { width: 100%; aspect-ratio: 4 / 3; align-items: center; justify-content: center; background: #ded5c7; }
 .v-shapewhy.wide .v-shapepic img { width: 100%; height: 100%; object-fit: cover; }
+/* 모양이 안 실린 줄: 3D 그림만 (2027-01-02) */
+.v-pick[hidden] { display: none; }
+.v-shapewhy.only .v-3d { margin-bottom: 0; }

@@ -384,5 +384,5 @@
     }
     return { front, frontN, mirror, side: R.area + L.area, flat: R.flat + L.flat, sideN: R.n + L.n, right: R.area, left: L.area };
   }
-  root.Shape3D = { door, cabinet, kitchen, measure, sideUnit, box, leaf, plate, cutPath, rectPath, furnitureSpec, three: () => T, 쓰기(three) { T = three; } };
+  root.Shape3D = { door, cabinet, kitchen, measure, sideUnit, box, leaf, plate, cutPath, rectPath, furnitureSpec, doorSpec, designSpec, three: () => T, 쓰기(three) { T = three; } };
 })(self);
